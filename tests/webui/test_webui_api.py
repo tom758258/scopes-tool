@@ -339,3 +339,69 @@ def test_standalone_shutdown_finishes_active_job_stream(monkeypatch, tmp_path):
     finally:
         release.set()
         asyncio.run(manager.shutdown())
+
+
+@pytest.mark.parametrize("entrypoint", ["desktop", "launcher"])
+def test_slow_event_stream_does_not_block_owned_server_shutdown(monkeypatch, entrypoint):
+    from fastapi import FastAPI
+    from fastapi.responses import StreamingResponse
+
+    from scopes_tool_webui import _desktop_host, launcher
+
+    owner = _desktop_host if entrypoint == "desktop" else launcher
+
+    async def exercise():
+        test_app = FastAPI()
+        connected = asyncio.Event()
+        finish = asyncio.Event()
+        sending = asyncio.Event()
+
+        @test_app.get("/events")
+        async def events():
+            async def frames():
+                connected.set()
+                yield b"data: running\n\n"
+                await finish.wait()
+                sending.set()
+                # Force socket backpressure; the client deliberately never reads.
+                yield b"data: " + b"x" * (32 * 1024 * 1024) + b"\n\n"
+
+            return StreamingResponse(frames(), media_type="text/event-stream")
+
+        monkeypatch.setattr("scopes_tool_webui.app.app", test_app)
+        with socket.create_server(("127.0.0.1", 0)) as listener:
+            instance = owner.create_uvicorn_server(listener.getsockname()[1])
+            task = asyncio.create_task(instance.serve(sockets=[listener]))
+            with socket.socket() as client:
+                client.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1024)
+                client.setblocking(False)
+                loop = asyncio.get_running_loop()
+
+                async def wait_for_start():
+                    while not instance.started:
+                        if task.done():
+                            await task
+                            raise AssertionError("Server exited before startup")
+                        await asyncio.sleep(0.01)
+
+                try:
+                    await asyncio.wait_for(wait_for_start(), 5)
+                    await loop.sock_connect(client, listener.getsockname())
+                    await loop.sock_sendall(
+                        client, b"GET /events HTTP/1.1\r\nHost: localhost\r\n\r\n"
+                    )
+                    await asyncio.wait_for(connected.wait(), 3)
+                    # Model the HTTP shutdown after the owner has cleaned its jobs.
+                    finish.set()
+                    await asyncio.wait_for(sending.wait(), 3)
+                    instance.should_exit = True
+                    await asyncio.wait_for(
+                        asyncio.shield(task), timeout=owner.SERVER_JOIN_TIMEOUT_S
+                    )
+                finally:
+                    client.close()
+                    finish.set()
+                    instance.should_exit = True
+                    await asyncio.wait_for(task, 6)
+
+    asyncio.run(exercise())
