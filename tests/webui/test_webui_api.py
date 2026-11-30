@@ -234,6 +234,8 @@ def test_monitor_events_push_replay_reset_and_terminal_ack(monkeypatch, tmp_path
 
 @pytest.mark.parametrize("release", ["submit", "get", "ack", "abandoned"])
 def test_terminal_monitor_release_preserves_active_streams(monkeypatch, tmp_path, release):
+    if release == "abandoned":
+        monkeypatch.setattr("scopes_tool_webui.jobs._MONITOR_RECOVERY_SECONDS", 3.0)
     manager = JobManager()
     monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
     started = threading.Event()
@@ -281,13 +283,22 @@ def test_terminal_monitor_release_preserves_active_streams(monkeypatch, tmp_path
                 await first.aclose()
                 await second.aclose()
                 manager.submit(_job_request(tmp_path))
-                assert (await get_runtime("?release_monitor=false"))["updates"] == []
+                assert job.to_payload(release_monitor=False)["monitor_runtime"]["updates"]
+
+                async def wait_for_release():
+                    while job.to_payload(release_monitor=False)["monitor_runtime"]["updates"]:
+                        await asyncio.sleep(0.02)
+
+                await asyncio.wait_for(wait_for_release(), 6)
+                expired = job.to_payload(release_monitor=False)["monitor_runtime"]
+                assert expired["sequence"] == 1
+                assert expired["reset"] is True
+                assert expired["updates"] == []
                 return
 
             if release == "submit":
                 manager.submit(_job_request(tmp_path))
-                assert (await get_runtime())["updates"] == []
-            elif release == "get":
+            if release in {"submit", "get"}:
                 runtime = await get_runtime()
                 assert [item["sequence"] for item in runtime["updates"]] == [1]
                 assert (await get_runtime())["updates"] == []
@@ -317,22 +328,30 @@ def test_terminal_monitor_release_preserves_active_streams(monkeypatch, tmp_path
         asyncio.run(manager.shutdown())
 
 
-@pytest.mark.parametrize("active_stream", [False, True])
-def test_overlapping_monitor_jobs_release_superseded_windows(monkeypatch, tmp_path, active_stream):
+@pytest.mark.parametrize(
+    "connection, status",
+    [
+        ("late", "completed"), ("late", "failed"), ("late", "cancelled"),
+        ("disconnect", "completed"), ("disconnect", "failed"), ("disconnect", "cancelled"),
+        ("active", "completed"),
+    ],
+)
+def test_overlapping_monitor_jobs_release_superseded_windows(monkeypatch, tmp_path, connection, status):
     manager = JobManager()
     monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
+    monkeypatch.setattr("scopes_tool_webui.jobs._MONITOR_RECOVERY_SECONDS", 3.0)
     started = threading.Event()
     finish = threading.Event()
 
     def fake_execute(_command, **kwargs):
-        started.set()
-        assert finish.wait(5)
-        for index in (1, 2):
-            kwargs["sample_reporter"]({
-                "capture_index": index, "channels": {}, "time_s": [0],
-                "dropped_capture_count": 0,
-            })
-        return {"exit_code": 0, "result": {}, "artifacts": []}
+        first = not started.is_set()
+        report = kwargs["sample_reporter"]
+        report({"capture_index": 1, "channels": {}, "time_s": [0], "dropped_capture_count": 0})
+        if first:
+            started.set()
+            assert finish.wait(5)
+        report({"capture_index": 2, "channels": {}, "time_s": [0], "dropped_capture_count": 0})
+        return {"exit_code": int(first and status == "failed"), "result": {}, "artifacts": []}
 
     monkeypatch.setattr("scopes_tool_webui.jobs.execute_command", fake_execute)
 
@@ -341,25 +360,47 @@ def test_overlapping_monitor_jobs_release_superseded_windows(monkeypatch, tmp_pa
         assert await asyncio.to_thread(started.wait, 3)
         stream = None
         try:
-            if active_stream:
+            if connection != "late":
                 stream = (await job_events(first.job_id, last_event_id=None)).body_iterator
                 initial = _event_payload(await asyncio.wait_for(anext(stream), 3))
                 assert initial["status"] == "running"
+                assert [item["sequence"] for item in initial["monitor_runtime"]["updates"]] == [1]
             jobs = [first] + [manager.submit(_job_request(tmp_path)) for _ in range(5)]
+            if connection == "disconnect":
+                await stream.aclose()
+                stream = None
+            if status == "cancelled":
+                assert manager.cancel(first.job_id)[2]
             finish.set()
             for job in jobs:
                 await asyncio.to_thread(job.future.result, 3)
-            if stream is not None:
-                final = _event_payload(await asyncio.wait_for(anext(stream), 3))
-                assert final["status"] == "completed"
-                assert [item["sequence"] for item in final["monitor_runtime"]["updates"]] == [1, 2]
-                with pytest.raises(StopAsyncIteration):
-                    await asyncio.wait_for(anext(stream), 3)
-            windows = [
-                job.to_payload(release_monitor=False)["monitor_runtime"]["updates"]
-                for job in jobs
-            ]
-            assert [len(window) for window in windows] == [0, 0, 0, 0, 0, 2]
+            if stream is None:
+                cursor = "1" if connection == "disconnect" else None
+                stream = (await job_events(first.job_id, last_event_id=cursor)).body_iterator
+            final = _event_payload(await asyncio.wait_for(anext(stream), 3))
+            assert final["status"] == status
+            runtime = final["monitor_runtime"]
+            assert runtime["sequence"] == 2
+            assert not runtime["reset"]
+            assert runtime["summary"]["capture_index"] == 2
+            expected = [1, 2] if connection == "late" else [2]
+            assert [item["sequence"] for item in runtime["updates"]] == expected
+            with pytest.raises(StopAsyncIteration):
+                await asyncio.wait_for(anext(stream), 3)
+            # Acknowledgment releases the first window immediately; all other
+            # superseded, unacknowledged windows expire without another submit.
+            assert first.to_payload(after_sequence=2)["monitor_runtime"]["updates"] == []
+            assert first.to_payload(release_monitor=False)["monitor_runtime"]["updates"] == []
+
+            async def wait_for_release():
+                while any(
+                    job.to_payload(release_monitor=False)["monitor_runtime"]["updates"]
+                    for job in jobs[:-1]
+                ):
+                    await asyncio.sleep(0.02)
+
+            await asyncio.wait_for(wait_for_release(), 6)
+            assert len(jobs[-1].to_payload(release_monitor=False)["monitor_runtime"]["updates"]) == 2
         finally:
             if stream is not None:
                 await stream.aclose()
@@ -371,8 +412,8 @@ def test_overlapping_monitor_jobs_release_superseded_windows(monkeypatch, tmp_pa
         asyncio.run(manager.shutdown())
 
 
-@pytest.mark.parametrize("release", ["ack", "expire"])
-def test_event_stream_capacity_leaves_rest_control_available(monkeypatch, tmp_path, release):
+@pytest.mark.parametrize("release, arrival", [("ack", "early"), ("expire", "early"), ("ack", "late")])
+def test_event_stream_capacity_leaves_rest_control_available(monkeypatch, tmp_path, release, arrival):
     manager = JobManager()
     monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
     if release == "expire":
@@ -438,29 +479,36 @@ def test_event_stream_capacity_leaves_rest_control_available(monkeypatch, tmp_pa
                 monitor = manager.submit(_job_request(tmp_path))
                 assert await asyncio.to_thread(monitor_sample.wait, 3)
                 monitor_path = f"/api/jobs/{monitor.job_id}"
-                denied = await request("GET", f"{monitor_path}/events")
-                assert denied.status == 503
-                await asyncio.to_thread(denied.read)
-                recovery = await request("GET", f"{monitor_path}?release_monitor=false")
-                initial = json.loads(await asyncio.to_thread(recovery.read))
-                assert initial["status"] == "running"
-                assert [item["sequence"] for item in initial["monitor_runtime"]["updates"]] == [1]
-                assert not monitor.listeners
+                if arrival == "early":
+                    denied = await request("GET", f"{monitor_path}/events")
+                    assert denied.status == 503
+                    await asyncio.to_thread(denied.read)
+                    recovery = await request("GET", f"{monitor_path}?release_monitor=false")
+                    initial = json.loads(await asyncio.to_thread(recovery.read))
+                    assert initial["status"] == "running"
+                    assert [item["sequence"] for item in initial["monitor_runtime"]["updates"]] == [1]
+                    assert not monitor.listeners
 
                 newer = manager.submit(_job_request(tmp_path))
                 finish_monitor.set()
                 await asyncio.to_thread(monitor.future.result, 3)
                 await asyncio.to_thread(newer.future.result, 3)
 
+                if arrival == "late":
+                    denied = await request("GET", f"{monitor_path}/events")
+                    assert denied.status == 503
+                    await asyncio.to_thread(denied.read)
+                cursor = 1 if arrival == "early" else 0
                 recovery = await request(
-                    "GET", f"{monitor_path}?after_sequence=1&release_monitor=false"
+                    "GET", f"{monitor_path}?after_sequence={cursor}&release_monitor=false"
                 )
                 final = json.loads(await asyncio.to_thread(recovery.read))
                 assert final["status"] == "completed"
                 runtime = final["monitor_runtime"]
                 assert runtime["sequence"] == 2
                 assert not runtime["reset"]
-                assert [item["sequence"] for item in runtime["updates"]] == [2]
+                expected = [2] if arrival == "early" else [1, 2]
+                assert [item["sequence"] for item in runtime["updates"]] == expected
                 assert runtime["summary"]["capture_index"] == 2
                 if release == "ack":
                     ack = await request("GET", f"{monitor_path}?after_sequence=2")

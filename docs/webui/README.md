@@ -645,18 +645,19 @@ at the configured retention boundary, so they do not retain unbounded waveform
 history or resend the full retained window on every event. A bounded reset is
 used only when a client has fallen behind the retained update window. The browser
 reconnects with the last event ID; disconnecting does not cancel the job. A
-terminal window remains available for reconnect until the terminal snapshot is
-consumed and acknowledged through the existing status GET, or a new monitor job
-supersedes it. An older monitor that is still running or queued when superseded
-releases its window when it reaches a terminal state, unless delivery or recovery
-is active. A consuming status GET defers physical release while SSE subscriptions
-to that terminal job are active; consuming GETs still report the window as
-released after the first release request. Recovery status reads use
-`release_monitor=false` so a lost response cannot consume the retained window.
-A rejected SSE subscription or a recovery status read reserves the retained
-monitor window for 15 seconds of inactivity. Superseded windows are reclaimed
-after terminal acknowledgment or when no active subscription or recovery window
-remains, without requiring another monitor submission.
+terminal window remains available until the terminal snapshot is acknowledged
+through the existing status GET. If a new monitor supersedes it before
+acknowledgment, the older terminal window remains replayable for at least 15
+seconds after completion or the last SSE disconnect, rejected subscription or
+recovery status read. This covers both a late first subscription and native
+EventSource reconnect. Active subscriptions continue to protect delivery. A
+consuming status GET defers physical release while SSE subscriptions to that
+terminal job are active; subsequent consuming GETs report the window as released.
+Recovery status reads use `release_monitor=false` so a lost response cannot
+consume the retained window. Superseded windows are reclaimed after terminal
+acknowledgment or expiry with no active subscription, without requiring another
+monitor submission. A stale replay cursor after expiry receives a reset with
+an empty retained window.
 The local server allows four concurrent SSE responses to leave HTTP/1.1
 browser connections available for REST controls. Excess subscriptions receive
 HTTP 503; the WebUI uses its existing status recovery and retries SSE.

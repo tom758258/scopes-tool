@@ -45,7 +45,7 @@ class JobEventResponse(StreamingResponse):
         if not _job_event_slots.acquire(blocking=False):
             # Native EventSource closes on 503; the existing recovery path
             # reconciles status and retries SSE without submitting another job.
-            self.job.reserve_monitor_recovery(capacity_rejected=True)
+            self.job.reserve_monitor_recovery()
             response = Response(status_code=503, headers={"Cache-Control": "no-store"})
             await response(scope, receive, send)
             return
