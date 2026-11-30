@@ -317,6 +317,142 @@ def test_terminal_monitor_release_preserves_active_streams(monkeypatch, tmp_path
         asyncio.run(manager.shutdown())
 
 
+@pytest.mark.parametrize("active_stream", [False, True])
+def test_overlapping_monitor_jobs_release_superseded_windows(monkeypatch, tmp_path, active_stream):
+    manager = JobManager()
+    monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
+    started = threading.Event()
+    finish = threading.Event()
+
+    def fake_execute(_command, **kwargs):
+        started.set()
+        assert finish.wait(5)
+        for index in (1, 2):
+            kwargs["sample_reporter"]({
+                "capture_index": index, "channels": {}, "time_s": [0],
+                "dropped_capture_count": 0,
+            })
+        return {"exit_code": 0, "result": {}, "artifacts": []}
+
+    monkeypatch.setattr("scopes_tool_webui.jobs.execute_command", fake_execute)
+
+    async def exercise():
+        first = manager.submit(_job_request(tmp_path))
+        assert await asyncio.to_thread(started.wait, 3)
+        stream = None
+        try:
+            if active_stream:
+                stream = (await job_events(first.job_id, last_event_id=None)).body_iterator
+                initial = _event_payload(await asyncio.wait_for(anext(stream), 3))
+                assert initial["status"] == "running"
+            jobs = [first] + [manager.submit(_job_request(tmp_path)) for _ in range(5)]
+            finish.set()
+            for job in jobs:
+                await asyncio.to_thread(job.future.result, 3)
+            if stream is not None:
+                final = _event_payload(await asyncio.wait_for(anext(stream), 3))
+                assert final["status"] == "completed"
+                assert [item["sequence"] for item in final["monitor_runtime"]["updates"]] == [1, 2]
+                with pytest.raises(StopAsyncIteration):
+                    await asyncio.wait_for(anext(stream), 3)
+            windows = [
+                job.to_payload(release_monitor=False)["monitor_runtime"]["updates"]
+                for job in jobs
+            ]
+            assert [len(window) for window in windows] == [0, 0, 0, 0, 0, 2]
+        finally:
+            if stream is not None:
+                await stream.aclose()
+
+    try:
+        asyncio.run(exercise())
+    finally:
+        finish.set()
+        asyncio.run(manager.shutdown())
+
+
+def test_event_stream_capacity_leaves_rest_control_available(monkeypatch, tmp_path):
+    manager = JobManager()
+    monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
+    started = threading.Event()
+    finish = threading.Event()
+
+    def fake_execute(_command, **kwargs):
+        started.set()
+        while not kwargs["stop_requested"]() and not finish.wait(0.01):
+            pass
+        return {"exit_code": 0, "result": {}, "artifacts": []}
+
+    monkeypatch.setattr("scopes_tool_webui.jobs.execute_command", fake_execute)
+
+    async def exercise(job):
+        with socket.create_server(("127.0.0.1", 0)) as listener:
+            port = listener.getsockname()[1]
+            instance = server.create_uvicorn_server(port)
+            task = asyncio.create_task(instance.serve(sockets=[listener]))
+            connections = []
+            responses = []
+
+            async def request(method, path):
+                connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+                connections.append(connection)
+                await asyncio.to_thread(connection.request, method, path)
+                response = await asyncio.to_thread(connection.getresponse)
+                responses.append(response)
+                return response
+
+            async def wait_for_start():
+                while not instance.started:
+                    if task.done():
+                        await task
+                        raise AssertionError("Server exited before startup")
+                    await asyncio.sleep(0.01)
+
+            try:
+                await asyncio.wait_for(wait_for_start(), 5)
+                path = f"/api/jobs/{job.job_id}/events"
+                for _ in range(4):
+                    response = await request("GET", path)
+                    assert response.status == 200
+                for _ in range(2):
+                    response = await request("GET", path)
+                    assert response.status == 503
+                    await asyncio.to_thread(response.read)
+                # REST remains available with four long-lived responses.
+                recovery = await request("GET", f"/api/jobs/{job.job_id}?release_monitor=false")
+                assert recovery.status == 200
+                assert json.loads(await asyncio.to_thread(recovery.read))["status"] == "running"
+                cancelled = await request("POST", f"/api/jobs/{job.job_id}/cancel")
+                assert cancelled.status == 200
+                assert json.loads(await asyncio.to_thread(cancelled.read))["ok"]
+                await asyncio.to_thread(job.future.result, 3)
+                assert job.to_payload()["status"] == "cancelled"
+                # After terminal delivery, the released slots admit a new stream.
+                for response in responses[:4]:
+                    await asyncio.to_thread(response.read)
+                replay = await request("GET", path)
+                assert replay.status == 200
+                assert _event_payload((await asyncio.to_thread(replay.read)).decode())[
+                    "status"
+                ] == "cancelled"
+            finally:
+                finish.set()
+                for response in responses:
+                    response.close()
+                for connection in connections:
+                    connection.close()
+                instance.should_exit = True
+                await asyncio.wait_for(task, 6)
+
+    try:
+        job = manager.submit(_job_request(tmp_path, "measure-log"))
+        assert started.wait(3)
+        asyncio.run(exercise(job))
+    finally:
+        finish.set()
+        asyncio.run(manager.shutdown())
+
+
 def test_job_events_progress_and_cancelled_terminal(monkeypatch, tmp_path):
     from scopes_tool_core.workflow import WorkflowProgress
 

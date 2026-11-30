@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
+from threading import BoundedSemaphore
 from typing import Any
 
 from fastapi import Body, FastAPI, Header, HTTPException
@@ -12,7 +13,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
-from starlette.types import Scope
+from starlette.types import Receive, Scope, Send
 from scopes_tool_core import normalize_sequence_document
 
 from . import __version__
@@ -30,6 +31,23 @@ from .supported_devices import supported_devices_payload
 
 PACKAGE_NAME = "scopes-tool-webui"
 STATIC_DIR = Path(__file__).with_name("static")
+# HTTP/1.1 browsers typically allow six connections per origin. Reserve
+# capacity for REST controls and status recovery instead of filling all slots.
+_job_event_slots = BoundedSemaphore(4)
+
+
+class JobEventResponse(StreamingResponse):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if not _job_event_slots.acquire(blocking=False):
+            # Native EventSource closes on 503; the existing recovery path
+            # reconciles status and retries SSE without submitting another job.
+            response = Response(status_code=503, headers={"Cache-Control": "no-store"})
+            await response(scope, receive, send)
+            return
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            _job_event_slots.release()
 
 
 class NoStoreStaticFiles(StaticFiles):
@@ -207,7 +225,7 @@ async def job_events(
                     except asyncio.TimeoutError:
                         yield ": keep-alive\n\n"
 
-    return StreamingResponse(
+    return JobEventResponse(
         events(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},

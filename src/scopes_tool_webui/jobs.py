@@ -78,6 +78,7 @@ class Job:
     monitor_updates: list[dict[str, Any]] = field(default_factory=list, repr=False)
     monitor_update_sequence: int = field(default=0, repr=False)
     monitor_release_pending: bool = field(default=False, repr=False)
+    monitor_superseded: bool = field(default=False, repr=False)
     monitor_summary: dict[str, Any] | None = field(default=None, repr=False)
     progress: dict[str, Any] | None = field(default=None, repr=False)
     future: Future[Any] | None = field(default=None, repr=False)
@@ -199,9 +200,13 @@ class JobManager:
                     "WebUI job manager is shutting down; new jobs are not accepted."
                 )
             if request["command"] == "capture-monitor":
-                # Reclaim terminal windows without discarding active SSE delivery.
+                # Older monitors may still be queued or running. Reclaim their
+                # windows when they finish, without discarding active SSE delivery.
                 for previous in self._jobs.values():
+                    if previous.command != "capture-monitor":
+                        continue
                     with previous.lock:
+                        previous.monitor_superseded = True
                         if previous.status in TERMINAL_STATUSES:
                             previous.release_monitor_updates()
             job_id = uuid.uuid4().hex
@@ -386,6 +391,8 @@ class JobManager:
                 if exit_code != 0 and job.status == "failed":
                     job.error = "Core command returned a non-zero exit code."
                 job.finished_at = _timestamp()
+                if job.monitor_superseded:
+                    job.release_monitor_updates()
                 job.notify_update()
         except Exception as exc:
             with job.lock:
@@ -393,6 +400,8 @@ class JobManager:
                 job.error = f"{type(exc).__name__}: {exc}"
                 job.cleanup_failed = isinstance(exc, ScopeSessionCloseError)
                 job.finished_at = _timestamp()
+                if job.monitor_superseded:
+                    job.release_monitor_updates()
                 job.notify_update()
 
     def _simulator_lock_for(self, model_id: str) -> threading.Lock:
