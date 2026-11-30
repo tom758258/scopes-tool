@@ -232,6 +232,91 @@ def test_monitor_events_push_replay_reset_and_terminal_ack(monkeypatch, tmp_path
         asyncio.run(manager.shutdown())
 
 
+@pytest.mark.parametrize("release", ["submit", "get", "ack", "abandoned"])
+def test_terminal_monitor_release_preserves_active_streams(monkeypatch, tmp_path, release):
+    manager = JobManager()
+    monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
+    started = threading.Event()
+    finish = threading.Event()
+
+    def fake_execute(_command, **kwargs):
+        if not started.is_set():
+            started.set()
+            assert finish.wait(5)
+            kwargs["sample_reporter"]({
+                "capture_index": 1, "channels": {}, "time_s": [0],
+                "dropped_capture_count": 0,
+            })
+        return {"exit_code": 0, "result": {}, "artifacts": []}
+
+    monkeypatch.setattr("scopes_tool_webui.jobs.execute_command", fake_execute)
+    client = TestClient(app)
+
+    async def exercise(job):
+        async def next_payload(stream):
+            return _event_payload(await asyncio.wait_for(anext(stream), 3))
+
+        async def get_runtime(query=""):
+            response = await asyncio.to_thread(client.get, f"/api/jobs/{job.job_id}{query}")
+            assert response.status_code == 200
+            return response.json()["monitor_runtime"]
+
+        def assert_final(payload):
+            assert payload["status"] == "completed"
+            runtime = payload["monitor_runtime"]
+            assert runtime["sequence"] == 1
+            assert not runtime["reset"]
+            assert [item["sequence"] for item in runtime["updates"]] == [1]
+
+        assert await asyncio.to_thread(started.wait, 3)
+        first = (await job_events(job.job_id, last_event_id=None)).body_iterator
+        second = (await job_events(job.job_id, last_event_id=None)).body_iterator
+        try:
+            assert (await next_payload(first))["status"] == "running"
+            assert (await next_payload(second))["status"] == "running"
+            finish.set()
+            await asyncio.to_thread(job.future.result, 3)
+
+            if release == "abandoned":
+                await first.aclose()
+                await second.aclose()
+                manager.submit(_job_request(tmp_path))
+                assert (await get_runtime("?release_monitor=false"))["updates"] == []
+                return
+
+            if release == "submit":
+                manager.submit(_job_request(tmp_path))
+                assert (await get_runtime())["updates"] == []
+            elif release == "get":
+                runtime = await get_runtime()
+                assert [item["sequence"] for item in runtime["updates"]] == [1]
+                assert (await get_runtime())["updates"] == []
+
+            assert_final(await next_payload(first))
+            if release == "ack":
+                assert (await get_runtime("?after_sequence=1"))["updates"] == []
+
+            with pytest.raises(StopAsyncIteration):
+                await asyncio.wait_for(anext(first), 3)
+            # The other active stream still owns delivery of the retained data.
+            runtime = await get_runtime("?release_monitor=false")
+            assert [item["sequence"] for item in runtime["updates"]] == [1]
+            assert_final(await next_payload(second))
+            with pytest.raises(StopAsyncIteration):
+                await asyncio.wait_for(anext(second), 3)
+            assert (await get_runtime("?release_monitor=false"))["updates"] == []
+        finally:
+            await first.aclose()
+            await second.aclose()
+
+    try:
+        job = manager.submit(_job_request(tmp_path))
+        asyncio.run(exercise(job))
+    finally:
+        finish.set()
+        asyncio.run(manager.shutdown())
+
+
 def test_job_events_progress_and_cancelled_terminal(monkeypatch, tmp_path):
     from scopes_tool_core.workflow import WorkflowProgress
 

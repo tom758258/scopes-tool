@@ -380,7 +380,9 @@ Diagnostics 在控制下顯示目前情境最新 Doctor/Smoke，History 不變�
 前後端皆在 Retention 邊界丟棄最舊完整 Chunk，不無限保留或每次重傳整個視窗。
 只有 Client 落後保留範圍才做有界限 Reset。瀏覽器使用最後 Event ID 重連，斷線不取消工作。
 終態保留視窗可供重連，直到瀏覽器收到終態並透過既有狀態 GET 確認，或由新 Monitor 工作取代。
-復原狀態查詢使用 `release_monitor=false`，避免回應遺失時消耗保留視窗。
+若終態工作仍有活躍 SSE 訂閱，消耗式狀態 GET 或新 Monitor 會延後實際釋放，直到最後一個訂閱結束。
+消耗式 GET 在首次釋放請求後仍呈現已釋放的視窗。復原狀態查詢使用 `release_monitor=false`，
+避免回應遺失時消耗保留視窗。
 暫態陣列只屬 WebUI Runtime，不複製到最終
 Job Result、CLI JSON、Common Worker Result，也不需跨工作完成保留。
 摘要顯示目前執行／保留狀態；Channel Statistics 涵蓋所有 Sample，圖只顯示保留視窗。

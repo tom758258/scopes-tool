@@ -77,6 +77,7 @@ class Job:
     cleanup_failed: bool = field(default=False, repr=False)
     monitor_updates: list[dict[str, Any]] = field(default_factory=list, repr=False)
     monitor_update_sequence: int = field(default=0, repr=False)
+    monitor_release_pending: bool = field(default=False, repr=False)
     monitor_summary: dict[str, Any] | None = field(default=None, repr=False)
     progress: dict[str, Any] | None = field(default=None, repr=False)
     future: Future[Any] | None = field(default=None, repr=False)
@@ -96,6 +97,16 @@ class Job:
         finally:
             with self.lock:
                 self.listeners.discard(listener)
+                if self.monitor_release_pending and not self.listeners:
+                    self.release_monitor_updates()
+
+    def release_monitor_updates(self) -> None:
+        """Release terminal updates under the job lock after active streams finish."""
+        if self.listeners and self.monitor_updates:
+            self.monitor_release_pending = True
+        else:
+            self.monitor_updates.clear()
+            self.monitor_release_pending = False
 
     def notify_update(self) -> None:
         """Wake observers under the job lock without waiting for browser I/O."""
@@ -132,21 +143,23 @@ class Job:
             if self.progress is not None:
                 payload["progress"] = dict(self.progress)
             if self.command == "capture-monitor":
+                # Preserve consuming GET semantics while streams retain the same window.
+                retained = (
+                    [] if release_monitor and self.monitor_release_pending
+                    else self.monitor_updates
+                )
                 first_sequence = (
-                    self.monitor_updates[0]["sequence"]
-                    if self.monitor_updates
+                    retained[0]["sequence"]
+                    if retained
                     else self.monitor_update_sequence + 1
                 )
-                reset = bool(
-                    self.monitor_updates
-                    and after_sequence < first_sequence - 1
-                )
+                reset = bool(retained and after_sequence < first_sequence - 1)
                 updates = (
-                    list(self.monitor_updates)
+                    list(retained)
                     if reset
                     else [
                         item
-                        for item in self.monitor_updates
+                        for item in retained
                         if item["sequence"] > after_sequence
                     ]
                 )
@@ -157,7 +170,7 @@ class Job:
                     "summary": dict(self.monitor_summary or {}),
                 }
                 if release_monitor and self.status in TERMINAL_STATUSES:
-                    self.monitor_updates.clear()
+                    self.release_monitor_updates()
             return payload
 
 
@@ -186,11 +199,11 @@ class JobManager:
                     "WebUI job manager is shutting down; new jobs are not accepted."
                 )
             if request["command"] == "capture-monitor":
-                # A new monitor supersedes abandoned terminal retained windows.
+                # Reclaim terminal windows without discarding active SSE delivery.
                 for previous in self._jobs.values():
                     with previous.lock:
                         if previous.status in TERMINAL_STATUSES:
-                            previous.monitor_updates.clear()
+                            previous.release_monitor_updates()
             job_id = uuid.uuid4().hex
             output_root = Path(request.get("pc_output_dir", "data")).resolve()
             job = Job(

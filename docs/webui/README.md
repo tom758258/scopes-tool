@@ -647,8 +647,11 @@ used only when a client has fallen behind the retained update window. The browse
 reconnects with the last event ID; disconnecting does not cancel the job. A
 terminal window remains available for reconnect until the terminal snapshot is
 consumed and acknowledged through the existing status GET, or a new monitor job
-supersedes it. Recovery status reads use `release_monitor=false` so a lost
-response cannot consume the retained window.
+supersedes it. A consuming status GET or a new monitor defers physical release
+while SSE subscriptions to that terminal job are active; the last subscription
+to finish releases the deferred window. Consuming GETs still report the window
+as released after the first release request. Recovery status reads use
+`release_monitor=false` so a lost response cannot consume the retained window.
 Transient waveform arrays are WebUI-runtime data only: they are not copied into
 the final job result, CLI JSON, or Common Worker result and need not survive job
 completion. The run and retention summary shows the current monitor runtime
