@@ -360,7 +360,8 @@ Live State 以瀏覽器本地時間顯示最近成功完成時間；更新失敗
 
 ## 工作、結果與產物
 
-提交回傳 Job ID，瀏覽器經 API 輪詢 `queued`、`running`、`completed`、`failed`、`cancelled`，
+提交回傳 Job ID，瀏覽器透過 `/api/jobs/{job_id}/events` 的 Server-Sent Events（SSE）接收工作快照；
+既有 REST API 仍負責提交、查詢及取消工作。狀態為 `queued`、`running`、`completed`、`failed`、`cancelled`，
 呈現結構化 Core 結果、錯誤及診斷。Workflow Result 使用精簡專屬摘要；量測流程可顯示最後量測，
 擷取流程只顯示完成／保留計數。獨立 Capture 只顯示通道、實際／要求點數、Format、輸出檔案數。
 Preamble、Byte Order、逐次 Metadata、Cycle/Step、Artifact Path、Raw Diagnostic 保留於
@@ -374,10 +375,12 @@ WebUI 預設不儲存 Smoke 產物，仍保留 Result History 精簡結果，不
 Diagnostics 在控制下顯示目前情境最新 Doctor/Smoke，History 不變。
 失敗 Smoke 保留部分診斷，包括量測 Query 逾時原因。
 
-`capture-monitor` 執行時，既有輪詢只取比瀏覽器最後 Sequence 更新的暫態資料。
+`capture-monitor` 執行時，SSE 只推送比瀏覽器最後 Sequence 更新的暫態資料。
 每筆正常更新含一個完整 Capture Chunk、精簡計數與全 Session Metric。
 前後端皆在 Retention 邊界丟棄最舊完整 Chunk，不無限保留或每次重傳整個視窗。
-只有 Client 落後保留範圍才做有界限 Reset。暫態陣列只屬 WebUI Runtime，不複製到最終
+只有 Client 落後保留範圍才做有界限 Reset。瀏覽器使用最後 Event ID 重連，斷線不取消工作。
+終態保留視窗可供重連，直到瀏覽器收到終態並透過既有狀態 GET 確認，或由新 Monitor 工作取代。
+暫態陣列只屬 WebUI Runtime，不複製到最終
 Job Result、CLI JSON、Common Worker Result，也不需跨工作完成保留。
 摘要顯示目前執行／保留狀態；Channel Statistics 涵蓋所有 Sample，圖只顯示保留視窗。
 X 用全域 Sample Index，大視窗依像素做 Min/Max 顯示抽稀；Hover 可查精確 Raw Sample。
@@ -434,6 +437,6 @@ Browser Launcher、Electron Desktop 啟動、目錄建置與共用 `_internal` �
 瀏覽器支援 English 與繁體中文（`zh-TW`），本地記憶 Locale。
 Launcher 僅英文。Command ID、Model ID、VISA Resource、SCPI、JSON Key、Raw Diagnostic 不變。
 
-WebUI 不含遠端存取、驗證、多儀器 Session、WebSockets/SSE、一般 Live 波形串流、
+WebUI 不含遠端存取、驗證、多儀器 Session、WebSockets、一般 Live 波形串流、
 自動 Live Data 輪詢、專用 FFT/Advanced Math 編輯器，或 Core 未公開功能的條件編輯器。
 Dry-run 仍只限已有 Core Planner 的命令；`capture-batch`、`measure-log` 僅 Live/Simulate。

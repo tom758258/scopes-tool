@@ -1,9 +1,15 @@
-from fastapi.testclient import TestClient
+import asyncio
+import json
 import re
+import threading
+
+from fastapi.testclient import TestClient
+import pytest
 import uvicorn
 
 from scopes_tool_webui import __version__
-from scopes_tool_webui.app import app
+from scopes_tool_webui.app import app, job_events
+from scopes_tool_webui.jobs import JobManager
 from scopes_tool_webui import server
 
 
@@ -77,3 +83,180 @@ def test_offline_help_routes_are_local_and_no_store():
     assert css.status_code == 200 and css.headers["Cache-Control"] == "no-store"
     assert client.get("/static/help/missing.html").status_code == 404
     assert client.get("/static/help/%2e%2e/%2e%2e/%2e%2e/pyproject.toml").status_code == 404
+
+
+def _job_request(tmp_path, command="capture-monitor"):
+    return {
+        "command": command,
+        "mode": "simulate",
+        "model_id": "keysight-dsox4024a",
+        "parameters": {},
+        "pc_output_dir": str(tmp_path),
+    }
+
+
+def _event_payload(frame):
+    return json.loads(next(line[6:] for line in frame.splitlines() if line.startswith("data: ")))
+
+
+@pytest.mark.parametrize("exit_code, status", [(0, "completed"), (1, "failed")])
+def test_job_events_initial_terminal_and_unknown_job(monkeypatch, tmp_path, exit_code, status):
+    manager = JobManager()
+    monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
+    monkeypatch.setattr(
+        "scopes_tool_webui.jobs.execute_command",
+        lambda *_args, **_kwargs: {
+            "exit_code": exit_code, "result": {"value": 42}, "artifacts": [],
+        },
+    )
+    try:
+        job = manager.submit(_job_request(tmp_path, "identify"))
+        job.future.result(timeout=3)
+        client = TestClient(app)
+        assert client.get("/api/jobs/missing/events").status_code == 404
+        response = client.get(f"/api/jobs/{job.job_id}/events")
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        assert response.headers["cache-control"] == "no-store"
+        payload = _event_payload(response.text)
+        assert payload["status"] == status
+        assert payload["result"]["result"] == {"value": 42}
+        assert client.get(f"/api/jobs/{job.job_id}").json() == payload
+    finally:
+        asyncio.run(manager.shutdown())
+
+
+def test_monitor_events_push_replay_reset_and_terminal_ack(monkeypatch, tmp_path):
+    manager = JobManager()
+    monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
+    started = threading.Event()
+    first = threading.Event()
+    rest = threading.Event()
+    finish = threading.Event()
+
+    def fake_execute(_command, **kwargs):
+        report = kwargs["sample_reporter"]
+        started.set()
+        assert first.wait(5)
+        report({"capture_index": 1, "channels": {}, "time_s": [0], "dropped_capture_count": 0})
+        assert rest.wait(5)
+        for index in (2, 3, 4):
+            report({
+                "capture_index": index,
+                "channels": {},
+                "time_s": [0],
+                "dropped_capture_count": int(index > 2),
+            })
+        assert finish.wait(5)
+        report({"capture_index": 5, "channels": {}, "time_s": [0], "dropped_capture_count": 1})
+        return {"exit_code": 0, "result": {}, "artifacts": []}
+
+    monkeypatch.setattr("scopes_tool_webui.jobs.execute_command", fake_execute)
+
+    async def exercise(job):
+        async def next_payload(iterator):
+            return _event_payload(await asyncio.wait_for(anext(iterator), timeout=3))
+
+        assert await asyncio.to_thread(started.wait, 3)
+        response = await job_events(job.job_id, last_event_id=None)
+        stream = response.body_iterator
+        try:
+            assert (await next_payload(stream))["status"] == "running"
+            first.set()
+            update = await next_payload(stream)
+            assert update["monitor_runtime"]["sequence"] == 1
+            assert [item["sequence"] for item in update["monitor_runtime"]["updates"]] == [1]
+        finally:
+            await stream.aclose()
+        # Disconnect must not cancel the job. Allow enough updates to exceed retention.
+        rest.set()
+
+        async def wait_for_sequence():
+            while job.to_payload()["monitor_runtime"]["sequence"] < 4:
+                await asyncio.sleep(0.001)
+
+        await asyncio.wait_for(wait_for_sequence(), timeout=3)
+        replay = await job_events(job.job_id, last_event_id="1")
+        stream = replay.body_iterator
+        try:
+            update = await next_payload(stream)
+            runtime = update["monitor_runtime"]
+            assert update["status"] == "running"
+            assert runtime["reset"] is True
+            assert [item["sequence"] for item in runtime["updates"]] == [3, 4]
+        finally:
+            await stream.aclose()
+        finish.set()
+        await asyncio.to_thread(job.future.result, 3)
+
+        # A client that missed the final event can still reconnect and get it.
+        for _ in range(2):
+            replay = await job_events(job.job_id, last_event_id="4")
+            stream = replay.body_iterator
+            try:
+                payload = await next_payload(stream)
+                assert payload["status"] == "completed"
+                assert [item["sequence"] for item in payload["monitor_runtime"]["updates"]] == [5]
+            finally:
+                await stream.aclose()
+
+    try:
+        job = manager.submit(_job_request(tmp_path))
+        asyncio.run(exercise(job))
+        client = TestClient(app)
+        ack = client.get(f"/api/jobs/{job.job_id}?after_sequence=5")
+        assert ack.json()["monitor_runtime"]["updates"] == []
+        assert client.get(f"/api/jobs/{job.job_id}").json()["monitor_runtime"]["updates"] == []
+    finally:
+        first.set()
+        rest.set()
+        finish.set()
+        asyncio.run(manager.shutdown())
+
+
+def test_job_events_progress_and_cancelled_terminal(monkeypatch, tmp_path):
+    from scopes_tool_core.workflow import WorkflowProgress
+
+    manager = JobManager()
+    monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
+    started = threading.Event()
+    report = threading.Event()
+    finish = threading.Event()
+
+    def fake_execute(_command, **kwargs):
+        started.set()
+        assert report.wait(5)
+        kwargs["progress_reporter"](WorkflowProgress(
+            completed_count=1, total_count=2, elapsed_seconds=0.1,
+        ))
+        assert finish.wait(5)
+        assert kwargs["stop_requested"]()
+        return {"exit_code": 0, "result": {}, "artifacts": []}
+
+    monkeypatch.setattr("scopes_tool_webui.jobs.execute_command", fake_execute)
+
+    async def exercise(job):
+        assert await asyncio.to_thread(started.wait, 3)
+        response = await job_events(job.job_id, last_event_id=None)
+        stream = response.body_iterator
+        try:
+            assert _event_payload(await asyncio.wait_for(anext(stream), 3))["status"] == "running"
+            report.set()
+            payload = _event_payload(await asyncio.wait_for(anext(stream), 3))
+            assert payload["progress"]["completed_count"] == 1
+            assert manager.cancel(job.job_id)[0] == "running"
+            finish.set()
+            payload = _event_payload(await asyncio.wait_for(anext(stream), 3))
+            assert payload["status"] == "cancelled"
+            with pytest.raises(StopAsyncIteration):
+                await anext(stream)
+        finally:
+            await stream.aclose()
+
+    try:
+        job = manager.submit(_job_request(tmp_path, "measure-log"))
+        asyncio.run(exercise(job))
+    finally:
+        report.set()
+        finish.set()
+        asyncio.run(manager.shutdown())

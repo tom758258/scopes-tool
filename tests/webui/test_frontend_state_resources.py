@@ -721,21 +721,29 @@ def test_common_job_runner_reports_scan_submission_and_terminal_state() -> None:
           assert.deepEqual(payload.parameters, { live_only: true });
           return { job_id: "scan-job", status: "queued" };
         };
-        const getJob = async (jobId) => ({
-          job_id: jobId,
-          command: "list-resources",
-          status: "completed",
-          result: { result: { resources: ["USB0::1", "USB0::2"] } },
-        });
+        const getJob = async () => { throw new Error("unexpected status GET"); };
         const cancelJob = async () => ({});
+        let closed = false;
+        const openJobEvents = (jobId) => {
+          const source = { close: () => { closed = true; } };
+          queueMicrotask(() => source.onmessage({ data: JSON.stringify({
+            job_id: jobId,
+            command: "list-resources",
+            status: "completed",
+            result: { result: { resources: ["USB0::1", "USB0::2"] } },
+          }) }));
+          return source;
+        };
         globalThis.testSubmitJob = submitJob;
         globalThis.testGetJob = getJob;
         globalThis.testCancelJob = cancelJob;
+        globalThis.testOpenJobEvents = openJobEvents;
 
         const source = [
           "const submitJob = globalThis.testSubmitJob;",
           "const getJob = globalThis.testGetJob;",
           "const cancelJob = globalThis.testCancelJob;",
+          "const openJobEvents = globalThis.testOpenJobEvents;",
           fs.readFileSync(process.argv[1], "utf8"),
         ].join("\n").replace(/^import[^\n]*\r?\n/gm, "")
           .replace(/^export async function /gm, "async function ")
@@ -750,6 +758,7 @@ def test_common_job_runner_reports_scan_submission_and_terminal_state() -> None:
           (updated) => updates.push(updated),
         );
         assert.equal(job.job_id, "scan-job");
+        assert.equal(closed, true);
         assert.deepEqual(
           updates.map(({ job_id, command, status }) => ({ job_id, command, status })),
           [
@@ -1020,3 +1029,89 @@ def test_scan_failure_is_included_in_the_compact_device_presentation() -> None:
     assert 'this.scanStatus = "failed";' in source
     assert '"device.detection.scanFailed"' in source
     assert "this.elements.summary.title = summary;" in source
+
+
+@pytest.mark.frontend_node
+def test_job_stream_reconnect_deduplicates_monitor_and_releases_terminal_buffer() -> None:
+    script = textwrap.dedent(
+        r'''
+        import assert from "node:assert/strict";
+        import fs from "node:fs";
+        const connections = [];
+        const gets = [];
+        let submits = 0;
+        globalThis.stubs = {
+          submitJob: async () => {
+            submits++;
+            return { job_id: "monitor", status: "queued" };
+          },
+          getJob: async (id, sequence) => {
+            gets.push([id, sequence]);
+            return { job_id: id, status: "completed" };
+          },
+          cancelJob: async () => ({}),
+          openJobEvents: (id, sequence) => {
+            const source = {
+              id, sequence, readyState: 1, closed: false,
+              close() { this.closed = true; },
+              emit(job) { this.onmessage({ data: JSON.stringify(job) }); },
+            };
+            connections.push(source);
+            return source;
+          },
+        };
+        const code = "const { submitJob, getJob, cancelJob, openJobEvents } = globalThis.stubs;\n"
+          + fs.readFileSync(process.argv[1], "utf8").replace(/^import[^\n]*\n/gm, "");
+        const { runJob } = await import(
+          `data:text/javascript;charset=utf-8,${encodeURIComponent(code)}`
+        );
+        const chunks = [];
+        let done = false;
+        const promise = runJob("capture-monitor", {}, {}, (job) => {
+          const runtime = job.monitor_runtime;
+          if (runtime?.reset) chunks.length = 0;
+          if (runtime) chunks.push(...runtime.updates.map((item) => item.sequence));
+        }).then((job) => { done = true; return job; });
+        await Promise.resolve();
+        const stream = connections[0];
+        const emit = (status, sequence, updates, reset = false) => stream.emit({
+          job_id: "monitor", command: "capture-monitor", status,
+          monitor_runtime: { sequence, reset, updates: updates.map((n) => ({ sequence: n })) },
+        });
+        emit("running", 1, [1]);
+        stream.readyState = 0;
+        stream.onerror();
+        await Promise.resolve();
+        assert.equal(done, false);
+        assert.deepEqual(gets, []);
+        assert.equal(submits, 1);
+        emit("running", 1, [1]);
+        emit("running", 4, [3, 4], true);
+        emit("running", 4, [3, 4], true);
+        emit("completed", 5, [5]);
+        assert.equal((await promise).status, "completed");
+        assert.deepEqual(chunks, [3, 4, 5]);
+        assert.equal(stream.closed, true);
+        assert.deepEqual(gets, [["monitor", 5]]);
+        assert.equal(connections.length, 1);
+
+        // A closed connection reconciles status without resubmitting a job.
+        const recovery = runJob("identify", {}, {}, () => {});
+        await Promise.resolve();
+        const second = connections[1];
+        second.readyState = 2;
+        second.onerror();
+        assert.equal((await recovery).status, "completed");
+        assert.equal(second.closed, true);
+        assert.equal(submits, 2);
+        assert.deepEqual(gets, [["monitor", 5], ["monitor", 0]]);
+        '''
+    )
+    completed = subprocess.run(
+        ["node", "--input-type=module", "--eval", script, str(STATIC_ROOT / "jobs.js")],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    assert completed.returncode == 0, completed.stderr or completed.stdout

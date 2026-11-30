@@ -38,6 +38,11 @@ export async function getJob(jobId, afterSequence = 0) {
   return getJson(`${JOBS_PATH}/${encodeURIComponent(jobId)}${query}`);
 }
 
+export function openJobEvents(jobId, afterSequence = 0) {
+  const query = afterSequence > 0 ? `?after_sequence=${afterSequence}` : "";
+  return new EventSource(`${JOBS_PATH}/${encodeURIComponent(jobId)}/events${query}`);
+}
+
 export async function cancelJob(jobId) {
   return requestJson(`${JOBS_PATH}/${encodeURIComponent(jobId)}/cancel`, "POST", {});
 }
@@ -49,7 +54,9 @@ export function artifactUrl(jobId, name) {
 async function getJson(path) {
   const response = await fetch(path, { headers: { Accept: "application/json" } });
   if (!response.ok) {
-    throw new Error(await responseError(response));
+    const error = new Error(await responseError(response));
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 }

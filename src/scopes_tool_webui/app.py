@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 from pathlib import Path
 from typing import Any
 
-from fastapi import Body, FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import Body, FastAPI, Header, HTTPException
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from starlette.responses import Response
 from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
@@ -21,7 +24,7 @@ from .desktop import (
     open_directory_in_shell,
     select_directory_with_dialog,
 )
-from .jobs import JobManagerShuttingDown, job_manager
+from .jobs import TERMINAL_STATUSES, JobManagerShuttingDown, job_manager
 from .supported_devices import supported_devices_payload
 
 
@@ -160,6 +163,51 @@ async def get_job(job_id: str, after_sequence: int = 0) -> dict[str, Any]:
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
     return job.to_payload(after_sequence=max(0, after_sequence))
+
+
+@app.get("/api/jobs/{job_id}/events")
+async def job_events(
+    job_id: str,
+    after_sequence: int = 0,
+    last_event_id: str | None = Header(default=None),
+) -> StreamingResponse:
+    job = job_manager.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    cursor = max(0, after_sequence)
+    if (
+        last_event_id
+        and len(last_event_id) <= 20
+        and last_event_id.isascii()
+        and last_event_id.isdecimal()
+    ):
+        cursor = max(cursor, int(last_event_id))
+
+    async def events():
+        sequence = cursor
+        # Subscribe before taking the first snapshot so updates cannot be missed.
+        with job.subscribe() as changed:
+            while True:
+                changed.clear()
+                payload = job.to_payload(after_sequence=sequence, release_monitor=False)
+                runtime = payload.get("monitor_runtime")
+                if runtime is not None:
+                    sequence = runtime["sequence"]
+                data = json.dumps(jsonable_encoder(payload), allow_nan=False, separators=(",", ":"))
+                yield f"id: {sequence}\ndata: {data}\n\n"
+                if payload["status"] in TERMINAL_STATUSES:
+                    return
+                while not changed.is_set():
+                    try:
+                        await asyncio.wait_for(changed.wait(), timeout=15)
+                    except asyncio.TimeoutError:
+                        yield ": keep-alive\n\n"
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.post("/api/jobs/{job_id}/cancel")

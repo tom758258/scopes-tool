@@ -202,7 +202,7 @@ considering their effects.
 | Shutdown remains incomplete | Wait for VISA I/O and cleanup, then retry closing; review the warning. |
 
 WebUI is localhost-only and provides no remote access or authentication,
-multi-instrument sessions, WebSockets/SSE, general waveform streaming, or
+multi-instrument sessions, WebSockets, general waveform streaming, or
 automatic Live Data polling. FFT and Advanced Math use metadata-driven forms;
 there are no dedicated editors for every Core feature. Use CLI or documented
 integration APIs for operations intentionally omitted from the UI. Before

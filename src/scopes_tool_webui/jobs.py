@@ -1,8 +1,10 @@
-"""Small polling job runtime for WebUI command execution."""
+"""Local WebUI job runtime and event notifications."""
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -80,7 +82,33 @@ class Job:
     future: Future[Any] | None = field(default=None, repr=False)
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
-    def to_payload(self, *, after_sequence: int = 0) -> dict[str, Any]:
+    listeners: set[tuple[asyncio.AbstractEventLoop, asyncio.Event]] = field(
+        default_factory=set, repr=False
+    )
+
+    @contextmanager
+    def subscribe(self) -> Iterator[asyncio.Event]:
+        listener = (asyncio.get_running_loop(), asyncio.Event())
+        with self.lock:
+            self.listeners.add(listener)
+        try:
+            yield listener[1]
+        finally:
+            with self.lock:
+                self.listeners.discard(listener)
+
+    def notify_update(self) -> None:
+        """Wake observers under the job lock without waiting for browser I/O."""
+        for loop, event in self.listeners:
+            try:
+                loop.call_soon_threadsafe(event.set)
+            except RuntimeError:
+                # A closing event loop must not fail instrument execution.
+                pass
+
+    def to_payload(
+        self, *, after_sequence: int = 0, release_monitor: bool = True
+    ) -> dict[str, Any]:
         with self.lock:
             artifacts = [dict(item) for item in self.artifacts]
             for artifact in artifacts:
@@ -128,7 +156,7 @@ class Job:
                     "updates": updates,
                     "summary": dict(self.monitor_summary or {}),
                 }
-                if self.status in TERMINAL_STATUSES:
+                if release_monitor and self.status in TERMINAL_STATUSES:
                     self.monitor_updates.clear()
             return payload
 
@@ -157,6 +185,12 @@ class JobManager:
                 raise JobManagerShuttingDown(
                     "WebUI job manager is shutting down; new jobs are not accepted."
                 )
+            if request["command"] == "capture-monitor":
+                # A new monitor supersedes abandoned terminal retained windows.
+                for previous in self._jobs.values():
+                    with previous.lock:
+                        if previous.status in TERMINAL_STATUSES:
+                            previous.monitor_updates.clear()
             job_id = uuid.uuid4().hex
             output_root = Path(request.get("pc_output_dir", "data")).resolve()
             job = Job(
@@ -236,6 +270,7 @@ class JobManager:
                     job.future.cancel()
                 job.status = "cancelled"
                 job.finished_at = _timestamp()
+                job.notify_update()
                 return "cancelled", "Queued job cancelled.", True
             if job.status == "running":
                 job.cancel_requested = True
@@ -251,6 +286,7 @@ class JobManager:
                 return
             job.status = "running"
             job.started_at = _timestamp()
+            job.notify_update()
 
         try:
             output_lock = (
@@ -271,6 +307,7 @@ class JobManager:
                         if job.cancel_requested:
                             job.status = "cancelled"
                             job.finished_at = _timestamp()
+                            job.notify_update()
                             return
                     simulator_state = (
                         self._simulator_state_for(job.model_id)
@@ -336,12 +373,14 @@ class JobManager:
                 if exit_code != 0 and job.status == "failed":
                     job.error = "Core command returned a non-zero exit code."
                 job.finished_at = _timestamp()
+                job.notify_update()
         except Exception as exc:
             with job.lock:
                 job.status = "failed"
                 job.error = f"{type(exc).__name__}: {exc}"
                 job.cleanup_failed = isinstance(exc, ScopeSessionCloseError)
                 job.finished_at = _timestamp()
+                job.notify_update()
 
     def _simulator_lock_for(self, model_id: str) -> threading.Lock:
         with self._lock:
@@ -423,6 +462,7 @@ class JobManager:
                 for key, value in update.items()
                 if key not in {"time_s", "channels"}
             }
+            job.notify_update()
 
     def _set_progress(self, job: Job, progress: Any) -> None:
         with job.lock:
@@ -432,6 +472,7 @@ class JobManager:
                 "total_count": None if total_count is None else int(total_count),
                 "elapsed_seconds": float(getattr(progress, "elapsed_seconds")),
             }
+            job.notify_update()
 
     def artifact_path(self, job_id: str, name: str) -> tuple[Job, Path] | None:
         job = self.get(job_id)

@@ -602,8 +602,9 @@ data.
 
 ## Jobs, results, and artifacts
 
-Command submission returns a job ID. The browser polls job status through the
-WebUI API. Jobs report `queued`, `running`, `completed`, `failed`, or
+Command submission returns a job ID. The browser receives job snapshots through
+Server-Sent Events (SSE) at `/api/jobs/{job_id}/events`; the existing REST API
+continues to submit, inspect, and cancel jobs. Jobs report `queued`, `running`, `completed`, `failed`, or
 `cancelled` and expose structured Core results, errors, and diagnostic lines.
 Workflow commands present compact, command-specific summaries in Result.
 Measurement workflows also show their final measurement when available, while
@@ -636,13 +637,17 @@ current execution context directly below the controls; Result History is kept
 unchanged. A failed Smoke run keeps its partial diagnostic result, including
 the measurement timeout reason when a measurement query times out.
 
-While `capture-monitor` runs, the existing job polling path requests only
-transient updates newer than the browser's last sequence. Each normal update
+While `capture-monitor` runs, the SSE connection sends only transient updates
+newer than the browser's last sequence. Each normal update
 contains one completed capture chunk plus compact counters and all-session
 metrics. Backend and frontend runtime state both discard oldest complete chunks
 at the configured retention boundary, so they do not retain unbounded waveform
-history or resend the full retained window on every poll. A bounded reset is
-used only when a polling client has fallen behind the retained update window.
+history or resend the full retained window on every event. A bounded reset is
+used only when a client has fallen behind the retained update window. The browser
+reconnects with the last event ID; disconnecting does not cancel the job. A
+terminal window remains available for reconnect until the terminal snapshot is
+consumed and acknowledged through the existing status GET, or a new monitor job
+supersedes it.
 Transient waveform arrays are WebUI-runtime data only: they are not copied into
 the final job result, CLI JSON, or Common Worker result and need not survive job
 completion. The run and retention summary shows the current monitor runtime
@@ -740,7 +745,7 @@ Command IDs, model IDs, VISA resources, SCPI, JSON keys, and raw diagnostics
 remain unchanged.
 
 The WebUI does not include remote access, authentication, multi-instrument
-sessions, WebSockets/SSE, general live waveform streaming, automatic Live Data
+sessions, WebSockets, general live waveform streaming, automatic Live Data
 polling, dedicated FFT or Advanced Math
 editors, or conditional editors for features not exposed by the current Core
 APIs. Dry-run remains
