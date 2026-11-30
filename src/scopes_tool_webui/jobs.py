@@ -22,6 +22,8 @@ from .command_execution import ScopeSessionCloseError, execute_command
 
 JOB_STATUSES = frozenset({"queued", "running", "completed", "failed", "cancelled"})
 TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
+# Cover the frontend's one-second SSE retry without keeping abandoned windows indefinitely.
+_MONITOR_RECOVERY_SECONDS = 15.0
 
 _RESULT_PROGRESS_COMMANDS = frozenset(
     {
@@ -79,6 +81,7 @@ class Job:
     monitor_update_sequence: int = field(default=0, repr=False)
     monitor_release_pending: bool = field(default=False, repr=False)
     monitor_superseded: bool = field(default=False, repr=False)
+    monitor_recovery_until: float = field(default=0.0, repr=False)
     monitor_summary: dict[str, Any] | None = field(default=None, repr=False)
     progress: dict[str, Any] | None = field(default=None, repr=False)
     future: Future[Any] | None = field(default=None, repr=False)
@@ -100,6 +103,50 @@ class Job:
                 self.listeners.discard(listener)
                 if self.monitor_release_pending and not self.listeners:
                     self.release_monitor_updates()
+                else:
+                    self.reclaim_superseded_monitor()
+
+    def reserve_monitor_recovery(self, *, capacity_rejected: bool = False) -> None:
+        """Keep a short recovery window for a client without an SSE slot."""
+        if self.command != "capture-monitor":
+            return
+        loop = asyncio.get_running_loop()
+        with self.lock:
+            if self.monitor_release_pending:
+                return
+            if self.status in TERMINAL_STATUSES:
+                if not self.monitor_updates:
+                    return
+                # A read-only inspection of a superseded window must not start
+                # a new lease unless an SSE attempt was actually rejected.
+                if (
+                    self.monitor_superseded
+                    and not self.monitor_recovery_until
+                    and not capacity_rejected
+                ):
+                    return
+            if not self.monitor_recovery_until:
+                loop.call_later(_MONITOR_RECOVERY_SECONDS, self._expire_monitor_recovery)
+            self.monitor_recovery_until = time.monotonic() + _MONITOR_RECOVERY_SECONDS
+
+    def _expire_monitor_recovery(self) -> None:
+        with self.lock:
+            remaining = self.monitor_recovery_until - time.monotonic()
+            if remaining > 0:
+                asyncio.get_running_loop().call_later(remaining, self._expire_monitor_recovery)
+                return
+            self.monitor_recovery_until = 0.0
+            self.reclaim_superseded_monitor()
+
+    def reclaim_superseded_monitor(self) -> None:
+        """Release an abandoned terminal window under the job lock."""
+        if (
+            self.monitor_superseded
+            and self.status in TERMINAL_STATUSES
+            and not self.listeners
+            and not self.monitor_recovery_until
+        ):
+            self.release_monitor_updates()
 
     def release_monitor_updates(self) -> None:
         """Release terminal updates under the job lock after active streams finish."""
@@ -145,10 +192,12 @@ class Job:
                 payload["progress"] = dict(self.progress)
             if self.command == "capture-monitor":
                 # Preserve consuming GET semantics while streams retain the same window.
-                retained = (
-                    [] if release_monitor and self.monitor_release_pending
-                    else self.monitor_updates
+                released = self.monitor_release_pending or (
+                    self.monitor_superseded
+                    and self.status in TERMINAL_STATUSES
+                    and not self.monitor_recovery_until
                 )
+                retained = [] if release_monitor and released else self.monitor_updates
                 first_sequence = (
                     retained[0]["sequence"]
                     if retained
@@ -207,8 +256,7 @@ class JobManager:
                         continue
                     with previous.lock:
                         previous.monitor_superseded = True
-                        if previous.status in TERMINAL_STATUSES:
-                            previous.release_monitor_updates()
+                        previous.reclaim_superseded_monitor()
             job_id = uuid.uuid4().hex
             output_root = Path(request.get("pc_output_dir", "data")).resolve()
             job = Job(
@@ -391,8 +439,7 @@ class JobManager:
                 if exit_code != 0 and job.status == "failed":
                     job.error = "Core command returned a non-zero exit code."
                 job.finished_at = _timestamp()
-                if job.monitor_superseded:
-                    job.release_monitor_updates()
+                job.reclaim_superseded_monitor()
                 job.notify_update()
         except Exception as exc:
             with job.lock:
@@ -400,8 +447,7 @@ class JobManager:
                 job.error = f"{type(exc).__name__}: {exc}"
                 job.cleanup_failed = isinstance(exc, ScopeSessionCloseError)
                 job.finished_at = _timestamp()
-                if job.monitor_superseded:
-                    job.release_monitor_updates()
+                job.reclaim_superseded_monitor()
                 job.notify_update()
 
     def _simulator_lock_for(self, model_id: str) -> threading.Lock:

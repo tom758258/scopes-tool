@@ -25,7 +25,7 @@ from .desktop import (
     open_directory_in_shell,
     select_directory_with_dialog,
 )
-from .jobs import TERMINAL_STATUSES, JobManagerShuttingDown, job_manager
+from .jobs import TERMINAL_STATUSES, Job, JobManagerShuttingDown, job_manager
 from .supported_devices import supported_devices_payload
 
 
@@ -37,10 +37,15 @@ _job_event_slots = BoundedSemaphore(4)
 
 
 class JobEventResponse(StreamingResponse):
+    def __init__(self, job: Job, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.job = job
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if not _job_event_slots.acquire(blocking=False):
             # Native EventSource closes on 503; the existing recovery path
             # reconciles status and retries SSE without submitting another job.
+            self.job.reserve_monitor_recovery(capacity_rejected=True)
             response = Response(status_code=503, headers={"Cache-Control": "no-store"})
             await response(scope, receive, send)
             return
@@ -182,6 +187,8 @@ async def get_job(
     job = job_manager.get(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
+    if not release_monitor:
+        job.reserve_monitor_recovery()
     return job.to_payload(
         after_sequence=max(0, after_sequence), release_monitor=release_monitor
     )
@@ -226,7 +233,8 @@ async def job_events(
                         yield ": keep-alive\n\n"
 
     return JobEventResponse(
-        events(),
+        job,
+        content=events(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )

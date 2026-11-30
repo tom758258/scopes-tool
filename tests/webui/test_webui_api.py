@@ -371,16 +371,28 @@ def test_overlapping_monitor_jobs_release_superseded_windows(monkeypatch, tmp_pa
         asyncio.run(manager.shutdown())
 
 
-def test_event_stream_capacity_leaves_rest_control_available(monkeypatch, tmp_path):
+@pytest.mark.parametrize("release", ["ack", "expire"])
+def test_event_stream_capacity_leaves_rest_control_available(monkeypatch, tmp_path, release):
     manager = JobManager()
     monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
+    if release == "expire":
+        monkeypatch.setattr("scopes_tool_webui.jobs._MONITOR_RECOVERY_SECONDS", 3.0)
     started = threading.Event()
     finish = threading.Event()
+    monitor_sample = threading.Event()
+    finish_monitor = threading.Event()
 
-    def fake_execute(_command, **kwargs):
-        started.set()
-        while not kwargs["stop_requested"]() and not finish.wait(0.01):
-            pass
+    def fake_execute(command, **kwargs):
+        if command == "capture-monitor":
+            report = kwargs["sample_reporter"]
+            report({"capture_index": 1, "channels": {}, "time_s": [0], "dropped_capture_count": 0})
+            monitor_sample.set()
+            assert finish_monitor.wait(5)
+            report({"capture_index": 2, "channels": {}, "time_s": [0], "dropped_capture_count": 0})
+        else:
+            started.set()
+            while not kwargs["stop_requested"]() and not finish.wait(0.01):
+                pass
         return {"exit_code": 0, "result": {}, "artifacts": []}
 
     monkeypatch.setattr("scopes_tool_webui.jobs.execute_command", fake_execute)
@@ -422,6 +434,48 @@ def test_event_stream_capacity_leaves_rest_control_available(monkeypatch, tmp_pa
                 recovery = await request("GET", f"/api/jobs/{job.job_id}?release_monitor=false")
                 assert recovery.status == 200
                 assert json.loads(await asyncio.to_thread(recovery.read))["status"] == "running"
+                # A rejected Monitor is still being observed through recovery GETs.
+                monitor = manager.submit(_job_request(tmp_path))
+                assert await asyncio.to_thread(monitor_sample.wait, 3)
+                monitor_path = f"/api/jobs/{monitor.job_id}"
+                denied = await request("GET", f"{monitor_path}/events")
+                assert denied.status == 503
+                await asyncio.to_thread(denied.read)
+                recovery = await request("GET", f"{monitor_path}?release_monitor=false")
+                initial = json.loads(await asyncio.to_thread(recovery.read))
+                assert initial["status"] == "running"
+                assert [item["sequence"] for item in initial["monitor_runtime"]["updates"]] == [1]
+                assert not monitor.listeners
+
+                newer = manager.submit(_job_request(tmp_path))
+                finish_monitor.set()
+                await asyncio.to_thread(monitor.future.result, 3)
+                await asyncio.to_thread(newer.future.result, 3)
+
+                recovery = await request(
+                    "GET", f"{monitor_path}?after_sequence=1&release_monitor=false"
+                )
+                final = json.loads(await asyncio.to_thread(recovery.read))
+                assert final["status"] == "completed"
+                runtime = final["monitor_runtime"]
+                assert runtime["sequence"] == 2
+                assert not runtime["reset"]
+                assert [item["sequence"] for item in runtime["updates"]] == [2]
+                assert runtime["summary"]["capture_index"] == 2
+                if release == "ack":
+                    ack = await request("GET", f"{monitor_path}?after_sequence=2")
+                    assert json.loads(await asyncio.to_thread(ack.read))["monitor_runtime"]["updates"] == []
+                else:
+                    # No more requests: the abandoned recovery window must expire
+                    # even if the operator never submits another Monitor.
+                    async def wait_for_release():
+                        while monitor.to_payload(release_monitor=False)["monitor_runtime"]["updates"]:
+                            await asyncio.sleep(0.02)
+
+                    await asyncio.wait_for(wait_for_release(), 6)
+                assert monitor.to_payload(release_monitor=False)["monitor_runtime"]["updates"] == []
+                assert len(newer.to_payload(release_monitor=False)["monitor_runtime"]["updates"]) == 2
+
                 cancelled = await request("POST", f"/api/jobs/{job.job_id}/cancel")
                 assert cancelled.status == 200
                 assert json.loads(await asyncio.to_thread(cancelled.read))["ok"]
@@ -437,6 +491,7 @@ def test_event_stream_capacity_leaves_rest_control_available(monkeypatch, tmp_pa
                 ] == "cancelled"
             finally:
                 finish.set()
+                finish_monitor.set()
                 for response in responses:
                     response.close()
                 for connection in connections:
@@ -445,11 +500,13 @@ def test_event_stream_capacity_leaves_rest_control_available(monkeypatch, tmp_pa
                 await asyncio.wait_for(task, 6)
 
     try:
-        job = manager.submit(_job_request(tmp_path, "measure-log"))
+        # Keep the capacity blocker independent of the simulated instrument lock.
+        job = manager.submit({**_job_request(tmp_path, "measure-log"), "mode": "dry-run"})
         assert started.wait(3)
         asyncio.run(exercise(job))
     finally:
         finish.set()
+        finish_monitor.set()
         asyncio.run(manager.shutdown())
 
 

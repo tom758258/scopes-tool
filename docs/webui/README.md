@@ -648,12 +648,15 @@ reconnects with the last event ID; disconnecting does not cancel the job. A
 terminal window remains available for reconnect until the terminal snapshot is
 consumed and acknowledged through the existing status GET, or a new monitor job
 supersedes it. An older monitor that is still running or queued when superseded
-releases its window when it reaches a terminal state. A consuming status GET or
-a new monitor defers physical release while SSE subscriptions to that terminal
-job are active; the last subscription
-to finish releases the deferred window. Consuming GETs still report the window
-as released after the first release request. Recovery status reads use
+releases its window when it reaches a terminal state, unless delivery or recovery
+is active. A consuming status GET defers physical release while SSE subscriptions
+to that terminal job are active; consuming GETs still report the window as
+released after the first release request. Recovery status reads use
 `release_monitor=false` so a lost response cannot consume the retained window.
+A rejected SSE subscription or a recovery status read reserves the retained
+monitor window for 15 seconds of inactivity. Superseded windows are reclaimed
+after terminal acknowledgment or when no active subscription or recovery window
+remains, without requiring another monitor submission.
 The local server allows four concurrent SSE responses to leave HTTP/1.1
 browser connections available for REST controls. Excess subscriptions receive
 HTTP 503; the WebUI uses its existing status recovery and retries SSE.
