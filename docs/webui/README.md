@@ -647,7 +647,8 @@ used only when a client has fallen behind the retained update window. The browse
 reconnects with the last event ID; disconnecting does not cancel the job. A
 terminal window remains available for reconnect until the terminal snapshot is
 consumed and acknowledged through the existing status GET, or a new monitor job
-supersedes it.
+supersedes it. Recovery status reads use `release_monitor=false` so a lost
+response cannot consume the retained window.
 Transient waveform arrays are WebUI-runtime data only: they are not copied into
 the final job result, CLI JSON, or Common Worker result and need not survive job
 completion. The run and retention summary shows the current monitor runtime
@@ -664,11 +665,12 @@ cleanup finish; blocking VISA I/O is not forcibly interrupted. Segmented
 Capture keeps the Core terminal result authoritative: a stop request that
 arrives after every requested segment has been exported does not replace
 `completed`, and a Core partial/error result is not relabeled as cancelled.
-When the Launcher is closed, it first stops accepting jobs, requests cancellation, and
+Closing the Launcher or stopping the standalone server first stops accepting jobs, requests cancellation, and
 waits for running jobs to finish and close their own sessions before stopping
 Uvicorn. This shutdown has a timeout; if jobs do not finish or a session close
 fails, the Launcher displays **Shutdown incomplete** and remains available so
-Quit can be retried. No implicit Safe Cleanup is run.
+Quit can be retried. The standalone server reports shutdown errors rather than
+claiming successful cleanup. No implicit Safe Cleanup is run.
 For a save-enabled Capture Monitor job cancelled after at least one successful
 capture, Core writes the stopped final retained window and the WebUI keeps the
 job cancelled. It does not re-capture or present cancellation as natural

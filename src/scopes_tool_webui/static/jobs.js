@@ -66,7 +66,8 @@ export async function runJob(command, parameters, context, onUpdate) {
     async function recover() {
       closeSource();
       try {
-        const job = await getJob(submitted.job_id, monitorSequence);
+        // A lost recovery response must not consume the terminal retained window.
+        const job = await getJob(submitted.job_id, monitorSequence, false);
         accept(job);
       } catch (error) {
         if (error.status === 404) {

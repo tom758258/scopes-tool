@@ -380,6 +380,7 @@ Diagnostics 在控制下顯示目前情境最新 Doctor/Smoke，History 不變�
 前後端皆在 Retention 邊界丟棄最舊完整 Chunk，不無限保留或每次重傳整個視窗。
 只有 Client 落後保留範圍才做有界限 Reset。瀏覽器使用最後 Event ID 重連，斷線不取消工作。
 終態保留視窗可供重連，直到瀏覽器收到終態並透過既有狀態 GET 確認，或由新 Monitor 工作取代。
+復原狀態查詢使用 `release_monitor=false`，避免回應遺失時消耗保留視窗。
 暫態陣列只屬 WebUI Runtime，不複製到最終
 Job Result、CLI JSON、Common Worker Result，也不需跨工作完成保留。
 摘要顯示目前執行／保留狀態；Channel Statistics 涵蓋所有 Sample，圖只顯示保留視窗。
@@ -388,9 +389,9 @@ X 用全域 Sample Index，大視窗依像素做 Min/Max 顯示抽稀；Hover �
 
 佇列工作可立即取消；執行中採合作式取消，Core／Session 清理完成前仍 Running，不強制中斷 VISA。
 Segmented Capture 以 Core 終態為準：全部 Segment 已匯出後才收到 Stop，不覆蓋 completed；
-Core Partial/Error 不改標為 Cancelled。關閉 Launcher 先停止受理、要求取消、
+Core Partial/Error 不改標為 Cancelled。關閉 Launcher 或停止獨立 Server 先停止受理、要求取消、
 等待工作完成且關自己的 Session，再停 Uvicorn。有逾時；工作未完或 Close 失敗時顯示
-**Shutdown incomplete**，保留 Launcher 可重試 Quit，不隱含 Safe Cleanup。
+**Shutdown incomplete**，保留 Launcher 可重試 Quit。獨立 Server 回報關閉錯誤，不宣稱清理成功；不隱含 Safe Cleanup。
 啟用儲存的 Capture Monitor 在至少一次成功後取消，Core 寫停止時最終保留視窗，WebUI 維持取消，
 不重新擷取或當自然完成；第一次成功前取消不建空 CSV，不儲存時無流程產物。
 Screenshot/Capture 註冊產物；儀器端 `save-image`/`save-waveform` 回傳 Core Save 結果，無主機產物。

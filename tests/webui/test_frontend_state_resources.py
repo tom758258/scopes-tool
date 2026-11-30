@@ -1040,13 +1040,19 @@ def test_job_stream_reconnect_deduplicates_monitor_and_releases_terminal_buffer(
         const connections = [];
         const gets = [];
         let submits = 0;
+        let loseRecovery = false;
         globalThis.stubs = {
           submitJob: async () => {
             submits++;
             return { job_id: "monitor", status: "queued" };
           },
-          getJob: async (id, sequence) => {
-            gets.push([id, sequence]);
+          getJob: async (id, sequence, releaseMonitor = true) => {
+            gets.push([id, sequence, releaseMonitor]);
+            if (loseRecovery) {
+              loseRecovery = false;
+              assert.equal(releaseMonitor, false);
+              throw new Error("recovery response lost");
+            }
             return { job_id: id, status: "completed" };
           },
           cancelJob: async () => ({}),
@@ -1092,7 +1098,7 @@ def test_job_stream_reconnect_deduplicates_monitor_and_releases_terminal_buffer(
         assert.equal((await promise).status, "completed");
         assert.deepEqual(chunks, [3, 4, 5]);
         assert.equal(stream.closed, true);
-        assert.deepEqual(gets, [["monitor", 5]]);
+        assert.deepEqual(gets, [["monitor", 5, true]]);
         assert.equal(connections.length, 1);
 
         // A closed connection reconciles status without resubmitting a job.
@@ -1104,7 +1110,39 @@ def test_job_stream_reconnect_deduplicates_monitor_and_releases_terminal_buffer(
         assert.equal((await recovery).status, "completed");
         assert.equal(second.closed, true);
         assert.equal(submits, 2);
-        assert.deepEqual(gets, [["monitor", 5], ["monitor", 0]]);
+        assert.deepEqual(gets, [["monitor", 5, true], ["monitor", 0, false]]);
+
+        // The first recovery response can be lost after the job has completed.
+        // Reconnect with the last consumed cursor, then acknowledge the final chunk.
+        const recoveredChunks = [];
+        const lost = runJob("capture-monitor", {}, {}, (job) => {
+          if (job.monitor_runtime) {
+            recoveredChunks.push(...job.monitor_runtime.updates.map((item) => item.sequence));
+          }
+        });
+        await Promise.resolve();
+        const third = connections[2];
+        const snapshot = (status, sequence) => ({
+          job_id: "monitor", status,
+          monitor_runtime: { sequence, reset: false, updates: [{ sequence }] },
+        });
+        third.emit(snapshot("running", 1));
+        loseRecovery = true;
+        third.readyState = 2;
+        third.onerror();
+        // A retry is scheduled after the failed GET; do not rely on wall-clock timing.
+        const deadline = Date.now() + 4000;
+        while (connections.length < 4 && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        assert.equal(connections.length, 4);
+        assert.equal(connections[3].sequence, 1);
+        assert.equal(submits, 3);
+        assert.deepEqual(gets.at(-1), ["monitor", 1, false]);
+        connections[3].emit(snapshot("completed", 2));
+        assert.equal((await lost).status, "completed");
+        assert.deepEqual(recoveredChunks, [1, 2]);
+        assert.deepEqual(gets.at(-1), ["monitor", 2, true]);
         '''
     )
     completed = subprocess.run(

@@ -1,6 +1,8 @@
 import asyncio
+import http.client
 import json
 import re
+import socket
 import threading
 
 from fastapi.testclient import TestClient
@@ -59,15 +61,23 @@ def test_webui_assets_prevent_stale_browser_caching() -> None:
 
 def test_standalone_server_uses_fixed_loopback_default(monkeypatch) -> None:
     calls = []
-    monkeypatch.setattr(
-        uvicorn,
-        "run",
-        lambda _app, *, host, port: calls.append((host, port)),
-    )
+    def fake_run(instance):
+        calls.append((instance.config.host, instance.config.port))
+        instance.started = True
 
+    monkeypatch.setattr(uvicorn.Server, "run", fake_run)
     assert server.main([]) == 0
     assert server.main(["--port", "8030"]) == 0
     assert calls == [("127.0.0.1", 8025), ("127.0.0.1", 8030)]
+
+    def interrupted_run(instance):
+        fake_run(instance)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(uvicorn.Server, "run", interrupted_run)
+    assert server.main([]) == 0
+    monkeypatch.setattr(uvicorn.Server, "run", lambda _instance: None)
+    assert server.main([]) == 3
 
 
 def test_offline_help_routes_are_local_and_no_store():
@@ -204,6 +214,14 @@ def test_monitor_events_push_replay_reset_and_terminal_ack(monkeypatch, tmp_path
         job = manager.submit(_job_request(tmp_path))
         asyncio.run(exercise(job))
         client = TestClient(app)
+        # Losing a recovery GET response must leave the last chunk replayable.
+        recovery_url = f"/api/jobs/{job.job_id}?after_sequence=4&release_monitor=false"
+        for _ in range(2):
+            recovered = client.get(recovery_url).json()["monitor_runtime"]
+            assert [item["sequence"] for item in recovered["updates"]] == [5]
+        replay = client.get(f"/api/jobs/{job.job_id}/events?after_sequence=4")
+        assert [item["sequence"] for item in
+                _event_payload(replay.text)["monitor_runtime"]["updates"]] == [5]
         ack = client.get(f"/api/jobs/{job.job_id}?after_sequence=5")
         assert ack.json()["monitor_runtime"]["updates"] == []
         assert client.get(f"/api/jobs/{job.job_id}").json()["monitor_runtime"]["updates"] == []
@@ -259,4 +277,65 @@ def test_job_events_progress_and_cancelled_terminal(monkeypatch, tmp_path):
     finally:
         report.set()
         finish.set()
+        asyncio.run(manager.shutdown())
+
+
+def test_standalone_shutdown_finishes_active_job_stream(monkeypatch, tmp_path):
+    manager = JobManager()
+    monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
+    release = threading.Event()
+    started = threading.Event()
+
+    def fake_execute(_command, **kwargs):
+        started.set()
+        while not kwargs["stop_requested"]():
+            if release.wait(0.01):
+                break
+        return {"exit_code": 0, "result": {}, "artifacts": []}
+
+    monkeypatch.setattr("scopes_tool_webui.jobs.execute_command", fake_execute)
+
+    async def exercise(job):
+        with socket.create_server(("127.0.0.1", 0)) as listener:
+            port = listener.getsockname()[1]
+            instance = server.create_uvicorn_server(port)
+            task = asyncio.create_task(instance.serve(sockets=[listener]))
+            connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+
+            def read_event(response):
+                while line := response.readline():
+                    if line.startswith(b"data: "):
+                        return json.loads(line[6:])
+                raise AssertionError("SSE ended before the expected job event")
+
+            async def wait_for_start():
+                while not instance.started:
+                    if task.done():
+                        await task
+                        raise AssertionError("Server exited before startup")
+                    await asyncio.sleep(0.01)
+
+            try:
+                await asyncio.wait_for(wait_for_start(), 5)
+                await asyncio.to_thread(connection.request, "GET", f"/api/jobs/{job.job_id}/events")
+                response = await asyncio.to_thread(connection.getresponse)
+                assert response.status == 200
+                assert (await asyncio.to_thread(read_event, response))["status"] == "running"
+                instance.should_exit = True
+                terminal = await asyncio.to_thread(read_event, response)
+                assert terminal["status"] == "cancelled"
+                await asyncio.wait_for(asyncio.shield(task), 5)
+                assert job.to_payload()["status"] == "cancelled"
+            finally:
+                connection.close()
+                release.set()
+                instance.should_exit = True
+                await asyncio.wait_for(task, 6)
+
+    try:
+        job = manager.submit(_job_request(tmp_path, "measure-log"))
+        assert started.wait(3)
+        asyncio.run(exercise(job))
+    finally:
+        release.set()
         asyncio.run(manager.shutdown())
