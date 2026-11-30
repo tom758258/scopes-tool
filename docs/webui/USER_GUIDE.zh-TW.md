@@ -163,7 +163,7 @@ WebUI 的 **Save diagnostic artifacts** 預設關閉；啟用時使用共用 PC 
 | Help 無法載入 | 保持本地 Server／Desktop 執行，並確認解壓縮安裝完整。 |
 | 無法完成關閉 | 等待 VISA I/O 與清理完成，閱讀警告後重試關閉。 |
 
-WebUI 僅限 Localhost，沒有遠端存取、身分驗證、多儀器 Session、WebSockets/SSE、
+WebUI 僅限 Localhost，沒有遠端存取、身分驗證、多儀器 Session、WebSockets、
 一般波形串流或自動 Live Data 輪詢。FFT 與 Advanced Math 使用 Metadata 驅動表單，
 並非每項 Core 功能都有專用編輯器。介面刻意未提供的操作請使用 CLI 或已記載的整合 API。
 分享日誌或儲存檔案前，請移除私人 Resource 位址與序號。

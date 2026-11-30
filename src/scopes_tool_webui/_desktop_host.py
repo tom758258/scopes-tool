@@ -48,6 +48,8 @@ def create_uvicorn_server(port: int) -> Any:
         port=port,
         log_config=None,
         access_log=False,
+        # Jobs are already cleaned before shutdown; leave time for the owner to join.
+        timeout_graceful_shutdown=1,
     )
     return uvicorn.Server(config)
 

@@ -360,7 +360,8 @@ Live State 以瀏覽器本地時間顯示最近成功完成時間；更新失敗
 
 ## 工作、結果與產物
 
-提交回傳 Job ID，瀏覽器經 API 輪詢 `queued`、`running`、`completed`、`failed`、`cancelled`，
+提交回傳 Job ID，瀏覽器透過 `/api/jobs/{job_id}/events` 的 Server-Sent Events（SSE）接收工作快照；
+既有 REST API 仍負責提交、查詢及取消工作。狀態為 `queued`、`running`、`completed`、`failed`、`cancelled`，
 呈現結構化 Core 結果、錯誤及診斷。Workflow Result 使用精簡專屬摘要；量測流程可顯示最後量測，
 擷取流程只顯示完成／保留計數。獨立 Capture 只顯示通道、實際／要求點數、Format、輸出檔案數。
 Preamble、Byte Order、逐次 Metadata、Cycle/Step、Artifact Path、Raw Diagnostic 保留於
@@ -374,10 +375,20 @@ WebUI 預設不儲存 Smoke 產物，仍保留 Result History 精簡結果，不
 Diagnostics 在控制下顯示目前情境最新 Doctor/Smoke，History 不變。
 失敗 Smoke 保留部分診斷，包括量測 Query 逾時原因。
 
-`capture-monitor` 執行時，既有輪詢只取比瀏覽器最後 Sequence 更新的暫態資料。
+`capture-monitor` 執行時，SSE 只推送比瀏覽器最後 Sequence 更新的暫態資料。
 每筆正常更新含一個完整 Capture Chunk、精簡計數與全 Session Metric。
 前後端皆在 Retention 邊界丟棄最舊完整 Chunk，不無限保留或每次重傳整個視窗。
-只有 Client 落後保留範圍才做有界限 Reset。暫態陣列只屬 WebUI Runtime，不複製到最終
+只有 Client 落後保留範圍才做有界限 Reset。瀏覽器使用最後 Event ID 重連，斷線不取消工作。
+終態保留視窗可供重連，直到瀏覽器透過既有狀態 GET 確認終態。
+若確認前被新 Monitor 取代，舊終態視窗仍可重播，從工作完成、最後 SSE 斷線、訂閱遭拒或復原查詢起至少保留 15 秒。
+這涵蓋晚到的首次訂閱及 EventSource 原生重連。活躍訂閱仍保護傳送中的資料。
+若終態工作仍有活躍 SSE 訂閱，消耗式狀態 GET 會延後實際釋放；後續消耗式 GET 呈現已釋放的視窗。
+復原狀態查詢使用 `release_monitor=false`，避免回應遺失時消耗保留視窗。
+被取代的視窗在終態確認後，或保留時間到期且沒有活躍訂閱時回收，不必再提交 Monitor。
+到期後使用落後的重播游標會收到空保留視窗的 Reset。
+本地 Server 最多允許四條並行 SSE 回應，為 HTTP/1.1 瀏覽器的 REST 控制保留連線容量。
+超額訂閱回傳 HTTP 503，WebUI 透過既有狀態復原機制查詢並重試 SSE。
+暫態陣列只屬 WebUI Runtime，不複製到最終
 Job Result、CLI JSON、Common Worker Result，也不需跨工作完成保留。
 摘要顯示目前執行／保留狀態；Channel Statistics 涵蓋所有 Sample，圖只顯示保留視窗。
 X 用全域 Sample Index，大視窗依像素做 Min/Max 顯示抽稀；Hover 可查精確 Raw Sample。
@@ -385,9 +396,9 @@ X 用全域 Sample Index，大視窗依像素做 Min/Max 顯示抽稀；Hover �
 
 佇列工作可立即取消；執行中採合作式取消，Core／Session 清理完成前仍 Running，不強制中斷 VISA。
 Segmented Capture 以 Core 終態為準：全部 Segment 已匯出後才收到 Stop，不覆蓋 completed；
-Core Partial/Error 不改標為 Cancelled。關閉 Launcher 先停止受理、要求取消、
+Core Partial/Error 不改標為 Cancelled。關閉 Launcher 或停止獨立 Server 先停止受理、要求取消、
 等待工作完成且關自己的 Session，再停 Uvicorn。有逾時；工作未完或 Close 失敗時顯示
-**Shutdown incomplete**，保留 Launcher 可重試 Quit，不隱含 Safe Cleanup。
+**Shutdown incomplete**，保留 Launcher 可重試 Quit。獨立 Server 回報關閉錯誤，不宣稱清理成功；不隱含 Safe Cleanup。
 啟用儲存的 Capture Monitor 在至少一次成功後取消，Core 寫停止時最終保留視窗，WebUI 維持取消，
 不重新擷取或當自然完成；第一次成功前取消不建空 CSV，不儲存時無流程產物。
 Screenshot/Capture 註冊產物；儀器端 `save-image`/`save-waveform` 回傳 Core Save 結果，無主機產物。
@@ -434,6 +445,6 @@ Browser Launcher、Electron Desktop 啟動、目錄建置與共用 `_internal` �
 瀏覽器支援 English 與繁體中文（`zh-TW`），本地記憶 Locale。
 Launcher 僅英文。Command ID、Model ID、VISA Resource、SCPI、JSON Key、Raw Diagnostic 不變。
 
-WebUI 不含遠端存取、驗證、多儀器 Session、WebSockets/SSE、一般 Live 波形串流、
+WebUI 不含遠端存取、驗證、多儀器 Session、WebSockets、一般 Live 波形串流、
 自動 Live Data 輪詢、專用 FFT/Advanced Math 編輯器，或 Core 未公開功能的條件編輯器。
 Dry-run 仍只限已有 Core Planner 的命令；`capture-batch`、`measure-log` 僅 Live/Simulate。

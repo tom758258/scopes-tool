@@ -33,9 +33,17 @@ export async function openPcOutputFolder(pcOutputDir) {
   return requestJson(PC_OUTPUT_OPEN_FOLDER_PATH, "POST", { pc_output_dir: pcOutputDir });
 }
 
-export async function getJob(jobId, afterSequence = 0) {
+export async function getJob(jobId, afterSequence = 0, releaseMonitor = true) {
+  const query = new URLSearchParams();
+  if (afterSequence > 0) query.set("after_sequence", afterSequence);
+  if (!releaseMonitor) query.set("release_monitor", "false");
+  const suffix = query.size ? `?${query}` : "";
+  return getJson(`${JOBS_PATH}/${encodeURIComponent(jobId)}${suffix}`);
+}
+
+export function openJobEvents(jobId, afterSequence = 0) {
   const query = afterSequence > 0 ? `?after_sequence=${afterSequence}` : "";
-  return getJson(`${JOBS_PATH}/${encodeURIComponent(jobId)}${query}`);
+  return new EventSource(`${JOBS_PATH}/${encodeURIComponent(jobId)}/events${query}`);
 }
 
 export async function cancelJob(jobId) {
@@ -49,7 +57,9 @@ export function artifactUrl(jobId, name) {
 async function getJson(path) {
   const response = await fetch(path, { headers: { Accept: "application/json" } });
   if (!response.ok) {
-    throw new Error(await responseError(response));
+    const error = new Error(await responseError(response));
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 }

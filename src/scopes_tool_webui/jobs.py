@@ -1,8 +1,10 @@
-"""Small polling job runtime for WebUI command execution."""
+"""Local WebUI job runtime and event notifications."""
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -20,6 +22,8 @@ from .command_execution import ScopeSessionCloseError, execute_command
 
 JOB_STATUSES = frozenset({"queued", "running", "completed", "failed", "cancelled"})
 TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
+# Bound replay for unacknowledged terminal windows and reconnecting clients.
+_MONITOR_RECOVERY_SECONDS = 15.0
 
 _RESULT_PROGRESS_COMMANDS = frozenset(
     {
@@ -75,12 +79,105 @@ class Job:
     cleanup_failed: bool = field(default=False, repr=False)
     monitor_updates: list[dict[str, Any]] = field(default_factory=list, repr=False)
     monitor_update_sequence: int = field(default=0, repr=False)
+    monitor_release_pending: bool = field(default=False, repr=False)
+    monitor_superseded: bool = field(default=False, repr=False)
+    monitor_recovery_until: float = field(default=0.0, repr=False)
+    monitor_recovery_timer: threading.Timer | None = field(default=None, repr=False)
     monitor_summary: dict[str, Any] | None = field(default=None, repr=False)
     progress: dict[str, Any] | None = field(default=None, repr=False)
     future: Future[Any] | None = field(default=None, repr=False)
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
-    def to_payload(self, *, after_sequence: int = 0) -> dict[str, Any]:
+    listeners: set[tuple[asyncio.AbstractEventLoop, asyncio.Event]] = field(
+        default_factory=set, repr=False
+    )
+
+    @contextmanager
+    def subscribe(self) -> Iterator[asyncio.Event]:
+        listener = (asyncio.get_running_loop(), asyncio.Event())
+        with self.lock:
+            self.listeners.add(listener)
+        try:
+            yield listener[1]
+        finally:
+            with self.lock:
+                self.listeners.discard(listener)
+                if not self.listeners:
+                    if self.monitor_release_pending:
+                        self.release_monitor_updates()
+                    else:
+                        # EOF or disconnect is not a browser acknowledgment.
+                        self._reserve_monitor_recovery()
+                        self.reclaim_superseded_monitor()
+
+    def reserve_monitor_recovery(self) -> None:
+        """Extend the existing replay window for a recovering client."""
+        with self.lock:
+            self._reserve_monitor_recovery()
+            self.reclaim_superseded_monitor()
+
+    def _reserve_monitor_recovery(self) -> None:
+        """Set a recovery deadline under the job lock, without starting I/O."""
+        if self.command != "capture-monitor" or self.monitor_release_pending:
+            return
+        if self.status in TERMINAL_STATUSES and not self.monitor_updates:
+            return
+        self.monitor_recovery_until = time.monotonic() + _MONITOR_RECOVERY_SECONDS
+
+    def retain_monitor_terminal(self) -> None:
+        """Give even a late first subscription a bounded terminal replay window."""
+        self._reserve_monitor_recovery()
+        self.reclaim_superseded_monitor()
+
+    def _expire_monitor_recovery(self) -> None:
+        with self.lock:
+            self.monitor_recovery_timer = None
+            self.reclaim_superseded_monitor()
+
+    def reclaim_superseded_monitor(self) -> None:
+        """Release an abandoned terminal window under the job lock."""
+        if (
+            not self.monitor_superseded
+            or self.status not in TERMINAL_STATUSES
+            or self.listeners
+            or not self.monitor_updates
+        ):
+            return
+        remaining = self.monitor_recovery_until - time.monotonic()
+        if remaining <= 0:
+            self.release_monitor_updates()
+        elif self.monitor_recovery_timer is None:
+            # Completion can occur on a worker thread. A daemon timer keeps
+            # expiry independent of the request/event loop and server shutdown.
+            timer = threading.Timer(remaining, self._expire_monitor_recovery)
+            timer.daemon = True
+            self.monitor_recovery_timer = timer
+            timer.start()
+
+    def release_monitor_updates(self) -> None:
+        """Release terminal updates under the job lock after active streams finish."""
+        self.monitor_recovery_until = 0.0
+        if self.monitor_recovery_timer is not None:
+            self.monitor_recovery_timer.cancel()
+            self.monitor_recovery_timer = None
+        if self.listeners and self.monitor_updates:
+            self.monitor_release_pending = True
+        else:
+            self.monitor_updates.clear()
+            self.monitor_release_pending = False
+
+    def notify_update(self) -> None:
+        """Wake observers under the job lock without waiting for browser I/O."""
+        for loop, event in self.listeners:
+            try:
+                loop.call_soon_threadsafe(event.set)
+            except RuntimeError:
+                # A closing event loop must not fail instrument execution.
+                pass
+
+    def to_payload(
+        self, *, after_sequence: int = 0, release_monitor: bool = True
+    ) -> dict[str, Any]:
         with self.lock:
             artifacts = [dict(item) for item in self.artifacts]
             for artifact in artifacts:
@@ -104,21 +201,23 @@ class Job:
             if self.progress is not None:
                 payload["progress"] = dict(self.progress)
             if self.command == "capture-monitor":
+                # Preserve consuming GET semantics while streams retain the same window.
+                retained = (
+                    [] if release_monitor and self.monitor_release_pending else self.monitor_updates
+                )
                 first_sequence = (
-                    self.monitor_updates[0]["sequence"]
-                    if self.monitor_updates
+                    retained[0]["sequence"]
+                    if retained
                     else self.monitor_update_sequence + 1
                 )
-                reset = bool(
-                    self.monitor_updates
-                    and after_sequence < first_sequence - 1
-                )
+                # An expired replay window is also a reset for a stale SSE cursor.
+                reset = (bool(retained) or not release_monitor) and after_sequence < first_sequence - 1
                 updates = (
-                    list(self.monitor_updates)
+                    list(retained)
                     if reset
                     else [
                         item
-                        for item in self.monitor_updates
+                        for item in retained
                         if item["sequence"] > after_sequence
                     ]
                 )
@@ -128,8 +227,8 @@ class Job:
                     "updates": updates,
                     "summary": dict(self.monitor_summary or {}),
                 }
-                if self.status in TERMINAL_STATUSES:
-                    self.monitor_updates.clear()
+                if release_monitor and self.status in TERMINAL_STATUSES:
+                    self.release_monitor_updates()
             return payload
 
 
@@ -157,6 +256,15 @@ class JobManager:
                 raise JobManagerShuttingDown(
                     "WebUI job manager is shutting down; new jobs are not accepted."
                 )
+            if request["command"] == "capture-monitor":
+                # Older monitors may still be queued or running. Reclaim their
+                # windows when they finish, without discarding active SSE delivery.
+                for previous in self._jobs.values():
+                    if previous.command != "capture-monitor":
+                        continue
+                    with previous.lock:
+                        previous.monitor_superseded = True
+                        previous.reclaim_superseded_monitor()
             job_id = uuid.uuid4().hex
             output_root = Path(request.get("pc_output_dir", "data")).resolve()
             job = Job(
@@ -236,6 +344,7 @@ class JobManager:
                     job.future.cancel()
                 job.status = "cancelled"
                 job.finished_at = _timestamp()
+                job.notify_update()
                 return "cancelled", "Queued job cancelled.", True
             if job.status == "running":
                 job.cancel_requested = True
@@ -251,6 +360,7 @@ class JobManager:
                 return
             job.status = "running"
             job.started_at = _timestamp()
+            job.notify_update()
 
         try:
             output_lock = (
@@ -271,6 +381,7 @@ class JobManager:
                         if job.cancel_requested:
                             job.status = "cancelled"
                             job.finished_at = _timestamp()
+                            job.notify_update()
                             return
                     simulator_state = (
                         self._simulator_state_for(job.model_id)
@@ -336,12 +447,16 @@ class JobManager:
                 if exit_code != 0 and job.status == "failed":
                     job.error = "Core command returned a non-zero exit code."
                 job.finished_at = _timestamp()
+                job.retain_monitor_terminal()
+                job.notify_update()
         except Exception as exc:
             with job.lock:
                 job.status = "failed"
                 job.error = f"{type(exc).__name__}: {exc}"
                 job.cleanup_failed = isinstance(exc, ScopeSessionCloseError)
                 job.finished_at = _timestamp()
+                job.retain_monitor_terminal()
+                job.notify_update()
 
     def _simulator_lock_for(self, model_id: str) -> threading.Lock:
         with self._lock:
@@ -423,6 +538,7 @@ class JobManager:
                 for key, value in update.items()
                 if key not in {"time_s", "channels"}
             }
+            job.notify_update()
 
     def _set_progress(self, job: Job, progress: Any) -> None:
         with job.lock:
@@ -432,6 +548,7 @@ class JobManager:
                 "total_count": None if total_count is None else int(total_count),
                 "elapsed_seconds": float(getattr(progress, "elapsed_seconds")),
             }
+            job.notify_update()
 
     def artifact_path(self, job_id: str, name: str) -> tuple[Job, Path] | None:
         job = self.get(job_id)

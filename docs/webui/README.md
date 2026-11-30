@@ -602,8 +602,9 @@ data.
 
 ## Jobs, results, and artifacts
 
-Command submission returns a job ID. The browser polls job status through the
-WebUI API. Jobs report `queued`, `running`, `completed`, `failed`, or
+Command submission returns a job ID. The browser receives job snapshots through
+Server-Sent Events (SSE) at `/api/jobs/{job_id}/events`; the existing REST API
+continues to submit, inspect, and cancel jobs. Jobs report `queued`, `running`, `completed`, `failed`, or
 `cancelled` and expose structured Core results, errors, and diagnostic lines.
 Workflow commands present compact, command-specific summaries in Result.
 Measurement workflows also show their final measurement when available, while
@@ -636,13 +637,30 @@ current execution context directly below the controls; Result History is kept
 unchanged. A failed Smoke run keeps its partial diagnostic result, including
 the measurement timeout reason when a measurement query times out.
 
-While `capture-monitor` runs, the existing job polling path requests only
-transient updates newer than the browser's last sequence. Each normal update
+While `capture-monitor` runs, the SSE connection sends only transient updates
+newer than the browser's last sequence. Each normal update
 contains one completed capture chunk plus compact counters and all-session
 metrics. Backend and frontend runtime state both discard oldest complete chunks
 at the configured retention boundary, so they do not retain unbounded waveform
-history or resend the full retained window on every poll. A bounded reset is
-used only when a polling client has fallen behind the retained update window.
+history or resend the full retained window on every event. A bounded reset is
+used only when a client has fallen behind the retained update window. The browser
+reconnects with the last event ID; disconnecting does not cancel the job. A
+terminal window remains available until the terminal snapshot is acknowledged
+through the existing status GET. If a new monitor supersedes it before
+acknowledgment, the older terminal window remains replayable for at least 15
+seconds after completion or the last SSE disconnect, rejected subscription or
+recovery status read. This covers both a late first subscription and native
+EventSource reconnect. Active subscriptions continue to protect delivery. A
+consuming status GET defers physical release while SSE subscriptions to that
+terminal job are active; subsequent consuming GETs report the window as released.
+Recovery status reads use `release_monitor=false` so a lost response cannot
+consume the retained window. Superseded windows are reclaimed after terminal
+acknowledgment or expiry with no active subscription, without requiring another
+monitor submission. A stale replay cursor after expiry receives a reset with
+an empty retained window.
+The local server allows four concurrent SSE responses to leave HTTP/1.1
+browser connections available for REST controls. Excess subscriptions receive
+HTTP 503; the WebUI uses its existing status recovery and retries SSE.
 Transient waveform arrays are WebUI-runtime data only: they are not copied into
 the final job result, CLI JSON, or Common Worker result and need not survive job
 completion. The run and retention summary shows the current monitor runtime
@@ -659,11 +677,12 @@ cleanup finish; blocking VISA I/O is not forcibly interrupted. Segmented
 Capture keeps the Core terminal result authoritative: a stop request that
 arrives after every requested segment has been exported does not replace
 `completed`, and a Core partial/error result is not relabeled as cancelled.
-When the Launcher is closed, it first stops accepting jobs, requests cancellation, and
+Closing the Launcher or stopping the standalone server first stops accepting jobs, requests cancellation, and
 waits for running jobs to finish and close their own sessions before stopping
 Uvicorn. This shutdown has a timeout; if jobs do not finish or a session close
 fails, the Launcher displays **Shutdown incomplete** and remains available so
-Quit can be retried. No implicit Safe Cleanup is run.
+Quit can be retried. The standalone server reports shutdown errors rather than
+claiming successful cleanup. No implicit Safe Cleanup is run.
 For a save-enabled Capture Monitor job cancelled after at least one successful
 capture, Core writes the stopped final retained window and the WebUI keeps the
 job cancelled. It does not re-capture or present cancellation as natural
@@ -740,7 +759,7 @@ Command IDs, model IDs, VISA resources, SCPI, JSON keys, and raw diagnostics
 remain unchanged.
 
 The WebUI does not include remote access, authentication, multi-instrument
-sessions, WebSockets/SSE, general live waveform streaming, automatic Live Data
+sessions, WebSockets, general live waveform streaming, automatic Live Data
 polling, dedicated FFT or Advanced Math
 editors, or conditional editors for features not exposed by the current Core
 APIs. Dry-run remains
