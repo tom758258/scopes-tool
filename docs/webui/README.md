@@ -756,7 +756,8 @@ Offline Help maintenance is documented in [Help Maintenance](../help/README.md).
 The browser UI supports English and Traditional Chinese (`zh-TW`). The
 selected locale is remembered locally. The Launcher itself is English-only.
 Command IDs, model IDs, VISA resources, SCPI, JSON keys, and raw diagnostics
-remain unchanged.
+remain unchanged. For localization development and maintenance, see the
+[WebUI Localization Contract](localization-contract.md).
 
 The WebUI does not include remote access, authentication, multi-instrument
 sessions, WebSockets, general live waveform streaming, automatic Live Data

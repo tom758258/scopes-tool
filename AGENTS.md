@@ -6,6 +6,8 @@ planning, simple and surgical changes, and text-file hygiene.
 
 ## 1. Project Context
 
+- Read [Contributing Guide](docs/CONTRIBUTING.md) for applicable development,
+  contribution, and validation workflows; the agent rules here still apply.
 - Read the affected code and the relevant documentation before changing
   behavior. Use the root `README.md` and `pyproject.toml` when the task concerns
   installation, packaging, entry points, dependencies, or repository layout.
@@ -20,7 +22,8 @@ planning, simple and surgical changes, and text-file hygiene.
   meanings, run correlation, or artifact path, privacy, redaction, publication,
   or ownership rules.
 - Read `docs/webui/web-ui-change-rules.md` before changing WebUI static files or
-  in-app UI behavior.
+  in-app UI behavior. Read the [WebUI Localization Contract](docs/webui/localization-contract.md)
+  when changing user-facing text or locale behavior.
 
 ## 2. Distribution And Import Boundaries
 
@@ -104,6 +107,8 @@ planning, simple and surgical changes, and text-file hygiene.
 - Keep tracked documentation durable, public, and free of temporary planning,
   transient validation, review, or promotion status, private operator context,
   and run-specific validation results, records, evidence, or artifacts.
+- Keep `docs/CONTRIBUTING.md` human-contributor-facing and `AGENTS.md`
+  agent-facing; reference shared technical rules rather than duplicating them.
 - Keep `USER_GUIDE.md` files operator-facing. Keep setup, build, maintainer,
   validation workflow and requirements, and detailed engineering material in
   `README.md` or focused contributor documentation. Include in `USER_GUIDE.md`

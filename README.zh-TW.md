@@ -273,13 +273,15 @@ VISA Resource。
 - [Scopes Worker 合約](docs/contracts/scopes-worker-contract.md)
 - [工作流程協調](docs/contracts/scopes-orchestrator-workflows.md)
 - [專案結構](docs/architecture/monorepo-layout.md)
+- [開發貢獻指南](docs/CONTRIBUTING.md)
 - [WebUI 修改規範](docs/webui/web-ui-change-rules.md)
+- [WebUI 多語系契約](docs/webui/localization-contract.md)
 - [說明文件維護](docs/help/README.md)
 
 ## 參與貢獻
 
-變更行為前請先閱讀 [Agent Instructions](AGENTS.md) 與
-[測試準則](docs/testing-guidelines.md)。保持 Core 不依賴 CLI/WebUI、保留公開合約，
+請先閱讀[開發貢獻指南](docs/CONTRIBUTING.md)。變更行為前請閱讀
+[Agent Instructions](AGENTS.md) 與[測試準則](docs/testing-guidelines.md)。保持 Core 不依賴 CLI/WebUI、保留公開合約，
 並預設使用模擬器或假儀器驗證。儀器操作與實機支援變更須經適用的安全審查，
 且驗證須獲得明確授權。請勿將暫時性的驗證產物加入追蹤中的公開文件。
 

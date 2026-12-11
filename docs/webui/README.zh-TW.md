@@ -444,6 +444,7 @@ Browser Launcher、Electron Desktop 啟動、目錄建置與共用 `_internal` �
 
 瀏覽器支援 English 與繁體中文（`zh-TW`），本地記憶 Locale。
 Launcher 僅英文。Command ID、Model ID、VISA Resource、SCPI、JSON Key、Raw Diagnostic 不變。
+多語系開發與維護請參閱 [WebUI 多語系契約](localization-contract.md)。
 
 WebUI 不含遠端存取、驗證、多儀器 Session、WebSockets、一般 Live 波形串流、
 自動 Live Data 輪詢、專用 FFT/Advanced Math 編輯器，或 Core 未公開功能的條件編輯器。
