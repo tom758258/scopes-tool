@@ -223,6 +223,14 @@ Sdist；已有版本目錄時會拒絕覆寫，需使用專案內新的 `-Releas
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-acceptance.ps1
 ```
 
+打包前必須取得同一乾淨 Commit 的無硬體測試證據。預設 `-TestMode Auto`
+會重用相符的本機紀錄，否則執行 Windows 本機測試（排除硬體的 pytest、
+Node Runtime 與語法檢查、Ruff、文字與空白檢查）。本機測試除了既有 Windows
+建置工具，也需要 PowerShell 7（`pwsh`），但不需要 GitHub 帳號、Token、
+CLI 或 GitHub 連線。`-TestMode Full` 即使已有證據也會重跑本機測試。
+驗收輸出根目錄內的紀錄僅在 Commit、測試範圍及記錄的工具／套件環境一致時
+可重用；本機結果不代表跨平台 CI 已通過。安裝相依套件及建置仍可能需要下載。
+
 驗收檢查工具、`uv.lock`、版本、產物 Metadata／Checksum 與 Desktop 結構，
 只建置一次，並分別在乾淨環境安裝最終 Wheel／Sdist；再確認 Import、CLI Help、
 雙語離線 Help、模擬、無硬體 CLI Preflight 及 HEAD／工作樹未改變。
@@ -236,7 +244,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-accept
 手動 **Build Windows** Action 預設使用 `release` 且 `create_draft=false`；
 `bundle`、`desktop`、`release` 模式僅執行建置、封裝 Smoke 並上傳產物。
 `release-acceptance` 會在 `.tmp_tests/actions-release-acceptance/` 執行一次相同的
-九步驟無硬體驗收。只有 Exit Code 為零、九步驟全數 PASS、HEAD 乾淨且已提交、
+十步驟無硬體驗收。在 Actions 中，Auto 會透過內建唯讀 Token 確認相同 Commit
+最新的 main push Tests Workflow 與必要 Jobs；相符且成功時不重跑本機測試。
+證據缺少、尚未完成或無法查詢時改跑本機測試；明確失敗的已完成 CI 則阻擋驗收。
+只有 Exit Code 為零、十步驟全數 PASS、HEAD 乾淨且已提交、
 Commit／版本相符，才能上傳該次驗收的四個原始發行產物；報告獨立上傳，
 包括可取得的失敗報告。只有此模式在 `main` 設定 `create_draft=true`，
 才能針對同一 Commit 建立 Draft Release。既有 Tag／Release 不可覆寫，

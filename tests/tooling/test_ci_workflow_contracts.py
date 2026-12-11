@@ -166,6 +166,7 @@ def test_filters_and_conditional_gate_remain_safe():
 
 def test_release_changes_select_contracts_and_a_single_packaging_build():
     assert _changed_categories("scripts/release-acceptance.ps1") == {"release_contracts"}
+    assert _changed_categories("scripts/release_test_evidence.py") == {"release_contracts"}
     assert "release_contracts" in _changed_categories(".github/workflows/build-windows.yml")
     assert _changed_categories("tests/tooling/test_ci_workflow_contracts.py") == {"release_contracts"}
     assert _changed_categories("scripts/build_release.ps1") == {
@@ -173,6 +174,7 @@ def test_release_changes_select_contracts_and_a_single_packaging_build():
     }
     workflow = TESTS_WORKFLOW.read_text(encoding="utf-8")
     assert "tests/packaging/test_release_acceptance.py" in workflow
+    assert "tests/packaging/test_release_test_evidence.py" in workflow
     assert "outputs.release_layout == 'true'" in workflow
     assert "outputs.release_layout != 'true'" in workflow
     assert "--release-dir" in workflow
@@ -318,6 +320,8 @@ def test_acceptance_is_the_only_build_and_smoke_in_its_mode():
     acceptance = _build_step("Run and verify formal release acceptance (no hardware)")
     assert "if: inputs.build_mode == 'release-acceptance'" in acceptance
     assert acceptance.count("& powershell.exe") == 1
+    assert "SCOPES_RELEASE_CI_TOKEN: ${{ github.token }}" in acceptance
+    assert "actions: read" in BUILD_WORKFLOW.read_text(encoding="utf-8")
     assert "./scripts/release-acceptance.ps1 -OutputRoot $outputRoot" in acceptance
     assert "build_release.ps1" not in acceptance
     assert "ci_packaging_smoke.py" not in acceptance
@@ -341,14 +345,18 @@ def test_acceptance_is_the_only_build_and_smoke_in_its_mode():
     "success", "exit", "missing-report", "invalid-json", "ok", "ok-string", "mode",
     "commit", "version", "hardware", "hardware-string", "FAIL", "NOT RUN", "missing-step",
     "duplicate-step", "unknown-step", "step-exit", "missing-asset", "multiple-runs", "stale",
+    "missing-test-evidence", "test-commit", "test-profile", "test-hardware", "test-status",
 ])
 def test_action_acceptance_report_gate_and_same_run_assets(tmp_path, fault):
     version, commit = "1.0.0", "a" * 40
-    names = ["git-source", "required-tools", "versions", "build-release", "release-layout",
+    names = ["git-source", "required-tools", "versions", "tests", "build-release", "release-layout",
              "wheel-install", "sdist-install", "preflight", "source-unchanged"]
     report = {
         "ok": True, "acceptance_mode": "committed-clean-head", "source_commit": commit,
         "project_version": version, "hardware_touched": False,
+        "test_evidence": {"source": "github", "profile": "github-tests-v1",
+                          "commit_sha": commit, "status": "passed",
+                          "hardware_touched": False, "reused": True},
         "steps": [{"name": name, "result": "PASS", "exit_code": 0} for name in names],
     }
     fields = {
@@ -360,6 +368,16 @@ def test_action_acceptance_report_gate_and_same_run_assets(tmp_path, fault):
     if fault in fields:
         key, value = fields[fault]
         report[key] = value
+    elif fault == "missing-test-evidence":
+        report.pop("test_evidence")
+    elif fault in ("test-commit", "test-profile", "test-hardware", "test-status"):
+        key, value = {
+            "test-commit": ("commit_sha", "b" * 40),
+            "test-profile": ("profile", "other"),
+            "test-hardware": ("hardware_touched", True),
+            "test-status": ("status", "failed"),
+        }[fault]
+        report["test_evidence"][key] = value
     elif fault in ("FAIL", "NOT RUN"):
         report["steps"][-1]["result"] = fault
     elif fault == "missing-step":

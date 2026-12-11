@@ -1,5 +1,6 @@
 param(
-    [string]$OutputRoot = ".tmp_tests\release_acceptance"
+    [string]$OutputRoot = ".tmp_tests\release_acceptance",
+    [ValidateSet("Auto", "Full")][string]$TestMode = "Auto"
 )
 
 Set-StrictMode -Version Latest
@@ -24,7 +25,7 @@ while ($ancestor) {
 $runDir = Join-Path $outputFull ("run-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $runDir -Force | Out-Null
 $steps = @(
-    "git-source", "required-tools", "versions", "build-release", "release-layout",
+    "git-source", "required-tools", "versions", "tests", "build-release", "release-layout",
     "wheel-install", "sdist-install", "preflight", "source-unchanged"
 ) | ForEach-Object {
     [pscustomobject]@{ name = $_; result = "NOT RUN"; exit_code = $null; duration_ms = 0; error = $null }
@@ -32,6 +33,7 @@ $steps = @(
 $commands = New-Object System.Collections.Generic.List[object]
 $sourceCommit = $null
 $Version = $null
+$testEvidence = $null
 $ok = $false
 $started = Get-Date
 $environmentNames = @("PYTHONPATH", "PYTHONHOME", "PYTHONNOUSERSITE", "VIRTUAL_ENV",
@@ -116,6 +118,24 @@ print(sys.version)
             throw "Python and Electron versions must match."
         }
     }
+    Invoke-AcceptanceStep "tests" {
+        try {
+            $evidenceJson = Invoke-ReleaseCommand "test-evidence" $Python @(
+                (Join-Path $PSScriptRoot "release_test_evidence.py"), "--commit", $sourceCommit,
+                "--mode", $TestMode, "--run-dir", $runDir)
+            $candidate = $evidenceJson | ConvertFrom-Json -ErrorAction Stop
+            if ($candidate.commit_sha -cne $sourceCommit -or $candidate.status -cne "passed" -or
+                $candidate.hardware_touched -isnot [bool] -or $candidate.hardware_touched -ne $false -or
+                $candidate.reused -isnot [bool] -or
+                -not (($candidate.source -ceq "local" -and $candidate.profile -ceq "windows-no-hardware-v1") -or
+                    ($candidate.source -ceq "github" -and $candidate.profile -ceq "github-tests-v1"))) {
+                throw "Test evidence does not match this clean, no-hardware release."
+            }
+            $script:testEvidence = $candidate
+        } finally {
+            Remove-Item Env:SCOPES_RELEASE_CI_TOKEN -ErrorAction SilentlyContinue
+        }
+    }
     $releaseRoot = Join-Path $runDir "release"
     $versionDir = Join-Path $releaseRoot $Version
     $smoke = Join-Path $PSScriptRoot "ci_packaging_smoke.py"
@@ -167,13 +187,16 @@ print(sys.version)
         source_commit = $sourceCommit
         project_version = $Version
         hardware_touched = $false
+        test_mode = $TestMode
+        test_evidence = $testEvidence
         duration_ms = [math]::Round(((Get-Date) - $started).TotalMilliseconds)
         steps = @($steps)
         commands = $commandRecords
     }
     Write-JsonReport -LiteralPath (Join-Path $runDir "report.json") -Report $report
     $summary = @("# Scopes Tool Release Acceptance", "", "Result: $(if ($ok) { 'PASS' } else { 'FAIL' })",
-        "Source commit: $sourceCommit", "Version: $Version", "Hardware touched: false", "",
+        "Source commit: $sourceCommit", "Version: $Version", "Hardware touched: false",
+        "Test evidence: $(if ($null -ne $testEvidence) { $testEvidence.source } else { 'unavailable' })", "",
         "| Step | Result | Exit code | Duration ms | Failure |", "| --- | --- | --- | --- | --- |")
     foreach ($step in $steps) {
         $summary += "| $($step.name) | $($step.result) | $($step.exit_code) | $($step.duration_ms) | $($step.error) |"

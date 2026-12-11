@@ -110,6 +110,7 @@ jobs:
               - 'tests/tooling/test_ci_workflow_contracts.py'
               - 'scripts/build_release.ps1'
               - 'scripts/release-acceptance.ps1'
+              - 'scripts/release_test_evidence.py'
               - 'scripts/ci_packaging_smoke.py'
               - 'scripts/_validation_helpers.ps1'
               - 'tests/packaging/**'
@@ -320,7 +321,7 @@ jobs:
         run: >-
           .\.venv\Scripts\python.exe -m pytest -q -rs
           --basetemp .tmp_tests/ci-release-contracts tests/packaging/test_release_acceptance.py
-          tests/tooling/test_ci_workflow_contracts.py
+          tests/packaging/test_release_test_evidence.py tests/tooling/test_ci_workflow_contracts.py
 
   windows-validation-shared:
     name: Windows validation shared Python 3.13

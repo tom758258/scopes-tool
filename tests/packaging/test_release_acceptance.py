@@ -185,7 +185,7 @@ def _repository(tmp_path):
 
 
 @WINDOWS
-@pytest.mark.parametrize("fault", ["dirty", "version", "command", "head", "success"])
+@pytest.mark.parametrize("fault", ["dirty", "version", "tests", "command", "head", "success"])
 def test_acceptance_records_gates_failures_and_unexecuted_steps(tmp_path, fault):
     repo = _repository(tmp_path)
     # Replace only subprocess execution in this isolated fixture. Never build or install.
@@ -196,7 +196,11 @@ function Invoke-CapturedCommand {
     if ($Name -in @("git-head", "final-head")) { $text = "fixture-commit" }
     if ($env:RELEASE_TEST_FAULT -eq "dirty" -and $Name -eq "git-clean") { $text = " M README.md" }
     if ($env:RELEASE_TEST_FAULT -eq "head" -and $Name -eq "final-head") { $text = "different-commit" }
-    $code = if ($env:RELEASE_TEST_FAULT -eq "command" -and $Name -eq "build") { 7 } else { 0 }
+    if ($Name -eq "test-evidence") {
+        $text = '{"commit_sha":"fixture-commit","source":"local","profile":"windows-no-hardware-v1","status":"passed","hardware_touched":false,"reused":false}'
+    }
+    $code = if (($env:RELEASE_TEST_FAULT -eq "command" -and $Name -eq "build") -or
+        ($env:RELEASE_TEST_FAULT -eq "tests" -and $Name -eq "test-evidence")) { 7 } else { 0 }
     Write-Utf8NoBomText -LiteralPath $StdOutPath -Text $text
     return @{ name=$Name; command=$FilePath; arguments=$Arguments; exit_code=$code;
         duration_ms=1; success=($code -eq 0); stdout=$StdOutPath; stderr=""; stdout_text=$text }
@@ -223,16 +227,26 @@ function Invoke-CapturedCommand {
         assert result.returncode == 0, result.stdout + result.stderr
         assert report["ok"] is True
         assert all(step["result"] == "PASS" for step in report["steps"])
+        assert len(report["steps"]) == 10
+        assert report["test_evidence"]["source"] == "local"
+        assert report["test_evidence"]["commit_sha"] == "fixture-commit"
+        names = [command["name"] for command in report["commands"]]
+        assert names.index("test-evidence") < names.index("build")
         build = next(command for command in report["commands"] if command["name"] == "build")
         assert Path(build["arguments"][-1]).is_relative_to(repo / ".tmp_tests")
     else:
         assert result.returncode == 1, result.stdout + result.stderr
         failed = [step for step in report["steps"] if step["result"] == "FAIL"]
         assert len(failed) == 1
-        expected_step = {"dirty": "git-source", "version": "versions", "command": "build-release", "head": "source-unchanged"}[fault]
+        expected_step = {
+            "dirty": "git-source", "version": "versions", "tests": "tests",
+            "command": "build-release", "head": "source-unchanged",
+        }[fault]
         assert failed[0]["name"] == expected_step
         assert failed[0]["error"]
-        assert failed[0]["exit_code"] == (7 if fault == "command" else 1)
+        assert failed[0]["exit_code"] == (7 if fault in ("command", "tests") else 1)
+        if fault == "tests":
+            assert not any(command["name"] == "build" for command in report["commands"])
         if fault != "head":
             assert any(step["result"] == "NOT RUN" for step in report["steps"])
 

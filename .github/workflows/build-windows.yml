@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: windows-build-${{ github.ref }}
@@ -96,6 +97,8 @@ jobs:
       - name: Run and verify formal release acceptance (no hardware)
         id: acceptance
         if: inputs.build_mode == 'release-acceptance'
+        env:
+          SCOPES_RELEASE_CI_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           Set-StrictMode -Version Latest
@@ -120,14 +123,22 @@ jobs:
               $report.hardware_touched -isnot [bool] -or $report.hardware_touched -ne $false) {
             throw 'Acceptance report does not match this clean, no-hardware release.'
           }
+          $testEvidence = $report.test_evidence
+          if ($testEvidence.commit_sha -cne $sourceCommit -or $testEvidence.status -cne 'passed' -or
+              $testEvidence.hardware_touched -isnot [bool] -or $testEvidence.hardware_touched -ne $false -or
+              $testEvidence.reused -isnot [bool] -or
+              -not (($testEvidence.source -ceq 'local' -and $testEvidence.profile -ceq 'windows-no-hardware-v1') -or
+                  ($testEvidence.source -ceq 'github' -and $testEvidence.profile -ceq 'github-tests-v1'))) {
+            throw 'Acceptance report lacks matching test evidence.'
+          }
           $expectedSteps = @(
-            'git-source', 'required-tools', 'versions', 'build-release', 'release-layout',
+            'git-source', 'required-tools', 'versions', 'tests', 'build-release', 'release-layout',
             'wheel-install', 'sdist-install', 'preflight', 'source-unchanged'
           )
           if (@($report.steps).Count -ne $expectedSteps.Count -or
               @(Compare-Object -ReferenceObject $expectedSteps -DifferenceObject @($report.steps.name) -CaseSensitive).Count -ne 0 -or
               @($report.steps | Where-Object { $_.result -cne 'PASS' -or $_.exit_code -ne 0 }).Count -ne 0) {
-            throw 'All nine acceptance steps must PASS.'
+            throw 'All ten acceptance steps must PASS.'
           }
           $expected = @(
             "scopes-tool-$version-windows-x64.zip",

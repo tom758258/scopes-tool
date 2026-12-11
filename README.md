@@ -239,6 +239,17 @@ From a clean, fully committed HEAD, run the no-hardware acceptance gate:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-acceptance.ps1
 ```
 
+Before packaging, acceptance requires no-hardware test evidence for the same
+clean commit. The default `-TestMode Auto` reuses a matching local record or
+runs the local Windows test profile (pytest excluding hardware, Node runtime
+and syntax checks, Ruff, and text/whitespace checks). Local testing requires
+PowerShell 7 (`pwsh`) as well as the existing Windows build tools, but no GitHub
+account, token, CLI, or GitHub connection. `-TestMode Full` reruns local tests
+even if evidence exists. The record under the acceptance output root is
+reusable only for the same commit, profile, and recorded tool/package
+environment; local results do not claim cross-platform CI coverage.
+Package installation and building may still require dependency downloads.
+
 Acceptance checks tools, `uv.lock`, versions, artifact metadata, checksums,
 and Desktop layout, builds once, and installs the final wheel/sdist in separate
 clean environments. It verifies imports, CLI Help, bilingual offline Help,
@@ -254,8 +265,12 @@ is available locally or through the manual Action.
 
 The manual **Build Windows** Action defaults to `release` with
 `create_draft=false`. Its `bundle`, `desktop`, and `release` modes upload build
-and packaging-smoke artifacts only. `release-acceptance` runs the same nine-step
-no-hardware gate once under `.tmp_tests/actions-release-acceptance/`. Only a
+and packaging-smoke artifacts only. `release-acceptance` runs the same ten-step
+no-hardware gate once under `.tmp_tests/actions-release-acceptance/`. In Actions,
+Auto checks the exact commit's latest main-push Tests workflow and required
+jobs using the built-in read-only token; a successful applicable run avoids
+rerunning local tests. Missing, pending, or unavailable evidence falls back
+to local tests; an explicitly failed completed CI run blocks acceptance. Only a
 zero-exit, all-PASS report with clean committed HEAD and matching commit/version
 allows upload of that run's four original release assets; reports are uploaded
 separately, including available failure reports. Only this mode with
