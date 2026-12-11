@@ -1,12 +1,14 @@
 """Require current no-hardware test evidence before formal release packaging."""
 
 import argparse
+from http.client import HTTPException
 import importlib.metadata
 import json
 import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -52,13 +54,19 @@ def github_evidence(repo, commit, get):
     run = max(matching, key=lambda r: (r["run_number"], r["run_attempt"]))
     if run["status"] != "completed":
         return None
-    if run["conclusion"] not in ("success", "skipped", "neutral"):
+    if run["conclusion"] not in ("success", "skipped", "neutral", "cancelled"):
         raise RuntimeError(f"Tests CI run {run['id']} concluded {run['conclusion']}")
-    if run["conclusion"] != "success":
+    if run["conclusion"] in ("skipped", "neutral"):
         return None
     response = get(f"{base}/runs/{run['id']}/jobs?filter=latest&per_page=100")
     jobs = response["jobs"]
-    if response["total_count"] != len(jobs):
+    # Check known failures before deciding that evidence is incomplete or cancelled.
+    for job in jobs:
+        if job["head_sha"] == commit and job["status"] == "completed" and (
+            job["conclusion"] not in ("success", "skipped", "neutral", "cancelled")
+        ):
+            raise RuntimeError(f"Tests CI job {job['name']} concluded {job['conclusion']}")
+    if run["conclusion"] == "cancelled" or response["total_count"] != len(jobs):
         return None
     by_name = {j["name"]: j for j in jobs}
     if len(by_name) != len(jobs) or not (REQUIRED_JOBS | CONDITIONAL_JOBS) <= by_name.keys():
@@ -66,8 +74,6 @@ def github_evidence(repo, commit, get):
     for name, job in by_name.items():
         if job["status"] != "completed" or job["head_sha"] != commit:
             return None
-        if job["conclusion"] not in ("success", "skipped", "neutral"):
-            raise RuntimeError(f"Tests CI job {name} concluded {job['conclusion']}")
         allowed = ("success", "skipped") if name in CONDITIONAL_JOBS else ("success",)
         if job["conclusion"] not in allowed:
             return None
@@ -93,7 +99,7 @@ def cloud_evidence(commit, token):
 
     try:
         return github_evidence(repo, commit, get)
-    except (OSError, URLError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, URLError, HTTPException, ValueError, KeyError, TypeError, AttributeError):
         print("Tests CI evidence unavailable; running local tests.", file=sys.stderr)
         return None
 
@@ -109,14 +115,25 @@ def clean_source(commit):
 
 
 def environment():
-    return {
+    if sys.flags.optimize or os.environ.get("PYTHONOPTIMIZE") not in (None, "", "0"):
+        raise RuntimeError("Local release tests require Python optimization to be disabled")
+    result = {
         "python": sys.version, "executable": sys.executable, "platform": platform.platform(),
-        "node": checked_output("node", "--version"),
-        "powershell": checked_output("pwsh", "-NoProfile", "-Command",
-                                     "$PSVersionTable.PSVersion.ToString()"),
         "packages": sorted([d.metadata["Name"].lower(), d.version]
                            for d in importlib.metadata.distributions()),
     }
+    ps_version = ("-NoProfile", "-Command", "$PSVersionTable.PSVersion.ToString()")
+    for field, tool, args in (
+        ("node", "node", ("--version",)),
+        ("powershell", "pwsh", ps_version),
+        ("windows_powershell", "powershell.exe", ps_version),
+    ):
+        path = shutil.which(tool)
+        if not path:
+            raise RuntimeError(f"Local release tests require {tool}")
+        result[field + "_path"] = str(Path(path).resolve())
+        result[field] = checked_output(result[field + "_path"], *args)
+    return result
 
 
 def run_local_tests(run_dir):
@@ -136,6 +153,7 @@ def run_local_tests(run_dir):
     for command in commands:
         print("Running: " + subprocess.list2cmdline(command), file=sys.stderr, flush=True)
         subprocess.run(command, check=True, stdout=sys.stderr)
+        print("PASS: " + subprocess.list2cmdline(command), file=sys.stderr, flush=True)
 
 
 def local_evidence(commit, mode, run_dir):
@@ -190,6 +208,8 @@ def main():
         clean_source(args.commit)
         result = cloud_evidence(args.commit, token) if args.mode == "Auto" else None
         if result is None:
+            if args.mode == "Auto" and os.environ.get("GITHUB_ACTIONS") == "true":
+                print("No eligible Tests CI evidence; checking local evidence.", file=sys.stderr)
             result = local_evidence(args.commit, args.mode, run_dir)
         clean_source(args.commit)
         print(json.dumps(result, ensure_ascii=True))

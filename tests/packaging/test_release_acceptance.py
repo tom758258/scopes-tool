@@ -179,13 +179,18 @@ def _repository(tmp_path):
     (repo / "desktop").mkdir()
     (repo / "pyproject.toml").write_text('[project]\nname = "scopes-tool"\nversion = "0.1.0"\n')
     (repo / "desktop/package.json").write_text('{"version":"0.1.0"}')
-    for name in ("build_release.ps1", "release-acceptance.ps1", "_validation_helpers.ps1"):
+    for name in ("build_release.ps1", "release-acceptance.ps1", "_validation_helpers.ps1",
+                 "_artifact_privacy.ps1"):
         shutil.copyfile(ROOT / "scripts" / name, repo / "scripts" / name)
     return repo
 
 
 @WINDOWS
-@pytest.mark.parametrize("fault", ["dirty", "version", "tests", "command", "head", "success"])
+@pytest.mark.parametrize("fault", [
+    "dirty", "version", "tests", "command", "head", "success",
+    "github-success", "full-success", "missing-environment", "missing-run-id",
+    "full-reused", "full-github",
+])
 def test_acceptance_records_gates_failures_and_unexecuted_steps(tmp_path, fault):
     repo = _repository(tmp_path)
     # Replace only subprocess execution in this isolated fixture. Never build or install.
@@ -193,17 +198,24 @@ def test_acceptance_records_gates_failures_and_unexecuted_steps(tmp_path, fault)
 function Invoke-CapturedCommand {
     param($Name, $FilePath, $Arguments, $StdOutPath, $StdErrPath, $WorkingDirectory)
     $text = ""
+    $stderr = ""
     if ($Name -in @("git-head", "final-head")) { $text = "fixture-commit" }
     if ($env:RELEASE_TEST_FAULT -eq "dirty" -and $Name -eq "git-clean") { $text = " M README.md" }
     if ($env:RELEASE_TEST_FAULT -eq "head" -and $Name -eq "final-head") { $text = "different-commit" }
     if ($Name -eq "test-evidence") {
-        $text = '{"commit_sha":"fixture-commit","source":"local","profile":"windows-no-hardware-v1","status":"passed","hardware_touched":false,"reused":false}'
+        $text = $env:RELEASE_TEST_EVIDENCE
+        $stderr = $StdErrPath
+        Write-Utf8NoBomText -LiteralPath $stderr -Text (
+            "2 passed, 1 skipped; SKIPPED fixture reason; fixture diagnostic " +
+            $env:SCOPES_RELEASE_CI_TOKEN + " " + $env:SCOPES_TOOL_RESOURCE +
+            " C:\Users\PrivateUser\test.txt"
+        )
     }
     $code = if (($env:RELEASE_TEST_FAULT -eq "command" -and $Name -eq "build") -or
         ($env:RELEASE_TEST_FAULT -eq "tests" -and $Name -eq "test-evidence")) { 7 } else { 0 }
     Write-Utf8NoBomText -LiteralPath $StdOutPath -Text $text
     return @{ name=$Name; command=$FilePath; arguments=$Arguments; exit_code=$code;
-        duration_ms=1; success=($code -eq 0); stdout=$StdOutPath; stderr=""; stdout_text=$text }
+        duration_ms=1; success=($code -eq 0); stdout=$StdOutPath; stderr=$stderr; stdout_text=$text }
 }
 '''
     with (repo / "scripts/_validation_helpers.ps1").open("a", encoding="utf-8") as stream:
@@ -212,9 +224,35 @@ function Invoke-CapturedCommand {
         (repo / "desktop/package.json").write_text('{"version":"9.9.9"}')
     env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
     env["RELEASE_TEST_FAULT"] = fault
+    env["SCOPES_RELEASE_CI_TOKEN"] = "fixture-secret-token"
+    env["SCOPES_TOOL_RESOURCE"] = "TCPIP0::private-fixture-host::INSTR"
+    env["GITHUB_REPOSITORY"] = "owner/scopes-tool"
+    mode = "Full" if fault.startswith("full-") else "Auto"
+    evidence = {
+        "commit_sha": "fixture-commit", "source": "local", "profile": "windows-no-hardware-v1",
+        "status": "passed", "hardware_touched": False, "reused": False,
+        "environment": {
+            **{field: "fixture" for field in (
+                "python", "executable", "platform", "node", "node_path", "powershell",
+                "powershell_path", "windows_powershell", "windows_powershell_path",
+            )},
+            "packages": [["pytest", "8.0"]],
+        },
+    }
+    if fault in ("github-success", "missing-run-id", "full-github"):
+        evidence.update(source="github", profile="github-tests-v1", reused=True,
+                        repository=env["GITHUB_REPOSITORY"], run_id=48857575734, run_attempt=1)
+        evidence.pop("environment")
+    if fault == "missing-environment":
+        evidence.pop("environment")
+    if fault == "missing-run-id":
+        evidence.pop("run_id")
+    if fault == "full-reused":
+        evidence["reused"] = True
+    env["RELEASE_TEST_EVIDENCE"] = json.dumps(evidence)
     result = subprocess.run(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-         str(repo / "scripts/release-acceptance.ps1")],
+         str(repo / "scripts/release-acceptance.ps1"), "-TestMode", mode],
         cwd=repo, env=env, capture_output=True, text=True, timeout=60,
     )
     reports = list((repo / ".tmp_tests").rglob("report.json"))
@@ -223,12 +261,20 @@ function Invoke-CapturedCommand {
     assert report["hardware_touched"] is False
     assert report["source_commit"] == "fixture-commit"
     assert all(step["duration_ms"] >= 0 for step in report["steps"])
-    if fault == "success":
+    assert report["test_mode"] == mode
+    if fault not in ("dirty", "version"):
+        raw = (reports[0].parent / "test-evidence.stderr.txt").read_text(encoding="utf-8")
+        safe = (reports[0].parent / "test-evidence.shareable.txt").read_text(encoding="utf-8")
+        for sensitive in ("fixture-secret-token", "private-fixture-host", "PrivateUser"):
+            assert sensitive in raw and sensitive not in safe
+        assert "2 passed, 1 skipped" in safe and "SKIPPED fixture reason" in safe
+        assert "fixture diagnostic" in safe
+    if fault in ("success", "github-success", "full-success"):
         assert result.returncode == 0, result.stdout + result.stderr
         assert report["ok"] is True
         assert all(step["result"] == "PASS" for step in report["steps"])
         assert len(report["steps"]) == 10
-        assert report["test_evidence"]["source"] == "local"
+        assert report["test_evidence"] == evidence
         assert report["test_evidence"]["commit_sha"] == "fixture-commit"
         names = [command["name"] for command in report["commands"]]
         assert names.index("test-evidence") < names.index("build")
@@ -241,11 +287,14 @@ function Invoke-CapturedCommand {
         expected_step = {
             "dirty": "git-source", "version": "versions", "tests": "tests",
             "command": "build-release", "head": "source-unchanged",
+            "missing-environment": "tests", "missing-run-id": "tests",
+            "full-reused": "tests", "full-github": "tests",
         }[fault]
         assert failed[0]["name"] == expected_step
         assert failed[0]["error"]
         assert failed[0]["exit_code"] == (7 if fault in ("command", "tests") else 1)
-        if fault == "tests":
+        if expected_step == "tests":
+            assert report["test_evidence"] is None
             assert not any(command["name"] == "build" for command in report["commands"])
         if fault != "head":
             assert any(step["result"] == "NOT RUN" for step in report["steps"])

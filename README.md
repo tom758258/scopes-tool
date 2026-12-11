@@ -247,7 +247,9 @@ PowerShell 7 (`pwsh`) as well as the existing Windows build tools, but no GitHub
 account, token, CLI, or GitHub connection. `-TestMode Full` reruns local tests
 even if evidence exists. The record under the acceptance output root is
 reusable only for the same commit, profile, and recorded tool/package
-environment; local results do not claim cross-platform CI coverage.
+environment (including Node and both PowerShell executable paths and versions).
+Local tests require Python optimization to be disabled; local results do not
+claim cross-platform CI coverage.
 Package installation and building may still require dependency downloads.
 
 Acceptance checks tools, `uv.lock`, versions, artifact metadata, checksums,
@@ -269,11 +271,11 @@ and packaging-smoke artifacts only. `release-acceptance` runs the same ten-step
 no-hardware gate once under `.tmp_tests/actions-release-acceptance/`. In Actions,
 Auto checks the exact commit's latest main-push Tests workflow and required
 jobs using the built-in read-only token; a successful applicable run avoids
-rerunning local tests. Missing, pending, or unavailable evidence falls back
-to local tests; an explicitly failed completed CI run blocks acceptance. Only a
+rerunning local tests. Missing, pending, cancelled, or unavailable evidence falls
+back to local tests unless a completed CI run or job has explicitly failed. Only a
 zero-exit, all-PASS report with clean committed HEAD and matching commit/version
-allows upload of that run's four original release assets; reports are uploaded
-separately, including available failure reports. Only this mode with
+allows upload of that run's four original release assets; reports and redacted
+test diagnostics are uploaded separately, including available failure reports. Only this mode with
 `create_draft=true` on `main` may create a Draft Release for that commit.
 Existing tags/releases are rejected; publishing remains manual.
 

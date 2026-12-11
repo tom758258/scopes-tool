@@ -124,12 +124,42 @@ jobs:
             throw 'Acceptance report does not match this clean, no-hardware release.'
           }
           $testEvidence = $report.test_evidence
-          if ($testEvidence.commit_sha -cne $sourceCommit -or $testEvidence.status -cne 'passed' -or
+          if ($report.test_mode -cne 'Auto' -or $testEvidence -isnot [pscustomobject] -or
+              $testEvidence.commit_sha -isnot [string] -or $testEvidence.commit_sha -cne $sourceCommit -or
+              $testEvidence.status -isnot [string] -or $testEvidence.status -cne 'passed' -or
+              $testEvidence.source -isnot [string] -or $testEvidence.profile -isnot [string] -or
               $testEvidence.hardware_touched -isnot [bool] -or $testEvidence.hardware_touched -ne $false -or
               $testEvidence.reused -isnot [bool] -or
               -not (($testEvidence.source -ceq 'local' -and $testEvidence.profile -ceq 'windows-no-hardware-v1') -or
                   ($testEvidence.source -ceq 'github' -and $testEvidence.profile -ceq 'github-tests-v1'))) {
             throw 'Acceptance report lacks matching test evidence.'
+          }
+          if ($testEvidence.source -ceq 'local') {
+              $testEnvironment = $testEvidence.environment
+              if ($testEnvironment -isnot [pscustomobject]) { throw 'Missing local test environment.' }
+              foreach ($field in @('python', 'executable', 'platform', 'node', 'node_path',
+                  'powershell', 'powershell_path', 'windows_powershell', 'windows_powershell_path')) {
+                  if ($testEnvironment.$field -isnot [string] -or [string]::IsNullOrWhiteSpace($testEnvironment.$field)) {
+                      throw 'Incomplete local test environment.'
+                  }
+              }
+              if ($testEnvironment.packages -isnot [array] -or $testEnvironment.packages.Count -eq 0) {
+                  throw 'Missing local test packages.'
+              }
+              foreach ($package in $testEnvironment.packages) {
+                  if ($package -isnot [array] -or $package.Count -ne 2 -or
+                      $package[0] -isnot [string] -or [string]::IsNullOrWhiteSpace($package[0]) -or
+                      $package[1] -isnot [string] -or [string]::IsNullOrWhiteSpace($package[1])) {
+                      throw 'Invalid local test package.'
+                  }
+              }
+          } else {
+              if ($testEvidence.repository -isnot [string] -or [string]::IsNullOrWhiteSpace($testEvidence.repository) -or
+                  $testEvidence.repository -cne $env:GITHUB_REPOSITORY -or -not $testEvidence.reused -or
+                  ($testEvidence.run_id -isnot [int] -and $testEvidence.run_id -isnot [long]) -or $testEvidence.run_id -le 0 -or
+                  ($testEvidence.run_attempt -isnot [int] -and $testEvidence.run_attempt -isnot [long]) -or $testEvidence.run_attempt -le 0) {
+                  throw 'Invalid GitHub test evidence provenance.'
+              }
           }
           $expectedSteps = @(
             'git-source', 'required-tools', 'versions', 'tests', 'build-release', 'release-layout',
@@ -165,6 +195,7 @@ jobs:
           path: |
             .tmp_tests/actions-release-acceptance/run-*/report.json
             .tmp_tests/actions-release-acceptance/run-*/summary.md
+            .tmp_tests/actions-release-acceptance/run-*/test-evidence.shareable.txt
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30

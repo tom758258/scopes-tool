@@ -229,7 +229,8 @@ Node Runtime 與語法檢查、Ruff、文字與空白檢查）。本機測試除
 建置工具，也需要 PowerShell 7（`pwsh`），但不需要 GitHub 帳號、Token、
 CLI 或 GitHub 連線。`-TestMode Full` 即使已有證據也會重跑本機測試。
 驗收輸出根目錄內的紀錄僅在 Commit、測試範圍及記錄的工具／套件環境一致時
-可重用；本機結果不代表跨平台 CI 已通過。安裝相依套件及建置仍可能需要下載。
+可重用（包含 Node 及兩種 PowerShell 的執行檔路徑與版本）。本機測試須停用
+Python 最佳化模式；本機結果不代表跨平台 CI 已通過。安裝相依套件及建置仍可能需要下載。
 
 驗收檢查工具、`uv.lock`、版本、產物 Metadata／Checksum 與 Desktop 結構，
 只建置一次，並分別在乾淨環境安裝最終 Wheel／Sdist；再確認 Import、CLI Help、
@@ -246,10 +247,11 @@ CLI 或 GitHub 連線。`-TestMode Full` 即使已有證據也會重跑本機測
 `release-acceptance` 會在 `.tmp_tests/actions-release-acceptance/` 執行一次相同的
 十步驟無硬體驗收。在 Actions 中，Auto 會透過內建唯讀 Token 確認相同 Commit
 最新的 main push Tests Workflow 與必要 Jobs；相符且成功時不重跑本機測試。
-證據缺少、尚未完成或無法查詢時改跑本機測試；明確失敗的已完成 CI 則阻擋驗收。
+證據缺少、尚未完成、取消或無法查詢時改跑本機測試；已完成的 CI Run 或 Job
+明確失敗則阻擋驗收。
 只有 Exit Code 為零、十步驟全數 PASS、HEAD 乾淨且已提交、
-Commit／版本相符，才能上傳該次驗收的四個原始發行產物；報告獨立上傳，
-包括可取得的失敗報告。只有此模式在 `main` 設定 `create_draft=true`，
+Commit／版本相符，才能上傳該次驗收的四個原始發行產物；報告及去識別化測試
+診斷資訊獨立上傳，包括可取得的失敗報告。只有此模式在 `main` 設定 `create_draft=true`，
 才能針對同一 Commit 建立 Draft Release。既有 Tag／Release 不可覆寫，
 正式發布仍需人工操作。
 

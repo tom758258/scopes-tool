@@ -1,10 +1,13 @@
 """Release test evidence decisions with fake API and local commands; no hardware."""
 
+from http.client import IncompleteRead
+import io
 import json
 import os
 from pathlib import Path
 import runpy
 import subprocess
+import sys
 
 import pytest
 
@@ -45,6 +48,21 @@ def test_cloud_evidence_uses_exact_successful_push_and_required_jobs():
     with pytest.raises(RuntimeError):
         CI(REPO, COMMIT, get)
     required["conclusion"] = "success"
+    run["conclusion"] = "cancelled"
+    assert CI(REPO, COMMIT, get) is None
+    required["conclusion"] = "failure"
+    other = next(j for j in jobs if j is not required)
+    other["conclusion"] = "cancelled"
+    jobs.remove(other)
+    jobs.insert(0, other)
+    with pytest.raises(RuntimeError):
+        CI(REPO, COMMIT, get)
+    run["conclusion"] = "success"
+    with pytest.raises(RuntimeError):
+        CI(REPO, COMMIT, get)
+    required["conclusion"] = "success"
+    assert CI(REPO, COMMIT, get) is None
+    other["conclusion"] = "success"
     jobs.pop()
     assert CI(REPO, COMMIT, get) is None
     run["conclusion"] = "failure"
@@ -74,6 +92,21 @@ def test_cloud_api_failure_or_local_environment_falls_back(monkeypatch):
     assert cloud(COMMIT, "token") is None and not calls
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     assert cloud(COMMIT, "token") is None and len(calls) == 1
+
+    class Truncated(io.BytesIO):
+        def read(self, *args):
+            raise IncompleteRead(b"partial")
+
+    for response in (Truncated(), io.BytesIO(b"invalid json")):
+        monkeypatch.setitem(cloud.__globals__, "urlopen", lambda *a, **kw: response)
+        assert cloud(COMMIT, "token") is None
+
+    def failed_ci(*args):
+        raise RuntimeError("explicit CI failure")
+
+    monkeypatch.setitem(cloud.__globals__, "github_evidence", failed_ci)
+    with pytest.raises(RuntimeError, match="explicit CI failure"):
+        cloud(COMMIT, "token")
 
 
 def test_local_evidence_reuse_invalidation_and_failure(monkeypatch, tmp_path):
@@ -107,6 +140,35 @@ def test_local_evidence_reuse_invalidation_and_failure(monkeypatch, tmp_path):
     with pytest.raises(subprocess.CalledProcessError):
         LOCAL("b" * 40, "Full", run_dir)
     assert not cache.exists()
+
+
+def test_actual_environment_fingerprint_invalidates_cache(monkeypatch, tmp_path):
+    run_dir = tmp_path / "run-1"
+    run_dir.mkdir()
+    tools = {name: str(tmp_path / name) for name in ("node", "pwsh", "powershell.exe")}
+    calls = []
+    monkeypatch.delenv("PYTHONOPTIMIZE", raising=False)
+    monkeypatch.setattr(HELPER["shutil"], "which", tools.get)
+    monkeypatch.setitem(LOCAL.__globals__, "checked_output", lambda *args: "1.2.3")
+    monkeypatch.setitem(LOCAL.__globals__, "clean_source", lambda commit: None)
+    monkeypatch.setitem(LOCAL.__globals__, "run_local_tests", calls.append)
+    assert LOCAL(COMMIT, "Auto", run_dir)["reused"] is False
+    assert LOCAL(COMMIT, "Auto", run_dir)["reused"] is True
+    for name in tools:
+        tools[name] = str(tmp_path / "other" / name)
+        assert LOCAL(COMMIT, "Auto", run_dir)["reused"] is False
+    assert len(calls) == 4
+    monkeypatch.setenv("PYTHONOPTIMIZE", "1")
+    with pytest.raises(RuntimeError, match="optimization"):
+        LOCAL(COMMIT, "Full", run_dir)
+    assert not (tmp_path / "test-evidence.json").exists()
+    monkeypatch.delenv("PYTHONOPTIMIZE")
+    result = subprocess.run(
+        [sys.executable, "-O", "-c",
+         "import runpy; runpy.run_path('scripts/release_test_evidence.py')['environment']()"],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    assert result.returncode != 0 and "optimization" in result.stderr
 
 
 def test_changed_source_during_tests_cannot_create_evidence(monkeypatch, tmp_path):

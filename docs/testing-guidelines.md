@@ -91,8 +91,10 @@ examples, and internal structure require a clear maintenance benefit.
   Before packaging, the local profile runs all no-hardware pytest tests, Node
   runtime and syntax checks, Ruff, and text/whitespace checks, or reuses a
   matching local success record for the same commit, profile, and environment.
-  PowerShell 7 is required for local tests; no GitHub CLI or connection is needed.
-  `-TestMode Full` forces local tests. Local results are not cross-platform CI.
+  The recorded environment includes Node and both PowerShell paths and versions.
+  PowerShell 7 is required and Python optimization must be disabled for local
+  tests; no GitHub CLI or connection is needed. `-TestMode Full` forces local
+  tests. Local results are not cross-platform CI.
 - **Build Windows** is a separate, manual-only workflow for Bundle/Desktop ZIPs
   or versioned Release artifacts. It runs the corresponding hardware-free packaging
   smoke before uploading; Release mode checks distributions, checksums, and the
@@ -100,9 +102,9 @@ examples, and internal structure require a clear maintenance benefit.
   ten-step acceptance once and verifies its test evidence, report, commit, version, and
   no-hardware result before staging assets from that same run. Auto reuses
   successful exact-SHA main-push Tests CI only when required jobs pass and
-  conditional jobs satisfy the existing validation gate. Missing, pending, or
-  unavailable evidence falls back to local tests; explicit completed CI failure
-  blocks acceptance. Reports are
+  conditional jobs satisfy the existing validation gate. Missing, pending,
+  cancelled, or unavailable evidence falls back to local tests unless a completed
+  CI run or job explicitly failed. Reports and redacted test diagnostics are
   uploaded separately, including available failure reports. Optional Draft
   Releases require this mode, acceptance PASS, and `main`; they target the
   accepted commit and are never published automatically.

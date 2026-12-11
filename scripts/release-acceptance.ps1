@@ -9,6 +9,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $Python = Join-Path $RepoRoot ".venv\Scripts\python.exe"
 . (Join-Path $PSScriptRoot "_validation_helpers.ps1")
+. (Join-Path $PSScriptRoot "_artifact_privacy.ps1")
 
 $outputFull = Get-FullPath -Path $OutputRoot -BaseRoot $RepoRoot
 Assert-PathUnderRoot -RootPath (Join-Path $RepoRoot ".tmp_tests") -Path $outputFull `
@@ -119,21 +120,70 @@ print(sys.version)
         }
     }
     Invoke-AcceptanceStep "tests" {
+        $ciToken = [Environment]::GetEnvironmentVariable("SCOPES_RELEASE_CI_TOKEN", "Process")
         try {
             $evidenceJson = Invoke-ReleaseCommand "test-evidence" $Python @(
                 (Join-Path $PSScriptRoot "release_test_evidence.py"), "--commit", $sourceCommit,
                 "--mode", $TestMode, "--run-dir", $runDir)
             $candidate = $evidenceJson | ConvertFrom-Json -ErrorAction Stop
-            if ($candidate.commit_sha -cne $sourceCommit -or $candidate.status -cne "passed" -or
+            if ($candidate -isnot [pscustomobject] -or
+                $candidate.commit_sha -isnot [string] -or $candidate.commit_sha -cne $sourceCommit -or
+                $candidate.status -isnot [string] -or $candidate.status -cne "passed" -or
+                $candidate.source -isnot [string] -or $candidate.profile -isnot [string] -or
                 $candidate.hardware_touched -isnot [bool] -or $candidate.hardware_touched -ne $false -or
                 $candidate.reused -isnot [bool] -or
                 -not (($candidate.source -ceq "local" -and $candidate.profile -ceq "windows-no-hardware-v1") -or
                     ($candidate.source -ceq "github" -and $candidate.profile -ceq "github-tests-v1"))) {
                 throw "Test evidence does not match this clean, no-hardware release."
             }
+            if ($candidate.source -ceq 'local') {
+                $testEnvironment = $candidate.environment
+                if ($testEnvironment -isnot [pscustomobject]) { throw 'Missing local test environment.' }
+                foreach ($field in @('python', 'executable', 'platform', 'node', 'node_path',
+                    'powershell', 'powershell_path', 'windows_powershell', 'windows_powershell_path')) {
+                    if ($testEnvironment.$field -isnot [string] -or [string]::IsNullOrWhiteSpace($testEnvironment.$field)) {
+                        throw 'Incomplete local test environment.'
+                    }
+                }
+                if ($testEnvironment.packages -isnot [array] -or $testEnvironment.packages.Count -eq 0) {
+                    throw 'Missing local test packages.'
+                }
+                foreach ($package in $testEnvironment.packages) {
+                    if ($package -isnot [array] -or $package.Count -ne 2 -or
+                        $package[0] -isnot [string] -or [string]::IsNullOrWhiteSpace($package[0]) -or
+                        $package[1] -isnot [string] -or [string]::IsNullOrWhiteSpace($package[1])) {
+                        throw 'Invalid local test package.'
+                    }
+                }
+            } else {
+                if ($candidate.repository -isnot [string] -or [string]::IsNullOrWhiteSpace($candidate.repository) -or
+                    $candidate.repository -cne $env:GITHUB_REPOSITORY -or -not $candidate.reused -or
+                    ($candidate.run_id -isnot [int] -and $candidate.run_id -isnot [long]) -or $candidate.run_id -le 0 -or
+                    ($candidate.run_attempt -isnot [int] -and $candidate.run_attempt -isnot [long]) -or $candidate.run_attempt -le 0) {
+                    throw 'Invalid GitHub test evidence provenance.'
+                }
+            }
+            if ($TestMode -ceq 'Full' -and ($candidate.source -cne 'local' -or $candidate.reused)) {
+                throw 'Full mode requires fresh local test evidence.'
+            }
             $script:testEvidence = $candidate
         } finally {
             Remove-Item Env:SCOPES_RELEASE_CI_TOKEN -ErrorAction SilentlyContinue
+            $diagnostics = "Test evidence: unavailable"
+            if ($null -ne $testEvidence) {
+                $diagnostics = "Test evidence: $($testEvidence.source); reused=$($testEvidence.reused)"
+            }
+            $rawLog = Join-Path $runDir "test-evidence.stderr.txt"
+            if (Test-Path -LiteralPath $rawLog -PathType Leaf) {
+                $diagnostics += [Environment]::NewLine + (Get-Content -LiteralPath $rawLog -Raw -Encoding UTF8)
+            }
+            if (-not [string]::IsNullOrEmpty($ciToken)) {
+                $diagnostics = $diagnostics.Replace($ciToken, '<redacted>')
+            }
+            $resource = [Environment]::GetEnvironmentVariable("SCOPES_TOOL_RESOURCE", "Process")
+            $safe = Protect-ArtifactText -Text $diagnostics -Resource $resource -RepoRoot $RepoRoot `
+                -PrivateRoot $runDir -SensitiveValues @(Get-DistinctiveSensitiveTokens -Resource $resource)
+            Write-Utf8NoBomText -LiteralPath (Join-Path $runDir "test-evidence.shareable.txt") -Text $safe
         }
     }
     $releaseRoot = Join-Path $runDir "release"
