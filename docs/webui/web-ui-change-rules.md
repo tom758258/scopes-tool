@@ -76,6 +76,8 @@ it is not an operator guide.
 
 ## Localization
 
+- Follow the [WebUI Localization Contract](localization-contract.md) when
+  changing user-facing text or locale behavior.
 - Add English and Traditional Chinese text for user-facing labels, help,
   support reasons, actions, and structured result field names.
 - Do not translate command IDs, model IDs, VISA resources, SCPI, protocol

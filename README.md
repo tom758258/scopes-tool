@@ -295,12 +295,15 @@ user-supplied VISA resource.
 - [Scopes Worker Contract](docs/contracts/scopes-worker-contract.md)
 - [Workflow Orchestration](docs/contracts/scopes-orchestrator-workflows.md)
 - [Repository Layout](docs/architecture/monorepo-layout.md)
+- [Contributing Guide](docs/CONTRIBUTING.md)
 - [WebUI Change Rules](docs/webui/web-ui-change-rules.md)
+- [WebUI Localization Contract](docs/webui/localization-contract.md)
 - [Help Maintenance](docs/help/README.md)
 
 ## Contributing
 
-Read [Agent Instructions](AGENTS.md) and [Testing Guidelines](docs/testing-guidelines.md)
+Start with the [Contributing Guide](docs/CONTRIBUTING.md). Read
+[Agent Instructions](AGENTS.md) and [Testing Guidelines](docs/testing-guidelines.md)
 before changing behavior. Keep Core independent of CLI/WebUI, preserve public
 contracts, and use simulator or fake-instrument checks by default. Changes to
 instrument operations and live support require the applicable safety review and
