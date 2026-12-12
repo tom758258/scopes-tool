@@ -363,6 +363,7 @@ def test_local_profile_runs_no_hardware_tests_and_quality_checks(monkeypatch, tm
         "private-fixture-host",
     ))
     assert commands[0][1:7] == ["-m", "pytest", "-q", "-rs", "-m", "not hardware"]
+    assert "--color=no" in commands[0]
     assert any(c[:3] == ["node", "--test", "--test-reporter=tap"] for c in commands)
     assert "# tests 43" in safe and "# pass 43" in safe and "# fail 0" in safe
     assert any(c[:2] == ["node", "--check"] for c in commands)

@@ -238,7 +238,7 @@ def run_local_tests(run_dir, attempt=None):
     python = sys.executable
     commands = [
         ("pytest", [python, "-m", "pytest", "-q", "-rs", "-m", "not hardware",
-                    "--basetemp", str(run_dir / "pytest")]),
+                    "--color=no", "--basetemp", str(run_dir / "pytest")]),
         ("desktop-node", ["node", "--test", "--test-reporter=tap",
                           "tests/webui/desktop-main.test.cjs"]),
         ("ruff", [python, "-m", "ruff", "check", "src", "tests"]),
