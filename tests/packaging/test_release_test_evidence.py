@@ -369,6 +369,8 @@ def test_local_profile_runs_no_hardware_tests_and_quality_checks(monkeypatch, tm
     assert any(c[1:4] == ["-m", "ruff", "check"] for c in commands)
     assert any("scripts/check_text_hygiene.py" in c for c in commands)
     assert any("--check" in c and c[0] == "git" for c in commands)
+    assert all(check["result"] == "PASS" for check in attempt["checks"])
+    assert "NOT RUN" not in safe
     fail = True
     commands.clear()
     attempt = dict(source="local", status="failed", failure_kind=None, fallback=False)
@@ -378,6 +380,14 @@ def test_local_profile_runs_no_hardware_tests_and_quality_checks(monkeypatch, tm
     safe = (tmp_path / "test-evidence.shareable.txt").read_text(encoding="utf-8")
     assert "pytest: FAIL" in safe and "1 failed" in safe and len(commands) == 1
     assert attempt["failure_kind"] == "test_failure"
+    report = json.loads((tmp_path / "test-attempt.json").read_text(encoding="utf-8"))
+    for name in ("desktop-node", "ruff", "text-hygiene", "whitespace", "webui-js-syntax"):
+        assert {"name": name, "result": "NOT RUN"} in report["checks"]
+        assert f"{name}: NOT RUN" in safe
+    assert all(value not in safe for value in (
+        "Private Name", "secret.txt", "PRIVATE-SERIAL", "fixture-secret-token",
+        "private-fixture-host",
+    ))
 
 
 def test_whitespace_check_uses_real_first_parent_without_fetch(monkeypatch, tmp_path):

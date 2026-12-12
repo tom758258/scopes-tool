@@ -249,11 +249,11 @@ def run_local_tests(run_dir, attempt=None):
         commands.append(("webui-js-syntax", ["node", "--check", path]))
     if len(commands) == 5:
         raise RuntimeError("No tracked WebUI JavaScript files found")
-    checks = attempt.setdefault("checks", [])
+    checks = [{"name": name, "result": "NOT RUN"} for name, _ in commands]
+    attempt["checks"] = checks
     attempt["failure_kind"] = "test_failure"
-    for name, command in commands:
-        check = {"name": name, "result": "FAIL"}
-        checks.append(check)
+    for (name, command), check in zip(commands, checks, strict=True):
+        check["result"] = "FAIL"
         print("Running: " + subprocess.list2cmdline(command), file=sys.stderr, flush=True)
         result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, errors="replace", check=False)
