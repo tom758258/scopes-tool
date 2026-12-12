@@ -230,12 +230,13 @@ Node Runtime 與語法檢查、Ruff、文字與空白檢查）。本機測試除
 CLI 或 GitHub 連線。`-TestMode Full` 即使已有證據也會重跑本機測試。
 驗收輸出根目錄內的紀錄僅在 Commit、測試範圍及記錄的工具／套件環境一致時
 可重用（包含 Node 及兩種 PowerShell 的執行檔路徑與版本）。本機測試須停用
-Python 最佳化模式；本機結果不代表跨平台 CI 已通過。安裝相依套件及建置仍可能需要下載。
+Python 最佳化模式，且必須具備 HEAD 的第一父 Commit（初始 Commit 除外）；不會自動執行
+Git fetch。本機結果不代表跨平台 CI 已通過。安裝相依套件及建置仍可能需要下載。
 
 驗收檢查工具、`uv.lock`、版本、產物 Metadata／Checksum 與 Desktop 結構，
 只建置一次，並分別在乾淨環境安裝最終 Wheel／Sdist；再確認 Import、CLI Help、
 雙語離線 Help、模擬、無硬體 CLI Preflight 及 HEAD／工作樹未改變。
-步驟結果、失敗原因、Exit Code、耗時與命令輸出記錄於
+步驟結果、測試嘗試來源與失敗類別、Exit Code、耗時與命令輸出記錄於
 `.tmp_tests/release_acceptance/`。`-OutputRoot` 必須位於 `.tmp_tests/`，
 中間產物仍位於 `build/`、`dist/`；不會存取實機、提交、建立 Tag 或發布。
 
@@ -250,8 +251,10 @@ Python 最佳化模式；本機結果不代表跨平台 CI 已通過。安裝相
 證據缺少、尚未完成、取消或無法查詢時改跑本機測試；已完成的 CI Run 或 Job
 明確失敗則阻擋驗收。
 只有 Exit Code 為零、十步驟全數 PASS、HEAD 乾淨且已提交、
-Commit／版本相符，才能上傳該次驗收的四個原始發行產物；報告及去識別化測試
-診斷資訊獨立上傳，包括可取得的失敗報告。只有此模式在 `main` 設定 `create_draft=true`，
+Commit／版本相符，才能上傳該次驗收的四個原始發行產物。驗收會 Checkout HEAD 與
+第一父 Commit，供補測的空白檢查使用。可分享報告及測試診斷僅包含選定結果與安全統計，
+不包含原始日誌、本機路徑或工具環境字串；完整報告保留於本機。
+可取得的失敗報告也會獨立上傳。只有此模式在 `main` 設定 `create_draft=true`，
 才能針對同一 Commit 建立 Draft Release。既有 Tag／Release 不可覆寫，
 正式發布仍需人工操作。
 

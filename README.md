@@ -248,15 +248,17 @@ account, token, CLI, or GitHub connection. `-TestMode Full` reruns local tests
 even if evidence exists. The record under the acceptance output root is
 reusable only for the same commit, profile, and recorded tool/package
 environment (including Node and both PowerShell executable paths and versions).
-Local tests require Python optimization to be disabled; local results do not
-claim cross-platform CI coverage.
+Local tests require Python optimization to be disabled and the first parent of
+HEAD to be available (unless HEAD is the initial commit). No Git fetch is
+performed automatically. Local results do not claim cross-platform CI coverage.
 Package installation and building may still require dependency downloads.
 
 Acceptance checks tools, `uv.lock`, versions, artifact metadata, checksums,
 and Desktop layout, builds once, and installs the final wheel/sdist in separate
 clean environments. It verifies imports, CLI Help, bilingual offline Help,
 simulation, no-hardware CLI preflight, and unchanged HEAD/worktree. Reports
-record step results, failures, exit codes, timings, and command output under
+record step results, test attempt source and failure category, exit codes, timings,
+and command output under
 `.tmp_tests/release_acceptance/`. `-OutputRoot` must stay inside `.tmp_tests/`;
 intermediates use `build/` and `dist/`. No live VISA access, commits, tags,
 or publication occur.
@@ -274,8 +276,11 @@ jobs using the built-in read-only token; a successful applicable run avoids
 rerunning local tests. Missing, pending, cancelled, or unavailable evidence falls
 back to local tests unless a completed CI run or job has explicitly failed. Only a
 zero-exit, all-PASS report with clean committed HEAD and matching commit/version
-allows upload of that run's four original release assets; reports and redacted
-test diagnostics are uploaded separately, including available failure reports. Only this mode with
+allows upload of that run's four original release assets. Acceptance checks out
+HEAD and its first parent for the fallback whitespace check. Shareable reports
+and test diagnostics contain selected results and safe test statistics, not raw
+logs, local paths or tool environment strings; full reports remain local.
+Available failure reports are uploaded separately. Only this mode with
 `create_draft=true` on `main` may create a Draft Release for that commit.
 Existing tags/releases are rejected; publishing remains manual.
 

@@ -125,7 +125,7 @@ def test_local_evidence_reuse_invalidation_and_failure(monkeypatch, tmp_path):
     env = {"python": "3.13", "packages": [["pytest", "8.0"]]}
     monkeypatch.setitem(LOCAL.__globals__, "clean_source", lambda commit: None)
     monkeypatch.setitem(LOCAL.__globals__, "environment", lambda: env.copy())
-    monkeypatch.setitem(LOCAL.__globals__, "run_local_tests", calls.append)
+    monkeypatch.setitem(LOCAL.__globals__, "run_local_tests", lambda path, _: calls.append(path))
     assert LOCAL(COMMIT, "Auto", run_dir)["reused"] is False
     assert LOCAL(COMMIT, "Auto", run_dir)["reused"] is True
     assert len(calls) == 1
@@ -141,7 +141,7 @@ def test_local_evidence_reuse_invalidation_and_failure(monkeypatch, tmp_path):
     assert LOCAL("b" * 40, "Auto", run_dir)["reused"] is False
     assert len(calls) == 6
 
-    def fail(_):
+    def fail(*_):
         raise subprocess.CalledProcessError(1, "pytest")
 
     monkeypatch.setitem(LOCAL.__globals__, "run_local_tests", fail)
@@ -159,7 +159,7 @@ def test_actual_environment_fingerprint_invalidates_cache(monkeypatch, tmp_path)
     monkeypatch.setattr(HELPER["shutil"], "which", tools.get)
     monkeypatch.setitem(LOCAL.__globals__, "checked_output", lambda *args: "1.2.3")
     monkeypatch.setitem(LOCAL.__globals__, "clean_source", lambda commit: None)
-    monkeypatch.setitem(LOCAL.__globals__, "run_local_tests", calls.append)
+    monkeypatch.setitem(LOCAL.__globals__, "run_local_tests", lambda path, _: calls.append(path))
     assert LOCAL(COMMIT, "Auto", run_dir)["reused"] is False
     assert LOCAL(COMMIT, "Auto", run_dir)["reused"] is True
     for name in tools:
@@ -188,7 +188,7 @@ def test_changed_source_during_tests_cannot_create_evidence(monkeypatch, tmp_pat
         if not clean:
             raise RuntimeError("dirty")
 
-    def run(_):
+    def run(*_):
         nonlocal clean
         clean = False
 
@@ -204,18 +204,125 @@ def test_local_profile_runs_no_hardware_tests_and_quality_checks(monkeypatch, tm
     run = HELPER["run_local_tests"]
     commands = []
     monkeypatch.setitem(run.__globals__, "checked_output", lambda *args: "src/app.js")
-    monkeypatch.setattr(subprocess, "run", lambda command, **kwargs: commands.append(command))
-    run(tmp_path)
+    monkeypatch.setitem(run.__globals__, "whitespace_command", lambda: ["git", "diff", "--check"])
+
+    fail = False
+
+    def execute(command, **kwargs):
+        commands.append(command)
+        output = (
+            "C:\\Users\\Private Name\\secret.txt\n"
+            "TEKTRONIX,FAKE,PRIVATE-SERIAL,0\n"
+            "fixture-secret-token TCPIP0::private-fixture-host::INSTR\n"
+            "SKIPPED [1] tests/example.py: Windows PowerShell required\n"
+            "2 passed, 1 skipped in 0.01s\n"
+        ) if command[1:3] == ["-m", "pytest"] else ""
+        if fail and command[1:3] == ["-m", "pytest"]:
+            return subprocess.CompletedProcess(command, 1, stdout=output + "1 failed in 0.01s\n")
+        return subprocess.CompletedProcess(command, 0, stdout=output)
+
+    monkeypatch.setattr(subprocess, "run", execute)
+    attempt = dict(source="local", status="passed", failure_kind=None, fallback=False)
+    run(tmp_path, attempt)
+    HELPER["write_test_attempt"](tmp_path, attempt)
+    safe = (tmp_path / "test-evidence.shareable.txt").read_text(encoding="utf-8")
+    assert "2 passed, 1 skipped" in safe and "SKIPPED: Windows PowerShell required" in safe
+    assert all(value not in safe for value in (
+        "Private Name", "secret.txt", "PRIVATE-SERIAL", "fixture-secret-token",
+        "private-fixture-host",
+    ))
     assert commands[0][1:7] == ["-m", "pytest", "-q", "-rs", "-m", "not hardware"]
     assert any(c[:2] == ["node", "--test"] for c in commands)
     assert any(c[:2] == ["node", "--check"] for c in commands)
     assert any(c[1:4] == ["-m", "ruff", "check"] for c in commands)
     assert any("scripts/check_text_hygiene.py" in c for c in commands)
     assert any("--check" in c and c[0] == "git" for c in commands)
+    fail = True
+    commands.clear()
+    attempt = dict(source="local", status="failed", failure_kind=None, fallback=False)
+    with pytest.raises(subprocess.CalledProcessError):
+        run(tmp_path, attempt)
+    HELPER["write_test_attempt"](tmp_path, attempt)
+    safe = (tmp_path / "test-evidence.shareable.txt").read_text(encoding="utf-8")
+    assert "pytest: FAIL" in safe and "1 failed" in safe and len(commands) == 1
+    assert attempt["failure_kind"] == "test_failure"
+
+
+def test_whitespace_check_uses_real_first_parent_without_fetch(monkeypatch, tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+
+    def git(*args, cwd=source):
+        return subprocess.check_output(["git", *args], cwd=cwd, text=True).strip()
+
+    git("init")
+    git("config", "user.email", "fixture@example.invalid")
+    git("config", "user.name", "Fixture")
+    git("config", "commit.gpgsign", "false")
+    (source / ".gitignore").write_text(".tmp_tests/\n", encoding="utf-8")
+    js = source / "src/scopes_tool_webui/static/example.js"
+    js.parent.mkdir(parents=True)
+    js.write_text("// fixture\n", encoding="utf-8")
+    (source / "root.txt").write_text("root\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "root")
+    monkeypatch.chdir(source)
+    subprocess.run(HELPER["whitespace_command"](), check=True)
+    (source / "legacy.txt").write_text("legacy\n\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "legacy whitespace")
+    (source / "change.txt").write_text("clean\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "clean change")
+    subprocess.run(HELPER["whitespace_command"](), check=True)
+    for depth in (1, 2):
+        clone = tmp_path / f"depth-{depth}"
+        git("clone", "--depth", str(depth), source.as_uri(), str(clone))
+        monkeypatch.chdir(clone)
+        if depth == 1:
+            with pytest.raises(RuntimeError, match="first parent"):
+                HELPER["whitespace_command"]()
+        else:
+            subprocess.run(HELPER["whitespace_command"](), check=True)
+        # Exercise the actual Auto entry with real Git, mocking only API,
+        # environment probes and expensive non-Git checks.
+        run_dir = clone / ".tmp_tests/run-1"
+        run_dir.mkdir(parents=True)
+        main = HELPER["main"]
+        commit = git("rev-parse", "HEAD", cwd=clone)
+        original_run = subprocess.run
+        commands = []
+
+        def execute(command, *args, **kwargs):
+            if command[0] == "git":
+                return original_run(command, *args, **kwargs)
+            commands.append(command)
+            return subprocess.CompletedProcess(command, 0, stdout="")
+
+        with monkeypatch.context() as mp:
+            mp.setattr(sys, "argv", ["release_test_evidence.py", "--commit", commit,
+                                     "--mode", "Auto", "--run-dir", str(run_dir)])
+            mp.setenv("GITHUB_ACTIONS", "true")
+            mp.setitem(main.__globals__, "cloud_evidence", lambda *_: None)
+            mp.setitem(main.__globals__, "environment", lambda: {"python": "fixture"})
+            mp.setattr(subprocess, "run", execute)
+            assert main() == (1 if depth == 1 else 0)
+        attempt = json.loads((run_dir / "test-attempt.json").read_text(encoding="utf-8"))
+        assert attempt["source"] == "local" and attempt["fallback"] is True
+        assert attempt["status"] == ("failed" if depth == 1 else "passed")
+        assert (run_dir.parent / "test-evidence.json").exists() == (depth == 2)
+        assert bool(commands) == (depth == 2)
+    monkeypatch.chdir(source)
+    (source / "change.txt").write_text("bad \n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-m", "bad whitespace")
+    with pytest.raises(subprocess.CalledProcessError):
+        subprocess.run(HELPER["whitespace_command"](), check=True)
 
 
 @pytest.mark.parametrize("mode, remote", [
     ("Auto", True), ("Auto", False), ("Full", True), ("Auto", "failed"),
+    ("Auto", "local-failed"), ("Full", "local-failed"),
 ])
 def test_main_chooses_evidence_source(monkeypatch, tmp_path, capsys, mode, remote):
     main = HELPER["main"]
@@ -225,6 +332,7 @@ def test_main_chooses_evidence_source(monkeypatch, tmp_path, capsys, mode, remot
     monkeypatch.setattr("sys.argv", ["release_test_evidence.py", "--commit", COMMIT,
                                     "--mode", mode, "--run-dir", str(run_dir)])
     monkeypatch.setenv("SCOPES_RELEASE_CI_TOKEN", "fixture-token")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
     calls = []
     monkeypatch.setitem(main.__globals__, "clean_source", lambda commit: None)
 
@@ -232,13 +340,16 @@ def test_main_chooses_evidence_source(monkeypatch, tmp_path, capsys, mode, remot
         calls.append("cloud")
         assert token == "fixture-token"
         if remote == "failed":
-            raise RuntimeError("explicit CI failure")
-        return {"source": "github"} if remote else None
+            raise HELPER["CiFailure"]("explicit CI failure", 42, "Linux Python 3.13")
+        return {"source": "github"} if remote is True else None
 
-    def local(commit, requested_mode, directory):
+    def local(commit, requested_mode, directory, attempt):
         calls.append("local")
         assert requested_mode == mode and directory == run_dir.resolve()
         assert "SCOPES_RELEASE_CI_TOKEN" not in os.environ
+        if remote == "local-failed":
+            attempt["failure_kind"] = "test_failure"
+            raise subprocess.CalledProcessError(1, "pytest")
         return {"source": "local"}
 
     monkeypatch.setitem(main.__globals__, "cloud_evidence", cloud)
@@ -247,7 +358,23 @@ def test_main_chooses_evidence_source(monkeypatch, tmp_path, capsys, mode, remot
         assert main() != 0 and calls == ["cloud"]
         captured = capsys.readouterr()
         assert not captured.out and "explicit CI failure" in captured.err
+        attempt = json.loads((run_dir / "test-attempt.json").read_text(encoding="utf-8"))
+        assert attempt["source"] == "github" and attempt["failure_kind"] == "ci_failure"
+        assert attempt["status"] == "failed" and attempt["fallback"] is False
+        safe = (run_dir / "test-evidence.shareable.txt").read_text(encoding="utf-8")
+        assert "CI run: 42" in safe and "CI job: Linux Python 3.13" in safe
+        return
+    if remote == "local-failed":
+        assert main() != 0 and calls[-1] == "local"
+        assert not capsys.readouterr().out
+        attempt = json.loads((run_dir / "test-attempt.json").read_text(encoding="utf-8"))
+        assert attempt["source"] == "local" and attempt["failure_kind"] == "test_failure"
+        assert attempt["status"] == "failed" and attempt["fallback"] == (mode == "Auto")
         return
     assert main() == 0
     assert calls == (["local"] if mode == "Full" else ["cloud"] if remote else ["cloud", "local"])
-    assert json.loads(capsys.readouterr().out)["source"] == ("github" if calls[-1] == "cloud" else "local")
+    source = "github" if calls[-1] == "cloud" else "local"
+    assert json.loads(capsys.readouterr().out)["source"] == source
+    attempt = json.loads((run_dir / "test-attempt.json").read_text(encoding="utf-8"))
+    assert attempt["source"] == source and attempt["status"] == "passed"
+    assert attempt["failure_kind"] is None

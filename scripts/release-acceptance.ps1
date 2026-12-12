@@ -5,11 +5,11 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+$TestMode = if ($TestMode -ieq 'Full') { 'Full' } else { 'Auto' }
 
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $Python = Join-Path $RepoRoot ".venv\Scripts\python.exe"
 . (Join-Path $PSScriptRoot "_validation_helpers.ps1")
-. (Join-Path $PSScriptRoot "_artifact_privacy.ps1")
 
 $outputFull = Get-FullPath -Path $OutputRoot -BaseRoot $RepoRoot
 Assert-PathUnderRoot -RootPath (Join-Path $RepoRoot ".tmp_tests") -Path $outputFull `
@@ -35,6 +35,7 @@ $commands = New-Object System.Collections.Generic.List[object]
 $sourceCommit = $null
 $Version = $null
 $testEvidence = $null
+$testAttempt = $null
 $ok = $false
 $started = Get-Date
 $environmentNames = @("PYTHONPATH", "PYTHONHOME", "PYTHONNOUSERSITE", "VIRTUAL_ENV",
@@ -120,7 +121,9 @@ print(sys.version)
         }
     }
     Invoke-AcceptanceStep "tests" {
-        $ciToken = [Environment]::GetEnvironmentVariable("SCOPES_RELEASE_CI_TOKEN", "Process")
+        $script:testAttempt = [ordered]@{
+            source = 'unknown'; status = 'failed'; failure_kind = 'helper_failure'; fallback = $false
+        }
         try {
             $evidenceJson = Invoke-ReleaseCommand "test-evidence" $Python @(
                 (Join-Path $PSScriptRoot "release_test_evidence.py"), "--commit", $sourceCommit,
@@ -169,21 +172,47 @@ print(sys.version)
             $script:testEvidence = $candidate
         } finally {
             Remove-Item Env:SCOPES_RELEASE_CI_TOKEN -ErrorAction SilentlyContinue
-            $diagnostics = "Test evidence: unavailable"
-            if ($null -ne $testEvidence) {
-                $diagnostics = "Test evidence: $($testEvidence.source); reused=$($testEvidence.reused)"
+            # The helper emits a structured attempt even on failure. Do not
+            # copy arbitrary subprocess stderr into an uploaded artifact.
+            $attemptPath = Join-Path $runDir "test-attempt.json"
+            $attemptRead = $false
+            if (Test-Path -LiteralPath $attemptPath -PathType Leaf) {
+                try {
+                    $attempt = Get-Content -LiteralPath $attemptPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                    if ($attempt -is [pscustomobject] -and
+                        $attempt.source -is [string] -and $attempt.source -cin @('local', 'github', 'unknown') -and
+                        $attempt.status -is [string] -and $attempt.status -cin @('passed', 'failed') -and
+                        $attempt.fallback -is [bool] -and
+                        (($attempt.status -ceq 'passed' -and $null -eq $attempt.failure_kind) -or
+                         ($attempt.status -ceq 'failed' -and $attempt.failure_kind -is [string] -and
+                          $attempt.failure_kind -cin @('ci_failure', 'test_failure', 'environment_failure')))) {
+                        $script:testAttempt = [ordered]@{
+                            source = $attempt.source; status = $attempt.status
+                            failure_kind = $attempt.failure_kind; fallback = $attempt.fallback
+                        }
+                        $attemptRead = $true
+                    }
+                } catch { }
             }
-            $rawLog = Join-Path $runDir "test-evidence.stderr.txt"
-            if (Test-Path -LiteralPath $rawLog -PathType Leaf) {
-                $diagnostics += [Environment]::NewLine + (Get-Content -LiteralPath $rawLog -Raw -Encoding UTF8)
+            $safePath = Join-Path $runDir "test-evidence.shareable.txt"
+            $invalidAttempt = $null -ne $testEvidence -and (
+                -not (Test-Path -LiteralPath $safePath -PathType Leaf) -or
+                $testAttempt.status -cne 'passed' -or $testAttempt.source -cne $testEvidence.source -or
+                ($testAttempt.fallback -and ($testAttempt.source -ceq 'github' -or $TestMode -ceq 'Full')))
+            if ($invalidAttempt) { $script:testEvidence = $null }
+            if ($null -eq $testEvidence -and $testAttempt.status -ceq 'passed') {
+                $testAttempt.status = 'failed'
+                $testAttempt.failure_kind = 'invalid_evidence'
             }
-            if (-not [string]::IsNullOrEmpty($ciToken)) {
-                $diagnostics = $diagnostics.Replace($ciToken, '<redacted>')
+            if (-not $attemptRead -or -not (Test-Path -LiteralPath $safePath -PathType Leaf)) {
+                Write-Utf8NoBomText -LiteralPath $safePath -Text "Test diagnostics unavailable.`n"
             }
-            $resource = [Environment]::GetEnvironmentVariable("SCOPES_TOOL_RESOURCE", "Process")
-            $safe = Protect-ArtifactText -Text $diagnostics -Resource $resource -RepoRoot $RepoRoot `
-                -PrivateRoot $runDir -SensitiveValues @(Get-DistinctiveSensitiveTokens -Resource $resource)
-            Write-Utf8NoBomText -LiteralPath (Join-Path $runDir "test-evidence.shareable.txt") -Text $safe
+            $safeText = Get-Content -LiteralPath $safePath -Raw -Encoding UTF8
+            $safeText += "`nAcceptance tests: $($testAttempt.status); source=$($testAttempt.source); " +
+                "fallback=$($testAttempt.fallback); failure=$($testAttempt.failure_kind)`n"
+            if ($null -ne $testEvidence) { $safeText += "Evidence reused: $($testEvidence.reused)`n" }
+            Write-Utf8NoBomText -LiteralPath $safePath -Text $safeText
+            if ($invalidAttempt) { throw 'Missing or inconsistent test attempt.' }
         }
     }
     $releaseRoot = Join-Path $runDir "release"
@@ -223,7 +252,11 @@ print(sys.version)
     }
     $ok = $true
 } catch {
-    Write-Warning $_.Exception.Message
+    if ($env:GITHUB_ACTIONS -ceq 'true') {
+        Write-Warning 'Release acceptance failed; see the shareable report and test diagnostics.'
+    } else {
+        Write-Warning $_.Exception.Message
+    }
 } finally {
     foreach ($name in $environmentNames) {
         [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], "Process")
@@ -239,6 +272,7 @@ print(sys.version)
         hardware_touched = $false
         test_mode = $TestMode
         test_evidence = $testEvidence
+        test_attempt = $testAttempt
         duration_ms = [math]::Round(((Get-Date) - $started).TotalMilliseconds)
         steps = @($steps)
         commands = $commandRecords
@@ -246,12 +280,58 @@ print(sys.version)
     Write-JsonReport -LiteralPath (Join-Path $runDir "report.json") -Report $report
     $summary = @("# Scopes Tool Release Acceptance", "", "Result: $(if ($ok) { 'PASS' } else { 'FAIL' })",
         "Source commit: $sourceCommit", "Version: $Version", "Hardware touched: false",
-        "Test evidence: $(if ($null -ne $testEvidence) { $testEvidence.source } else { 'unavailable' })", "",
+        "Test evidence: $(if ($null -ne $testEvidence) { $testEvidence.source } else { 'unavailable' })",
+        "Test attempt: $(if ($null -ne $testAttempt) { "$($testAttempt.source) / $($testAttempt.status) / $($testAttempt.failure_kind)" } else { 'NOT RUN' })", "",
         "| Step | Result | Exit code | Duration ms | Failure |", "| --- | --- | --- | --- | --- |")
     foreach ($step in $steps) {
         $summary += "| $($step.name) | $($step.result) | $($step.exit_code) | $($step.duration_ms) | $($step.error) |"
     }
     Write-Utf8NoBomLines -LiteralPath (Join-Path $runDir "summary.md") -Lines $summary
+
+    # Upload a projection of known report fields, never raw paths, environment
+    # strings, command arguments or arbitrary error text. Keep full local files.
+    $shareable = Join-Path $runDir "shareable"
+    New-Item -ItemType Directory -Path $shareable -Force | Out-Null
+    $safeReport = [ordered]@{}
+    foreach ($key in @('schema_version', 'kind', 'ok', 'acceptance_mode', 'source_commit',
+        'project_version', 'hardware_touched', 'test_mode', 'test_attempt', 'duration_ms')) {
+        $safeReport[$key] = $report[$key]
+    }
+    if ($sourceCommit -notmatch '^[0-9a-f]{40,64}$') { $safeReport['source_commit'] = $null }
+    if ($Version -notmatch '^\d+(?:\.\d+){1,3}(?:[A-Za-z0-9.+-]*)$') { $safeReport['project_version'] = $null }
+    $safeReport['redaction_applied'] = $true
+    $safeReport['test_evidence'] = $null
+    if ($null -ne $testEvidence) {
+        $safeEvidence = [ordered]@{
+            source = $testEvidence.source; profile = $testEvidence.profile; status = $testEvidence.status
+            commit_sha = $safeReport.source_commit; hardware_touched = $false; reused = $testEvidence.reused
+        }
+        if ($testEvidence.source -ceq 'github') {
+            $safeEvidence['repository'] = $testEvidence.repository
+            $safeEvidence['run_id'] = $testEvidence.run_id
+            $safeEvidence['run_attempt'] = $testEvidence.run_attempt
+        } else {
+            $safeEvidence['environment_recorded'] = $true
+            $safeEvidence['package_count'] = $testEvidence.environment.packages.Count
+        }
+        $safeReport['test_evidence'] = $safeEvidence
+    }
+    $safeReport['steps'] = @($steps | ForEach-Object {
+        [ordered]@{ name = $_.name; result = $_.result; exit_code = $_.exit_code
+            duration_ms = $_.duration_ms; error = $(if ($_.result -ceq 'FAIL') { 'See test diagnostics or local report.' } else { $null }) }
+    })
+    $safeReport['commands'] = @($commandRecords | ForEach-Object {
+        [ordered]@{ name = $_.name; exit_code = $_.exit_code; duration_ms = $_.duration_ms; success = $_.success }
+    })
+    Write-JsonReport -LiteralPath (Join-Path $shareable "report.json") -Report $safeReport
+    $safeSummary = @("# Scopes Tool Release Acceptance", "", "Result: $(if ($ok) { 'PASS' } else { 'FAIL' })",
+        "Source commit: $($safeReport.source_commit)", "Version: $($safeReport.project_version)", "Hardware touched: false",
+        "Test attempt: $(if ($null -ne $testAttempt) { "$($testAttempt.source) / $($testAttempt.status) / $($testAttempt.failure_kind)" } else { 'NOT RUN' })", "",
+        "| Step | Result | Exit code | Duration ms | Failure |", "| --- | --- | --- | --- | --- |")
+    foreach ($step in $safeReport.steps) {
+        $safeSummary += "| $($step.name) | $($step.result) | $($step.exit_code) | $($step.duration_ms) | $($step.error) |"
+    }
+    Write-Utf8NoBomLines -LiteralPath (Join-Path $shareable "summary.md") -Lines $safeSummary
     Write-Host "Acceptance report: $(Join-Path $runDir 'report.json')"
 }
 if (-not $ok) { exit 1 }

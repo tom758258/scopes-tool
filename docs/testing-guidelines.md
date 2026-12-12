@@ -94,7 +94,9 @@ examples, and internal structure require a clear maintenance benefit.
   The recorded environment includes Node and both PowerShell paths and versions.
   PowerShell 7 is required and Python optimization must be disabled for local
   tests; no GitHub CLI or connection is needed. `-TestMode Full` forces local
-  tests. Local results are not cross-platform CI.
+  tests. Local whitespace checks require the first parent of HEAD (or a true
+  initial commit); no automatic Git fetch is performed. Local results are not
+  cross-platform CI.
 - **Build Windows** is a separate, manual-only workflow for Bundle/Desktop ZIPs
   or versioned Release artifacts. It runs the corresponding hardware-free packaging
   smoke before uploading; Release mode checks distributions, checksums, and the
@@ -104,8 +106,11 @@ examples, and internal structure require a clear maintenance benefit.
   successful exact-SHA main-push Tests CI only when required jobs pass and
   conditional jobs satisfy the existing validation gate. Missing, pending,
   cancelled, or unavailable evidence falls back to local tests unless a completed
-  CI run or job explicitly failed. Reports and redacted test diagnostics are
-  uploaded separately, including available failure reports. Optional Draft
+  CI run or job explicitly failed. Acceptance uses checkout depth two for
+  the fallback whitespace check. Shareable reports and test diagnostics record
+  attempt source, outcome and safe statistics without raw logs or private
+  paths/environment strings; full reports remain local. Available failure
+  reports are uploaded separately. Optional Draft
   Releases require this mode, acceptance PASS, and `main`; they target the
   accepted commit and are never published automatically.
 

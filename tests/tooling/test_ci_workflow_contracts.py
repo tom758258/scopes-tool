@@ -333,7 +333,11 @@ def test_acceptance_is_the_only_build_and_smoke_in_its_mode():
     assert "if: inputs.build_mode == 'release'" in _build_step("Stage release artifacts")
     evidence = _build_step("Upload acceptance evidence")
     assert "if: always() && inputs.build_mode == 'release-acceptance'" in evidence
-    assert "run-*/report.json" in evidence and "run-*/summary.md" in evidence
+    assert "run-*/shareable/report.json" in evidence and "run-*/shareable/summary.md" in evidence
+    assert "run-*/report.json" not in evidence and "run-*/summary.md" not in evidence
+    assert "fetch-depth: ${{ inputs.build_mode == 'release-acceptance' && '2' || '1' }}" in (
+        BUILD_WORKFLOW.read_text(encoding="utf-8")
+    )
     assert "run-*/test-evidence.shareable.txt" in evidence
     assert "test-evidence.stderr.txt" not in evidence
     assert "actions-artifacts" not in evidence
@@ -349,7 +353,10 @@ def test_acceptance_is_the_only_build_and_smoke_in_its_mode():
     "duplicate-step", "unknown-step", "step-exit", "missing-asset", "multiple-runs", "stale",
     "missing-test-evidence", "test-commit", "test-profile", "test-hardware", "test-status",
     "local-success", "test-repository", "test-run-id", "test-attempt", "test-reused",
-    "missing-environment", "incomplete-environment", "test-mode",
+    "missing-environment", "incomplete-environment", "test-mode", "local-reused",
+    "reordered", "mode-empty", "mode-array", "result-empty", "result-array",
+    "exit-empty", "exit-array", "exit-bool", "exit-string", "exit-float",
+    "attempt-source", "attempt-fallback", "attempt-failed",
 ])
 def test_action_acceptance_report_gate_and_same_run_assets(tmp_path, fault):
     version, commit = "1.0.0", "a" * 40
@@ -362,6 +369,8 @@ def test_action_acceptance_report_gate_and_same_run_assets(tmp_path, fault):
                           "commit_sha": commit, "status": "passed",
                           "hardware_touched": False, "reused": True,
                           "repository": "owner/scopes-tool", "run_id": 48857575734, "run_attempt": 1},
+        "test_attempt": {"source": "github", "status": "passed", "failure_kind": None,
+                         "fallback": False},
         "steps": [{"name": name, "result": "PASS", "exit_code": 0} for name in names],
     }
     fields = {
@@ -370,7 +379,8 @@ def test_action_acceptance_report_gate_and_same_run_assets(tmp_path, fault):
         "version": ("project_version", "9.9.9"), "hardware": ("hardware_touched", True),
         "hardware-string": ("hardware_touched", "false"),
     }
-    if fault in ("local-success", "missing-environment", "incomplete-environment"):
+    if fault in ("local-success", "missing-environment", "incomplete-environment", "local-reused"):
+        report["test_attempt"].update(source="local", fallback=True)
         report["test_evidence"] = {
             "source": "local", "profile": "windows-no-hardware-v1", "commit_sha": commit,
             "status": "passed", "hardware_touched": False, "reused": False,
@@ -386,6 +396,25 @@ def test_action_acceptance_report_gate_and_same_run_assets(tmp_path, fault):
             report["test_evidence"].pop("environment")
         elif fault == "incomplete-environment":
             report["test_evidence"]["environment"].pop("windows_powershell_path")
+        elif fault == "local-reused":
+            report["test_evidence"]["reused"] = True
+    elif fault == "reordered":
+        report["steps"][3], report["steps"][4] = report["steps"][4], report["steps"][3]
+    elif fault in ("mode-empty", "mode-array"):
+        report["test_mode"] = [] if fault == "mode-empty" else ["Auto"]
+    elif fault in ("result-empty", "result-array"):
+        report["steps"][3]["result"] = [] if fault == "result-empty" else ["PASS"]
+    elif fault in ("exit-empty", "exit-array", "exit-bool", "exit-string", "exit-float"):
+        report["steps"][3]["exit_code"] = {
+            "exit-empty": [], "exit-array": [0], "exit-bool": False, "exit-string": "0",
+            "exit-float": 0.0,
+        }[fault]
+    elif fault == "attempt-source":
+        report["test_attempt"]["source"] = "local"
+    elif fault == "attempt-fallback":
+        report["test_attempt"]["fallback"] = True
+    elif fault == "attempt-failed":
+        report["test_attempt"]["status"] = "failed"
     elif fault == "test-mode":
         report["test_mode"] = "Full"
     elif fault == "test-repository":
@@ -474,6 +503,8 @@ function powershell.exe {
     else:
         assert result.returncode != 0, result.stdout + result.stderr
         assert not output.exists()
+        if fault != "missing-asset":
+            assert not (tmp_path / ".tmp_tests/actions-artifacts").exists()
 
 
 @pytest.mark.parametrize("mode, create_draft, ref, result, passed, same_commit, allowed", [

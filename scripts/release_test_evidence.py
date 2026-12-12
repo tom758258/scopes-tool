@@ -37,6 +37,13 @@ def evidence(commit, source, profile, **details):
                 hardware_touched=False, **details)
 
 
+class CiFailure(RuntimeError):
+    def __init__(self, message, run_id, job=None):
+        super().__init__(message)
+        self.run_id = run_id
+        self.job = job
+
+
 def github_evidence(repo, commit, get):
     """Only main push Tests runs cover the exact checkout in every required job."""
     base = f"/repos/{repo}/actions"
@@ -55,7 +62,7 @@ def github_evidence(repo, commit, get):
     if run["status"] == "completed" and run["conclusion"] not in (
         "success", "skipped", "neutral", "cancelled"
     ):
-        raise RuntimeError(f"Tests CI run {run['id']} concluded {run['conclusion']}")
+        raise CiFailure(f"Tests CI run {run['id']} concluded {run['conclusion']}", run["id"])
     response = get(f"{base}/runs/{run['id']}/jobs?filter=latest&per_page=100")
     jobs = response["jobs"]
     # Check completed job failures even while the overall run is still pending.
@@ -63,7 +70,8 @@ def github_evidence(repo, commit, get):
         if job["head_sha"] == commit and job["status"] == "completed" and (
             job["conclusion"] not in ("success", "skipped", "neutral", "cancelled")
         ):
-            raise RuntimeError(f"Tests CI job {job['name']} concluded {job['conclusion']}")
+            raise CiFailure(f"Tests CI job {job['name']} concluded {job['conclusion']}",
+                            run["id"], job["name"])
     if (run["status"] != "completed" or run["conclusion"] != "success"
             or response["total_count"] != len(jobs)):
         return None
@@ -135,27 +143,101 @@ def environment():
     return result
 
 
-def run_local_tests(run_dir):
+def whitespace_command():
+    # A shallow boundary is not a root commit. Inspect the actual commit headers,
+    # not rev-list, which hides parents at a shallow boundary.
+    headers = subprocess.check_output(["git", "cat-file", "-p", "HEAD"]).split(b"\n\n", 1)[0]
+    parents = [line[7:].decode("ascii") for line in headers.splitlines()
+               if line.startswith(b"parent ")]
+    if not parents:
+        return ["git", "diff-tree", "--root", "--check", "-r", "HEAD"]
+    try:
+        parent = checked_output("git", "rev-parse", "--verify", "HEAD^")
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError(
+            "Local release tests require the first parent of HEAD; "
+            "use a checkout containing that commit (no automatic fetch)."
+        ) from error
+    if parent != parents[0]:
+        raise RuntimeError("Cannot establish the first-parent whitespace check")
+    return ["git", "diff", "--check", parent, "HEAD"]
+
+
+def safe_test_summary(name, output):
+    """Keep only known test statistics and explicitly safe skip reasons."""
+    if name == "pytest":
+        counts = r"\d+ (?:passed|failed|skipped|deselected|errors?|warnings?|xfailed|xpassed)"
+        pattern = rf"({counts}(?:, {counts})*)(?: in [0-9.]+s(?: \([0-9:]+\))?)?"
+        summary = []
+        for line in reversed(output.splitlines()):
+            match = re.fullmatch(pattern, line.strip("= "))
+            if match:
+                summary.append(match[1])
+                break
+        for reason in ("Windows PowerShell required", "Windows only"):
+            if any(line.startswith("SKIPPED ") and line.endswith(": " + reason)
+                   for line in output.splitlines()):
+                summary.append("SKIPPED: " + reason)
+        return summary
+    if name == "desktop-node":
+        return [line for line in output.splitlines()
+                if re.fullmatch(r"# (?:tests|pass|fail|skipped|cancelled|todo) \d+", line)]
+    return []
+
+
+def run_local_tests(run_dir, attempt=None):
+    attempt = {} if attempt is None else attempt
     python = sys.executable
     commands = [
-        [python, "-m", "pytest", "-q", "-rs", "-m", "not hardware",
-         "--basetemp", str(run_dir / "pytest")],
-        ["node", "--test", "tests/webui/desktop-main.test.cjs"],
-        [python, "-m", "ruff", "check", "src", "tests"],
-        [python, "scripts/check_text_hygiene.py"],
-        ["git", "show", "--format=", "--check", "--first-parent", "-m", "HEAD"],
+        ("pytest", [python, "-m", "pytest", "-q", "-rs", "-m", "not hardware",
+                    "--basetemp", str(run_dir / "pytest")]),
+        ("desktop-node", ["node", "--test", "tests/webui/desktop-main.test.cjs"]),
+        ("ruff", [python, "-m", "ruff", "check", "src", "tests"]),
+        ("text-hygiene", [python, "scripts/check_text_hygiene.py"]),
+        ("whitespace", whitespace_command()),
     ]
     for path in checked_output("git", "ls-files", "src/scopes_tool_webui/static/*.js").splitlines():
-        commands.append(["node", "--check", path])
+        commands.append(("webui-js-syntax", ["node", "--check", path]))
     if len(commands) == 5:
         raise RuntimeError("No tracked WebUI JavaScript files found")
-    for command in commands:
+    checks = attempt.setdefault("checks", [])
+    attempt["failure_kind"] = "test_failure"
+    for name, command in commands:
+        check = {"name": name, "result": "FAIL"}
+        checks.append(check)
         print("Running: " + subprocess.list2cmdline(command), file=sys.stderr, flush=True)
-        subprocess.run(command, check=True, stdout=sys.stderr)
+        result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, errors="replace", check=False)
+        print(result.stdout, file=sys.stderr, end="", flush=True)
+        check["exit_code"] = result.returncode
+        check["summary"] = safe_test_summary(name, result.stdout)
+        result.check_returncode()
+        check["result"] = "PASS"
         print("PASS: " + subprocess.list2cmdline(command), file=sys.stderr, flush=True)
+    attempt["failure_kind"] = "environment_failure"
 
 
-def local_evidence(commit, mode, run_dir):
+def write_test_attempt(run_dir, attempt):
+    (run_dir / "test-attempt.json").write_text(
+        json.dumps(attempt, ensure_ascii=True, indent=2) + "\n", encoding="utf-8"
+    )
+    # No raw logs, command arguments, paths, exception text, or arbitrary API
+    # strings are copied into the shareable diagnostics.
+    lines = [f"Test source: {attempt['source']}", f"Result: {attempt['status']}",
+             f"Fallback: {attempt['fallback']}", f"Failure: {attempt['failure_kind']}"]
+    if "run_id" in attempt:
+        lines.append(f"CI run: {attempt['run_id']}")
+    if "job" in attempt:
+        lines.append(f"CI job: {attempt['job']}")
+    for check in attempt.get("checks", []):
+        lines.append(f"{check['name']}: {check['result']}")
+        lines.extend(check.get("summary", []))
+    (run_dir / "test-evidence.shareable.txt").write_text(
+        "\n".join(lines) + "\n", encoding="utf-8"
+    )
+
+
+def local_evidence(commit, mode, run_dir, attempt=None):
     clean_source(commit)
     cache = run_dir.parent / "test-evidence.json"
     if cache.is_symlink():
@@ -173,7 +255,7 @@ def local_evidence(commit, mode, run_dir):
             pass
     # A failed forced rerun must not leave an older PASS available for reuse.
     cache.unlink(missing_ok=True)
-    run_local_tests(run_dir)
+    run_local_tests(run_dir, attempt)
     clean_source(commit)
     if environment() != fingerprint:
         raise RuntimeError("Test environment changed during validation")
@@ -204,17 +286,41 @@ def main():
         run_dir = args.run_dir.resolve()
         if run_dir == root or not run_dir.is_relative_to(root) or not run_dir.is_dir():
             raise RuntimeError("Test run directory must exist under .tmp_tests")
-        clean_source(args.commit)
-        result = cloud_evidence(args.commit, token) if args.mode == "Auto" else None
-        if result is None:
-            if args.mode == "Auto" and os.environ.get("GITHUB_ACTIONS") == "true":
-                print("No eligible Tests CI evidence; checking local evidence.", file=sys.stderr)
-            result = local_evidence(args.commit, args.mode, run_dir)
-        clean_source(args.commit)
-        print(json.dumps(result, ensure_ascii=True))
-    except (OSError, RuntimeError, subprocess.CalledProcessError, ValueError) as error:
+    except (OSError, RuntimeError, ValueError) as error:
         print(f"Release tests failed: {error}", file=sys.stderr)
         return 1
+    attempt = dict(source="unknown", status="failed", failure_kind="environment_failure",
+                   fallback=False, checks=[])
+    try:
+        clean_source(args.commit)
+        result = None
+        if args.mode == "Auto":
+            attempt.update(source="github", failure_kind="ci_failure")
+            result = cloud_evidence(args.commit, token)
+        if result is None:
+            fallback = args.mode == "Auto" and os.environ.get("GITHUB_ACTIONS") == "true"
+            attempt.update(source="local", failure_kind="environment_failure", fallback=fallback)
+            if fallback:
+                print("No eligible Tests CI evidence; checking local evidence.", file=sys.stderr)
+            result = local_evidence(args.commit, args.mode, run_dir, attempt)
+        attempt["failure_kind"] = "environment_failure"
+        clean_source(args.commit)
+        attempt.update(status="passed", failure_kind=None)
+    except (OSError, RuntimeError, subprocess.CalledProcessError, ValueError) as error:
+        if isinstance(error, CiFailure):
+            if type(error.run_id) is int and error.run_id > 0:
+                attempt["run_id"] = error.run_id
+            if isinstance(error.job, str) and error.job in REQUIRED_JOBS | CONDITIONAL_JOBS:
+                attempt["job"] = error.job
+        print(f"Release tests failed: {error}", file=sys.stderr)
+    try:
+        write_test_attempt(run_dir, attempt)
+    except OSError as error:
+        print(f"Could not write test diagnostics: {error}", file=sys.stderr)
+        return 1
+    if attempt["status"] != "passed":
+        return 1
+    print(json.dumps(result, ensure_ascii=True))
     return 0
 
 
