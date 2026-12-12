@@ -44,49 +44,97 @@ class CiFailure(RuntimeError):
         self.job = job
 
 
+def positive_integer(value):
+    return type(value) is int and value > 0
+
+
 def github_evidence(repo, commit, get):
     """Only main push Tests runs cover the exact checkout in every required job."""
     base = f"/repos/{repo}/actions"
     query = urlencode(dict(head_sha=commit, branch="main", event="push", per_page=100))
-    response = get(f"{base}/workflows/tests.yml/runs?{query}")
-    runs = response["workflow_runs"]
-    if response["total_count"] != len(runs):
-        return None
-    matching = [r for r in runs if r["head_sha"] == commit and r["event"] == "push"
-                and r["head_branch"] == "main" and r["path"] == ".github/workflows/tests.yml"
-                and r["repository"]["full_name"] == repo
-                and r["head_repository"]["full_name"] == repo]
-    if not matching:
-        return None
-    run = max(matching, key=lambda r: (r["run_number"], r["run_attempt"]))
-    if run["status"] == "completed" and run["conclusion"] not in (
-        "success", "skipped", "neutral", "cancelled"
-    ):
-        raise CiFailure(f"Tests CI run {run['id']} concluded {run['conclusion']}", run["id"])
-    response = get(f"{base}/runs/{run['id']}/jobs?filter=latest&per_page=100")
-    jobs = response["jobs"]
-    # Check completed job failures even while the overall run is still pending.
-    for job in jobs:
-        if job["head_sha"] == commit and job["status"] == "completed" and (
-            job["conclusion"] not in ("success", "skipped", "neutral", "cancelled")
-        ):
-            raise CiFailure(f"Tests CI job {job['name']} concluded {job['conclusion']}",
-                            run["id"], job["name"])
-    if (run["status"] != "completed" or run["conclusion"] != "success"
-            or response["total_count"] != len(jobs)):
-        return None
-    by_name = {j["name"]: j for j in jobs}
-    if len(by_name) != len(jobs) or not (REQUIRED_JOBS | CONDITIONAL_JOBS) <= by_name.keys():
-        return None
-    for name, job in by_name.items():
-        if job["status"] != "completed" or job["head_sha"] != commit:
+    failure_conclusions = ("failure", "timed_out", "action_required", "startup_failure", "stale")
+
+    # A rerun may start between the run and jobs requests. Retry the pair once,
+    # never wait for CI or reuse results attributed to a different attempt.
+    minimum_run = (0, 0)
+    for _ in range(2):
+        response = get(f"{base}/workflows/tests.yml/runs?{query}")
+        runs = response["workflow_runs"]
+        if not isinstance(runs, list):
             return None
-        allowed = ("success", "skipped") if name in CONDITIONAL_JOBS else ("success",)
-        if job["conclusion"] not in allowed:
+        matching = [r for r in runs if isinstance(r, dict) and r.get("head_sha") == commit
+                    and r.get("event") == "push" and r.get("head_branch") == "main"
+                    and r.get("path") == ".github/workflows/tests.yml"
+                    and isinstance(r.get("repository"), dict)
+                    and r["repository"].get("full_name") == repo
+                    and isinstance(r.get("head_repository"), dict)
+                    and r["head_repository"].get("full_name") == repo]
+        if not matching:
             return None
-    # The existing Windows validation gate checks selected versus skipped vendor jobs.
-    return evidence(commit, "github", CI_PROFILE, reused=True, repository=repo,
-                    run_id=run["id"], run_attempt=run["run_attempt"])
+        run = max(matching, key=lambda r: (
+            r["run_number"] if positive_integer(r.get("run_number")) else 0,
+            r["run_attempt"] if positive_integer(r.get("run_attempt")) else 0,
+        ))
+        run_id = run.get("id")
+        attempt = run.get("run_attempt")
+        conclusion = run.get("conclusion")
+        if run.get("status") == "completed" and conclusion in failure_conclusions:
+            raise CiFailure(f"Tests CI run {run_id} concluded {conclusion}", run_id)
+        if not positive_integer(run_id):
+            return None
+        jobs_response = get(f"{base}/runs/{run_id}/jobs?filter=latest&per_page=100")
+        jobs = jobs_response["jobs"]
+        if not isinstance(jobs, list):
+            return None
+        # Missing fields in one record must not hide a known failure in another.
+        # A job with unknown SHA is not evidence about this commit.
+        for job in jobs:
+            if (isinstance(job, dict) and job.get("head_sha") == commit
+                    and (not positive_integer(job.get("run_id")) or job["run_id"] == run_id)
+                    and job.get("status") == "completed"
+                    and job.get("conclusion") in failure_conclusions):
+                raise CiFailure(f"Tests CI job {job.get('name', 'unknown')} "
+                                f"concluded {job['conclusion']}", run_id, job.get("name"))
+        if (not positive_integer(attempt) or not positive_integer(run.get("run_number"))
+                or response.get("total_count") != len(runs)
+                or any(not positive_integer(r.get("run_number"))
+                       or not positive_integer(r.get("run_attempt")) for r in matching)):
+            return None
+        if (run["run_number"], attempt) < minimum_run:
+            return None
+        newest_job_attempt = max(
+            (j["run_attempt"] for j in jobs
+             if isinstance(j, dict) and j.get("head_sha") == commit
+             and j.get("run_id") == run_id and positive_integer(j.get("run_attempt"))),
+            default=attempt,
+        )
+        if newest_job_attempt > attempt:
+            minimum_run = (run["run_number"], newest_job_attempt)
+            continue
+        if (run.get("status") != "completed" or conclusion != "success"
+                or jobs_response.get("total_count") != len(jobs)):
+            return None
+        by_name = {}
+        for job in jobs:
+            if (not isinstance(job, dict) or not isinstance(job.get("name"), str)
+                    or job["name"] in by_name or job.get("head_sha") != commit
+                    or not positive_integer(job.get("run_id")) or job["run_id"] != run_id
+                    or not positive_integer(job.get("run_attempt")) or job["run_attempt"] > attempt
+                    or job.get("status") != "completed"):
+                return None
+            name = job["name"]
+            allowed = ("success", "skipped") if name in CONDITIONAL_JOBS else ("success",)
+            if job.get("conclusion") not in allowed:
+                return None
+            by_name[name] = job
+        if (not (REQUIRED_JOBS | CONDITIONAL_JOBS) <= by_name.keys()
+                or not any(j["run_attempt"] == attempt for j in jobs)):
+            return None
+        # Partial reruns can retain earlier successful jobs; the current attempt
+        # must be represented, and the existing Windows validation gate must pass.
+        return evidence(commit, "github", CI_PROFILE, reused=True, repository=repo,
+                        run_id=run_id, run_attempt=attempt)
+    return None
 
 
 def cloud_evidence(commit, token):
@@ -191,7 +239,8 @@ def run_local_tests(run_dir, attempt=None):
     commands = [
         ("pytest", [python, "-m", "pytest", "-q", "-rs", "-m", "not hardware",
                     "--basetemp", str(run_dir / "pytest")]),
-        ("desktop-node", ["node", "--test", "tests/webui/desktop-main.test.cjs"]),
+        ("desktop-node", ["node", "--test", "--test-reporter=tap",
+                          "tests/webui/desktop-main.test.cjs"]),
         ("ruff", [python, "-m", "ruff", "check", "src", "tests"]),
         ("text-hygiene", [python, "scripts/check_text_hygiene.py"]),
         ("whitespace", whitespace_command()),
