@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: windows-build-${{ github.ref }}
@@ -38,6 +39,8 @@ jobs:
       source_commit: ${{ steps.acceptance.outputs.source_commit }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: ${{ inputs.build_mode == 'release-acceptance' && '2' || '1' }}
       - name: Validate options
         shell: pwsh
         run: |
@@ -96,6 +99,8 @@ jobs:
       - name: Run and verify formal release acceptance (no hardware)
         id: acceptance
         if: inputs.build_mode == 'release-acceptance'
+        env:
+          SCOPES_RELEASE_CI_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           Set-StrictMode -Version Latest
@@ -110,24 +115,79 @@ jobs:
           $runDirectory = $runs[0].FullName
           $reportPath = Join-Path $runDirectory 'report.json'
           if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) { throw 'Missing acceptance report.' }
-          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json -NoEnumerate
           $version = '${{ steps.meta.outputs.version }}'
           $sourceCommit = '${{ github.sha }}'
-          if ($report.ok -isnot [bool] -or $report.ok -ne $true -or
-              $report.acceptance_mode -cne 'committed-clean-head' -or
-              $report.source_commit -cne $sourceCommit -or
-              $report.project_version -cne $version -or
+          if ($report -isnot [pscustomobject] -or $report.ok -isnot [bool] -or $report.ok -ne $true -or
+              $report.acceptance_mode -isnot [string] -or $report.acceptance_mode -cne 'committed-clean-head' -or
+              $report.source_commit -isnot [string] -or $report.source_commit -cne $sourceCommit -or
+              $report.project_version -isnot [string] -or $report.project_version -cne $version -or
               $report.hardware_touched -isnot [bool] -or $report.hardware_touched -ne $false) {
             throw 'Acceptance report does not match this clean, no-hardware release.'
           }
+          $testEvidence = $report.test_evidence
+          if ($report.test_mode -isnot [string] -or $report.test_mode -cne 'Auto' -or
+              $testEvidence -isnot [pscustomobject] -or
+              $testEvidence.commit_sha -isnot [string] -or $testEvidence.commit_sha -cne $sourceCommit -or
+              $testEvidence.status -isnot [string] -or $testEvidence.status -cne 'passed' -or
+              $testEvidence.source -isnot [string] -or $testEvidence.profile -isnot [string] -or
+              $testEvidence.hardware_touched -isnot [bool] -or $testEvidence.hardware_touched -ne $false -or
+              $testEvidence.reused -isnot [bool] -or
+              -not (($testEvidence.source -ceq 'local' -and $testEvidence.profile -ceq 'windows-no-hardware-v1') -or
+                  ($testEvidence.source -ceq 'github' -and $testEvidence.profile -ceq 'github-tests-v1'))) {
+            throw 'Acceptance report lacks matching test evidence.'
+          }
+          $testAttempt = $report.test_attempt
+          if ($testAttempt -isnot [pscustomobject] -or
+              $testAttempt.source -isnot [string] -or $testAttempt.source -cne $testEvidence.source -or
+              $testAttempt.status -isnot [string] -or $testAttempt.status -cne 'passed' -or
+              $null -ne $testAttempt.failure_kind -or $testAttempt.fallback -isnot [bool] -or
+              $testAttempt.fallback -ne ($testEvidence.source -ceq 'local')) {
+            throw 'Missing or inconsistent test attempt.'
+          }
+          if ($testEvidence.source -ceq 'local') {
+              if ($testEvidence.reused) { throw 'Fresh acceptance cannot reuse a local test cache.' }
+              $testEnvironment = $testEvidence.environment
+              if ($testEnvironment -isnot [pscustomobject]) { throw 'Missing local test environment.' }
+              foreach ($field in @('python', 'executable', 'platform', 'node', 'node_path',
+                  'powershell', 'powershell_path', 'windows_powershell', 'windows_powershell_path')) {
+                  if ($testEnvironment.$field -isnot [string] -or [string]::IsNullOrWhiteSpace($testEnvironment.$field)) {
+                      throw 'Incomplete local test environment.'
+                  }
+              }
+              if ($testEnvironment.packages -isnot [array] -or $testEnvironment.packages.Count -eq 0) {
+                  throw 'Missing local test packages.'
+              }
+              foreach ($package in $testEnvironment.packages) {
+                  if ($package -isnot [array] -or $package.Count -ne 2 -or
+                      $package[0] -isnot [string] -or [string]::IsNullOrWhiteSpace($package[0]) -or
+                      $package[1] -isnot [string] -or [string]::IsNullOrWhiteSpace($package[1])) {
+                      throw 'Invalid local test package.'
+                  }
+              }
+          } else {
+              if ($testEvidence.repository -isnot [string] -or [string]::IsNullOrWhiteSpace($testEvidence.repository) -or
+                  $testEvidence.repository -cne $env:GITHUB_REPOSITORY -or -not $testEvidence.reused -or
+                  ($testEvidence.run_id -isnot [int] -and $testEvidence.run_id -isnot [long]) -or $testEvidence.run_id -le 0 -or
+                  ($testEvidence.run_attempt -isnot [int] -and $testEvidence.run_attempt -isnot [long]) -or $testEvidence.run_attempt -le 0) {
+                  throw 'Invalid GitHub test evidence provenance.'
+              }
+          }
           $expectedSteps = @(
-            'git-source', 'required-tools', 'versions', 'build-release', 'release-layout',
+            'git-source', 'required-tools', 'versions', 'tests', 'build-release', 'release-layout',
             'wheel-install', 'sdist-install', 'preflight', 'source-unchanged'
           )
-          if (@($report.steps).Count -ne $expectedSteps.Count -or
-              @(Compare-Object -ReferenceObject $expectedSteps -DifferenceObject @($report.steps.name) -CaseSensitive).Count -ne 0 -or
-              @($report.steps | Where-Object { $_.result -cne 'PASS' -or $_.exit_code -ne 0 }).Count -ne 0) {
-            throw 'All nine acceptance steps must PASS.'
+          if ($report.steps -isnot [array] -or $report.steps.Count -ne $expectedSteps.Count) {
+            throw 'Expected ten ordered acceptance steps.'
+          }
+          for ($i = 0; $i -lt $expectedSteps.Count; $i++) {
+            $step = $report.steps[$i]
+            if ($step -isnot [pscustomobject] -or $step.name -isnot [string] -or
+                $step.name -cne $expectedSteps[$i] -or $step.result -isnot [string] -or
+                $step.result -cne 'PASS' -or
+                ($step.exit_code -isnot [int] -and $step.exit_code -isnot [long]) -or $step.exit_code -ne 0) {
+              throw 'All ten acceptance steps must PASS in order with integer exit code 0.'
+            }
           }
           $expected = @(
             "scopes-tool-$version-windows-x64.zip",
@@ -152,8 +212,9 @@ jobs:
         with:
           name: ${{ steps.meta.outputs.artifact_name }}-evidence
           path: |
-            .tmp_tests/actions-release-acceptance/run-*/report.json
-            .tmp_tests/actions-release-acceptance/run-*/summary.md
+            .tmp_tests/actions-release-acceptance/run-*/shareable/report.json
+            .tmp_tests/actions-release-acceptance/run-*/shareable/summary.md
+            .tmp_tests/actions-release-acceptance/run-*/test-evidence.shareable.txt
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30

@@ -179,13 +179,20 @@ def _repository(tmp_path):
     (repo / "desktop").mkdir()
     (repo / "pyproject.toml").write_text('[project]\nname = "scopes-tool"\nversion = "0.1.0"\n')
     (repo / "desktop/package.json").write_text('{"version":"0.1.0"}')
-    for name in ("build_release.ps1", "release-acceptance.ps1", "_validation_helpers.ps1"):
+    for name in ("build_release.ps1", "release-acceptance.ps1", "_validation_helpers.ps1",
+                 "_artifact_privacy.ps1"):
         shutil.copyfile(ROOT / "scripts" / name, repo / "scripts" / name)
     return repo
 
 
 @WINDOWS
-@pytest.mark.parametrize("fault", ["dirty", "version", "command", "head", "success"])
+@pytest.mark.parametrize("fault", [
+    "dirty", "version", "tests", "command", "head", "success",
+    "github-success", "full-success", "missing-environment", "missing-run-id",
+    "full-reused", "full-github", "lower-auto", "upper-auto", "lower-full", "upper-full",
+    "ci-tests", "fallback-tests", "local-reused", "fallback-success",
+    "missing-attempt", "attempt-source",
+])
 def test_acceptance_records_gates_failures_and_unexecuted_steps(tmp_path, fault):
     repo = _repository(tmp_path)
     # Replace only subprocess execution in this isolated fixture. Never build or install.
@@ -193,13 +200,30 @@ def test_acceptance_records_gates_failures_and_unexecuted_steps(tmp_path, fault)
 function Invoke-CapturedCommand {
     param($Name, $FilePath, $Arguments, $StdOutPath, $StdErrPath, $WorkingDirectory)
     $text = ""
+    $stderr = ""
     if ($Name -in @("git-head", "final-head")) { $text = "fixture-commit" }
     if ($env:RELEASE_TEST_FAULT -eq "dirty" -and $Name -eq "git-clean") { $text = " M README.md" }
     if ($env:RELEASE_TEST_FAULT -eq "head" -and $Name -eq "final-head") { $text = "different-commit" }
-    $code = if ($env:RELEASE_TEST_FAULT -eq "command" -and $Name -eq "build") { 7 } else { 0 }
+    if ($Name -eq "test-evidence") {
+        $text = $env:RELEASE_TEST_EVIDENCE
+        $stderr = $StdErrPath
+        Write-Utf8NoBomText -LiteralPath $stderr -Text (
+            "2 passed, 1 skipped; SKIPPED fixture reason; fixture diagnostic " +
+            $env:SCOPES_RELEASE_CI_TOKEN + " " + $env:SCOPES_TOOL_RESOURCE +
+            " C:\Users\Private Name\secret.txt TEKTRONIX,FAKE,PRIVATE-SERIAL,0"
+        )
+        if ($Arguments[4] -cne $env:RELEASE_TEST_MODE) { throw 'Noncanonical test mode' }
+        $dir = Split-Path -Parent $StdOutPath
+        if ($env:RELEASE_TEST_FAULT -ne "missing-attempt") {
+            Write-Utf8NoBomText -LiteralPath (Join-Path $dir "test-attempt.json") -Text $env:RELEASE_TEST_ATTEMPT
+        }
+        Write-Utf8NoBomText -LiteralPath (Join-Path $dir "test-evidence.shareable.txt") -Text "pytest: 2 passed, 1 skipped"
+    }
+    $code = if (($env:RELEASE_TEST_FAULT -eq "command" -and $Name -eq "build") -or
+        ($env:RELEASE_TEST_FAULT -in @("tests", "ci-tests", "fallback-tests") -and $Name -eq "test-evidence")) { 7 } else { 0 }
     Write-Utf8NoBomText -LiteralPath $StdOutPath -Text $text
     return @{ name=$Name; command=$FilePath; arguments=$Arguments; exit_code=$code;
-        duration_ms=1; success=($code -eq 0); stdout=$StdOutPath; stderr=""; stdout_text=$text }
+        duration_ms=1; success=($code -eq 0); stdout=$StdOutPath; stderr=$stderr; stdout_text=$text }
 }
 '''
     with (repo / "scripts/_validation_helpers.ps1").open("a", encoding="utf-8") as stream:
@@ -208,31 +232,114 @@ function Invoke-CapturedCommand {
         (repo / "desktop/package.json").write_text('{"version":"9.9.9"}')
     env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
     env["RELEASE_TEST_FAULT"] = fault
+    env["SCOPES_RELEASE_CI_TOKEN"] = "fixture-secret-token"
+    env["SCOPES_TOOL_RESOURCE"] = "TCPIP0::private-fixture-host::INSTR"
+    env["GITHUB_REPOSITORY"] = "owner/scopes-tool"
+    mode = "Full" if fault.startswith("full-") or fault.endswith("-full") else "Auto"
+    requested_mode = mode.lower() if fault.startswith("lower-") else mode.upper() if fault.startswith("upper-") else mode
+    env["RELEASE_TEST_MODE"] = mode
+    evidence = {
+        "commit_sha": "fixture-commit", "source": "local", "profile": "windows-no-hardware-v1",
+        "status": "passed", "hardware_touched": False, "reused": False,
+        "environment": {
+            **{field: "fixture" for field in (
+                "python", "executable", "platform", "node", "node_path", "powershell",
+                "powershell_path", "windows_powershell", "windows_powershell_path",
+            )},
+            "packages": [["pytest", "8.0"]],
+        },
+    }
+    if fault in ("github-success", "missing-run-id", "full-github"):
+        evidence.update(source="github", profile="github-tests-v1", reused=True,
+                        repository=env["GITHUB_REPOSITORY"], run_id=48857575734, run_attempt=1)
+        evidence.pop("environment")
+    if fault == "missing-environment":
+        evidence.pop("environment")
+    if fault == "missing-run-id":
+        evidence.pop("run_id")
+    if fault in ("full-reused", "local-reused"):
+        evidence["reused"] = True
+    if "environment" in evidence:
+        evidence["environment"]["node_path"] = r"C:\Users\Private Name\secret.txt"
+    env["RELEASE_TEST_EVIDENCE"] = json.dumps(evidence)
+    source = "github" if fault in ("ci-tests", "attempt-source") else evidence["source"]
+    failure = "ci_failure" if fault == "ci-tests" else (
+        "test_failure" if fault in ("tests", "fallback-tests") else None
+    )
+    env["RELEASE_TEST_ATTEMPT"] = json.dumps({
+        "source": source, "status": "failed" if failure else "passed",
+        "failure_kind": failure, "fallback": fault in ("fallback-tests", "fallback-success"),
+    })
     result = subprocess.run(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-         str(repo / "scripts/release-acceptance.ps1")],
+         str(repo / "scripts/release-acceptance.ps1"), "-TestMode", requested_mode],
         cwd=repo, env=env, capture_output=True, text=True, timeout=60,
     )
-    reports = list((repo / ".tmp_tests").rglob("report.json"))
+    reports = list((repo / ".tmp_tests").glob("release_acceptance/run-*/report.json"))
     assert len(reports) == 1, result.stdout + result.stderr
     report = json.loads(reports[0].read_text(encoding="utf-8"))
     assert report["hardware_touched"] is False
     assert report["source_commit"] == "fixture-commit"
     assert all(step["duration_ms"] >= 0 for step in report["steps"])
-    if fault == "success":
+    assert report["test_mode"] == mode
+    if fault not in ("dirty", "version"):
+        raw = (reports[0].parent / "test-evidence.stderr.txt").read_text(encoding="utf-8")
+        safe = (reports[0].parent / "test-evidence.shareable.txt").read_text(encoding="utf-8")
+        public_report = (reports[0].parent / "shareable/report.json").read_text(encoding="utf-8")
+        public_summary = (reports[0].parent / "shareable/summary.md").read_text(encoding="utf-8")
+        for sensitive in ("fixture-secret-token", "private-fixture-host", "Private Name",
+                          "secret.txt", "PRIVATE-SERIAL"):
+            assert sensitive in raw and all(sensitive not in value for value in (
+                safe, public_report, public_summary,
+            ))
+        if fault != "missing-attempt":
+            assert "2 passed, 1 skipped" in safe
+        assert "fixture diagnostic" not in safe
+        public = json.loads(public_report)
+        assert public["redaction_applied"] is True
+        assert public["test_attempt"] == report["test_attempt"]
+        assert all("arguments" not in command and "stdout" not in command
+                   for command in public["commands"])
+        if public["test_evidence"] is not None:
+            assert "environment" not in public["test_evidence"]
+    else:
+        assert report["test_attempt"] is None
+    if fault in ("success", "github-success", "full-success", "lower-auto", "upper-auto",
+                 "lower-full", "upper-full", "local-reused", "fallback-success"):
         assert result.returncode == 0, result.stdout + result.stderr
         assert report["ok"] is True
         assert all(step["result"] == "PASS" for step in report["steps"])
+        assert len(report["steps"]) == 10
+        assert report["test_evidence"] == evidence
+        assert report["test_evidence"]["commit_sha"] == "fixture-commit"
+        names = [command["name"] for command in report["commands"]]
+        assert names.index("test-evidence") < names.index("build")
         build = next(command for command in report["commands"] if command["name"] == "build")
         assert Path(build["arguments"][-1]).is_relative_to(repo / ".tmp_tests")
     else:
         assert result.returncode == 1, result.stdout + result.stderr
         failed = [step for step in report["steps"] if step["result"] == "FAIL"]
         assert len(failed) == 1
-        expected_step = {"dirty": "git-source", "version": "versions", "command": "build-release", "head": "source-unchanged"}[fault]
+        expected_step = {
+            "dirty": "git-source", "version": "versions", "tests": "tests",
+            "command": "build-release", "head": "source-unchanged",
+            "missing-environment": "tests", "missing-run-id": "tests",
+            "full-reused": "tests", "full-github": "tests", "ci-tests": "tests",
+            "fallback-tests": "tests", "missing-attempt": "tests", "attempt-source": "tests",
+        }[fault]
         assert failed[0]["name"] == expected_step
         assert failed[0]["error"]
-        assert failed[0]["exit_code"] == (7 if fault == "command" else 1)
+        assert failed[0]["exit_code"] == (7 if fault in (
+            "command", "tests", "ci-tests", "fallback-tests",
+        ) else 1)
+        if expected_step == "tests":
+            assert report["test_evidence"] is None
+            assert report["test_attempt"]["status"] == "failed"
+            if fault in ("tests", "ci-tests", "fallback-tests"):
+                assert report["test_attempt"]["source"] == source
+                assert report["test_attempt"]["failure_kind"] == failure
+                assert report["test_attempt"]["fallback"] == (fault == "fallback-tests")
+            assert not any(command["name"] == "build" for command in report["commands"])
         if fault != "head":
             assert any(step["result"] == "NOT RUN" for step in report["steps"])
 

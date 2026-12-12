@@ -166,6 +166,7 @@ def test_filters_and_conditional_gate_remain_safe():
 
 def test_release_changes_select_contracts_and_a_single_packaging_build():
     assert _changed_categories("scripts/release-acceptance.ps1") == {"release_contracts"}
+    assert _changed_categories("scripts/release_test_evidence.py") == {"release_contracts"}
     assert "release_contracts" in _changed_categories(".github/workflows/build-windows.yml")
     assert _changed_categories("tests/tooling/test_ci_workflow_contracts.py") == {"release_contracts"}
     assert _changed_categories("scripts/build_release.ps1") == {
@@ -173,6 +174,7 @@ def test_release_changes_select_contracts_and_a_single_packaging_build():
     }
     workflow = TESTS_WORKFLOW.read_text(encoding="utf-8")
     assert "tests/packaging/test_release_acceptance.py" in workflow
+    assert "tests/packaging/test_release_test_evidence.py" in workflow
     assert "outputs.release_layout == 'true'" in workflow
     assert "outputs.release_layout != 'true'" in workflow
     assert "--release-dir" in workflow
@@ -318,6 +320,8 @@ def test_acceptance_is_the_only_build_and_smoke_in_its_mode():
     acceptance = _build_step("Run and verify formal release acceptance (no hardware)")
     assert "if: inputs.build_mode == 'release-acceptance'" in acceptance
     assert acceptance.count("& powershell.exe") == 1
+    assert "SCOPES_RELEASE_CI_TOKEN: ${{ github.token }}" in acceptance
+    assert "actions: read" in BUILD_WORKFLOW.read_text(encoding="utf-8")
     assert "./scripts/release-acceptance.ps1 -OutputRoot $outputRoot" in acceptance
     assert "build_release.ps1" not in acceptance
     assert "ci_packaging_smoke.py" not in acceptance
@@ -329,7 +333,13 @@ def test_acceptance_is_the_only_build_and_smoke_in_its_mode():
     assert "if: inputs.build_mode == 'release'" in _build_step("Stage release artifacts")
     evidence = _build_step("Upload acceptance evidence")
     assert "if: always() && inputs.build_mode == 'release-acceptance'" in evidence
-    assert "run-*/report.json" in evidence and "run-*/summary.md" in evidence
+    assert "run-*/shareable/report.json" in evidence and "run-*/shareable/summary.md" in evidence
+    assert "run-*/report.json" not in evidence and "run-*/summary.md" not in evidence
+    assert "fetch-depth: ${{ inputs.build_mode == 'release-acceptance' && '2' || '1' }}" in (
+        BUILD_WORKFLOW.read_text(encoding="utf-8")
+    )
+    assert "run-*/test-evidence.shareable.txt" in evidence
+    assert "test-evidence.stderr.txt" not in evidence
     assert "actions-artifacts" not in evidence
     workflow = BUILD_WORKFLOW.read_text(encoding="utf-8")
     assert "acceptance_passed: ${{ steps.acceptance.outputs.passed }}" in workflow
@@ -341,14 +351,26 @@ def test_acceptance_is_the_only_build_and_smoke_in_its_mode():
     "success", "exit", "missing-report", "invalid-json", "ok", "ok-string", "mode",
     "commit", "version", "hardware", "hardware-string", "FAIL", "NOT RUN", "missing-step",
     "duplicate-step", "unknown-step", "step-exit", "missing-asset", "multiple-runs", "stale",
+    "missing-test-evidence", "test-commit", "test-profile", "test-hardware", "test-status",
+    "local-success", "test-repository", "test-run-id", "test-attempt", "test-reused",
+    "missing-environment", "incomplete-environment", "test-mode", "local-reused",
+    "reordered", "mode-empty", "mode-array", "result-empty", "result-array",
+    "exit-empty", "exit-array", "exit-bool", "exit-string", "exit-float",
+    "attempt-source", "attempt-fallback", "attempt-failed",
 ])
 def test_action_acceptance_report_gate_and_same_run_assets(tmp_path, fault):
     version, commit = "1.0.0", "a" * 40
-    names = ["git-source", "required-tools", "versions", "build-release", "release-layout",
+    names = ["git-source", "required-tools", "versions", "tests", "build-release", "release-layout",
              "wheel-install", "sdist-install", "preflight", "source-unchanged"]
     report = {
         "ok": True, "acceptance_mode": "committed-clean-head", "source_commit": commit,
-        "project_version": version, "hardware_touched": False,
+        "project_version": version, "hardware_touched": False, "test_mode": "Auto",
+        "test_evidence": {"source": "github", "profile": "github-tests-v1",
+                          "commit_sha": commit, "status": "passed",
+                          "hardware_touched": False, "reused": True,
+                          "repository": "owner/scopes-tool", "run_id": 48857575734, "run_attempt": 1},
+        "test_attempt": {"source": "github", "status": "passed", "failure_kind": None,
+                         "fallback": False},
         "steps": [{"name": name, "result": "PASS", "exit_code": 0} for name in names],
     }
     fields = {
@@ -357,9 +379,65 @@ def test_action_acceptance_report_gate_and_same_run_assets(tmp_path, fault):
         "version": ("project_version", "9.9.9"), "hardware": ("hardware_touched", True),
         "hardware-string": ("hardware_touched", "false"),
     }
-    if fault in fields:
+    if fault in ("local-success", "missing-environment", "incomplete-environment", "local-reused"):
+        report["test_attempt"].update(source="local", fallback=True)
+        report["test_evidence"] = {
+            "source": "local", "profile": "windows-no-hardware-v1", "commit_sha": commit,
+            "status": "passed", "hardware_touched": False, "reused": False,
+            "environment": {
+                **{field: "fixture" for field in (
+                    "python", "executable", "platform", "node", "node_path", "powershell",
+                    "powershell_path", "windows_powershell", "windows_powershell_path",
+                )},
+                "packages": [["pytest", "8.0"]],
+            },
+        }
+        if fault == "missing-environment":
+            report["test_evidence"].pop("environment")
+        elif fault == "incomplete-environment":
+            report["test_evidence"]["environment"].pop("windows_powershell_path")
+        elif fault == "local-reused":
+            report["test_evidence"]["reused"] = True
+    elif fault == "reordered":
+        report["steps"][3], report["steps"][4] = report["steps"][4], report["steps"][3]
+    elif fault in ("mode-empty", "mode-array"):
+        report["test_mode"] = [] if fault == "mode-empty" else ["Auto"]
+    elif fault in ("result-empty", "result-array"):
+        report["steps"][3]["result"] = [] if fault == "result-empty" else ["PASS"]
+    elif fault in ("exit-empty", "exit-array", "exit-bool", "exit-string", "exit-float"):
+        report["steps"][3]["exit_code"] = {
+            "exit-empty": [], "exit-array": [0], "exit-bool": False, "exit-string": "0",
+            "exit-float": 0.0,
+        }[fault]
+    elif fault == "attempt-source":
+        report["test_attempt"]["source"] = "local"
+    elif fault == "attempt-fallback":
+        report["test_attempt"]["fallback"] = True
+    elif fault == "attempt-failed":
+        report["test_attempt"]["status"] = "failed"
+    elif fault == "test-mode":
+        report["test_mode"] = "Full"
+    elif fault == "test-repository":
+        report["test_evidence"]["repository"] = "other/scopes-tool"
+    elif fault == "test-run-id":
+        report["test_evidence"]["run_id"] = "48857575734"
+    elif fault == "test-attempt":
+        report["test_evidence"]["run_attempt"] = 0
+    elif fault == "test-reused":
+        report["test_evidence"]["reused"] = False
+    elif fault in fields:
         key, value = fields[fault]
         report[key] = value
+    elif fault == "missing-test-evidence":
+        report.pop("test_evidence")
+    elif fault in ("test-commit", "test-profile", "test-hardware", "test-status"):
+        key, value = {
+            "test-commit": ("commit_sha", "b" * 40),
+            "test-profile": ("profile", "other"),
+            "test-hardware": ("hardware_touched", True),
+            "test-status": ("status", "failed"),
+        }[fault]
+        report["test_evidence"][key] = value
     elif fault in ("FAIL", "NOT RUN"):
         report["steps"][-1]["result"] = fault
     elif fault == "missing-step":
@@ -405,6 +483,7 @@ function powershell.exe {
     result = _powershell(
         tmp_path, stub + script, TEST_ACCEPTANCE_FIXTURE=str(fixture),
         TEST_ACCEPTANCE_EXIT="7" if fault == "exit" else "0", GITHUB_OUTPUT=str(output),
+        GITHUB_REPOSITORY="owner/scopes-tool",
     )
     if fault == "stale":
         assert not (tmp_path / "calls.txt").exists()
@@ -412,7 +491,7 @@ function powershell.exe {
         calls = (tmp_path / "calls.txt").read_text().splitlines()
         assert len(calls) == 1
         assert "./scripts/release-acceptance.ps1|-OutputRoot|" in calls[0]
-    if fault == "success":
+    if fault in ("success", "local-success"):
         assert result.returncode == 0, result.stdout + result.stderr
         assert output.read_text(encoding="utf-8").splitlines() == [
             f"source_commit={commit}", "passed=true",
@@ -424,6 +503,8 @@ function powershell.exe {
     else:
         assert result.returncode != 0, result.stdout + result.stderr
         assert not output.exists()
+        if fault != "missing-asset":
+            assert not (tmp_path / ".tmp_tests/actions-artifacts").exists()
 
 
 @pytest.mark.parametrize("mode, create_draft, ref, result, passed, same_commit, allowed", [
