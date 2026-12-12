@@ -52,21 +52,20 @@ def github_evidence(repo, commit, get):
     if not matching:
         return None
     run = max(matching, key=lambda r: (r["run_number"], r["run_attempt"]))
-    if run["status"] != "completed":
-        return None
-    if run["conclusion"] not in ("success", "skipped", "neutral", "cancelled"):
+    if run["status"] == "completed" and run["conclusion"] not in (
+        "success", "skipped", "neutral", "cancelled"
+    ):
         raise RuntimeError(f"Tests CI run {run['id']} concluded {run['conclusion']}")
-    if run["conclusion"] in ("skipped", "neutral"):
-        return None
     response = get(f"{base}/runs/{run['id']}/jobs?filter=latest&per_page=100")
     jobs = response["jobs"]
-    # Check known failures before deciding that evidence is incomplete or cancelled.
+    # Check completed job failures even while the overall run is still pending.
     for job in jobs:
         if job["head_sha"] == commit and job["status"] == "completed" and (
             job["conclusion"] not in ("success", "skipped", "neutral", "cancelled")
         ):
             raise RuntimeError(f"Tests CI job {job['name']} concluded {job['conclusion']}")
-    if run["conclusion"] == "cancelled" or response["total_count"] != len(jobs):
+    if (run["status"] != "completed" or run["conclusion"] != "success"
+            or response["total_count"] != len(jobs)):
         return None
     by_name = {j["name"]: j for j in jobs}
     if len(by_name) != len(jobs) or not (REQUIRED_JOBS | CONDITIONAL_JOBS) <= by_name.keys():

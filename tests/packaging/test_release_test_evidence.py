@@ -63,12 +63,20 @@ def test_cloud_evidence_uses_exact_successful_push_and_required_jobs():
     required["conclusion"] = "success"
     assert CI(REPO, COMMIT, get) is None
     other["conclusion"] = "success"
-    jobs.pop()
+    missing = jobs.pop()
     assert CI(REPO, COMMIT, get) is None
     run["conclusion"] = "failure"
     with pytest.raises(RuntimeError):
         CI(REPO, COMMIT, get)
-    run["status"] = "in_progress"
+    jobs.append(missing)
+    run.update(status="in_progress", conclusion=None)
+    other.update(status="in_progress", conclusion=None)
+    required["conclusion"] = "failure"
+    with pytest.raises(RuntimeError):
+        CI(REPO, COMMIT, get)
+    required["conclusion"] = "success"
+    assert CI(REPO, COMMIT, get) is None
+    other.update(status="completed", conclusion="success")
     assert CI(REPO, COMMIT, get) is None
     run["head_sha"] = "b" * 40
     assert CI(REPO, COMMIT, get) is None
@@ -206,7 +214,9 @@ def test_local_profile_runs_no_hardware_tests_and_quality_checks(monkeypatch, tm
     assert any("--check" in c and c[0] == "git" for c in commands)
 
 
-@pytest.mark.parametrize("mode, remote", [("Auto", True), ("Auto", False), ("Full", True)])
+@pytest.mark.parametrize("mode, remote", [
+    ("Auto", True), ("Auto", False), ("Full", True), ("Auto", "failed"),
+])
 def test_main_chooses_evidence_source(monkeypatch, tmp_path, capsys, mode, remote):
     main = HELPER["main"]
     run_dir = tmp_path / ".tmp_tests/run-1"
@@ -221,6 +231,8 @@ def test_main_chooses_evidence_source(monkeypatch, tmp_path, capsys, mode, remot
     def cloud(commit, token):
         calls.append("cloud")
         assert token == "fixture-token"
+        if remote == "failed":
+            raise RuntimeError("explicit CI failure")
         return {"source": "github"} if remote else None
 
     def local(commit, requested_mode, directory):
@@ -231,6 +243,11 @@ def test_main_chooses_evidence_source(monkeypatch, tmp_path, capsys, mode, remot
 
     monkeypatch.setitem(main.__globals__, "cloud_evidence", cloud)
     monkeypatch.setitem(main.__globals__, "local_evidence", local)
+    if remote == "failed":
+        assert main() != 0 and calls == ["cloud"]
+        captured = capsys.readouterr()
+        assert not captured.out and "explicit CI failure" in captured.err
+        return
     assert main() == 0
     assert calls == (["local"] if mode == "Full" else ["cloud"] if remote else ["cloud", "local"])
     assert json.loads(capsys.readouterr().out)["source"] == ("github" if calls[-1] == "cloud" else "local")
