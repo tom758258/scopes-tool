@@ -1568,21 +1568,53 @@ Capability Guard：2000X 只 `serial1`；3000X 為 `edge`、`glitch`、`runt`、
 
 獨立的 `measure` 命令只查詢一個值，不安裝或變更前面板量測清單。要新增真正的前面板量測，請使用 `measure-install`。
 
-量測命令只接受標準 Item
-名稱：`vpp`、`frequency`、`period`、`vavg`、`vrms`、`ac_rms`、`minimum`、`maximum`、`x_at_max`、`x_at_min`、`rise_time`、`fall_time`、`amplitude`、`top`、`base`、`overshoot`、`preshoot`、`positive_width`、`negative_width`、`duty_cycle`、`negative_duty_cycle`、`area`（3000X/4000X）、`positive_edges`、`negative_edges`、`positive_pulses`、`negative_pulses`、`y_at_x`、`time_at_edge`、`time_at_value`、`phase`，以及只在
-4000X 開放的安全 `delay`。
+量測命令只接受以下標準 Item 名稱：
+
+| 類別 | 標準 Item 名稱 |
+| --- | --- |
+| 電壓與振幅 | `vpp`、`vavg`、`vrms`、`ac_rms`、`minimum`、`maximum`、`amplitude`、`top`、`base`、`overshoot`、`preshoot` |
+| 頻率與時間 | `frequency`、`period`、`x_at_max`、`x_at_min`、`rise_time`、`fall_time`、`positive_width`、`negative_width`、`duty_cycle`、`negative_duty_cycle` |
+| 面積 | `area`（3000X/4000X） |
+| 邊緣與脈衝計數 | `positive_edges`、`negative_edges`、`positive_pulses`、`negative_pulses` |
+| 指定位置的數值與時間 | `y_at_x`、`time_at_edge`、`time_at_value` |
+| 雙通道量測 | `phase`、`delay`（安全子集，僅 4000X） |
 
 - `y_at_x` 要求 `--time`；`time_at_value` 要求 `--level`；`time_at_edge` 與 `time_at_value` 接受
   `--slope positive|negative` 及 `--occurrence N`，預設為 positive、第 1 次。
 - 雙 Channel Item 要求 `--channel` 與 `--reference-channel`；單 Channel Item 拒絕 `--reference-channel`。
 - 命令先查 `*IDN?`、驗證類比 Channel 或 Channel Pair，送出一個唯讀 Query（例如 `:MEASure:VPP? CHANnel1`），再做一次
   `:SYSTem:ERRor?` 命令後檢查。
-- 其他 Item Query 為
-  `:MEASure:VRMS? DISPlay,AC,CHANnelN`、`:MEASure:XMAX? CHANnelN`、`:MEASure:XMIN? CHANnelN`、`:MEASure:VAMPlitude? CHANnelN`、`:MEASure:VTOP? CHANnelN`、`:MEASure:VBASe? CHANnelN`、`:MEASure:OVERshoot? CHANnelN`、`:MEASure:PREShoot? CHANnelN`、`:MEASure:PWIDth? CHANnelN`、`:MEASure:NWIDth? CHANnelN`、`:MEASure:DUTYcycle? CHANnelN`、`:MEASure:NDUTy? CHANnelN`、`:MEASure:AREA? CHANnelN`（3000X/4000X）、`:MEASure:PEDGes? CHANnelN`、`:MEASure:NEDGes? CHANnelN`、`:MEASure:PPULses? CHANnelN`、`:MEASure:NPULses? CHANnelN`、`:MEASure:VTIMe? <time>,CHANnelN`、`:MEASure:TEDGe? +/-<occurrence>,CHANnelN`、`:MEASure:TVALue? <level>,+/-<occurrence>,CHANnelN`、`:MEASure:PHASe? CHANnel<src>,CHANnel<ref>`、`:MEASure:DELay? AUTO,CHANnel<src>,CHANnel<ref>`。
 - `delay` 刻意限制在 4000X，因為 2000X/3000X 的 Delay Query 依賴 `:MEASure:DEFine` 狀態。
 - 此操作不變更 Acquisition Mode、Trigger 設定、Measurement Source/Window、Display、VISA Timeout 或 Return-to-local 行為。
 - `9.9E+37` 等無效 Sentinel 顯示為 `Value: unavailable` 與 `Valid: false`，並保留 Raw Response；CLI
   以非零結束，避免自動化將不可用值當成有效資料。
+
+其他 Item Query：
+
+| 類別 | SCPI Query |
+| --- | --- |
+| 電壓與振幅 | `:MEASure:VRMS? DISPlay,AC,CHANnelN` |
+| 電壓與振幅 | `:MEASure:VAMPlitude? CHANnelN` |
+| 電壓與振幅 | `:MEASure:VTOP? CHANnelN` |
+| 電壓與振幅 | `:MEASure:VBASe? CHANnelN` |
+| 電壓與振幅 | `:MEASure:OVERshoot? CHANnelN` |
+| 電壓與振幅 | `:MEASure:PREShoot? CHANnelN` |
+| 時間 | `:MEASure:XMAX? CHANnelN` |
+| 時間 | `:MEASure:XMIN? CHANnelN` |
+| 時間 | `:MEASure:PWIDth? CHANnelN` |
+| 時間 | `:MEASure:NWIDth? CHANnelN` |
+| 時間 | `:MEASure:DUTYcycle? CHANnelN` |
+| 時間 | `:MEASure:NDUTy? CHANnelN` |
+| 面積 | `:MEASure:AREA? CHANnelN`（3000X/4000X） |
+| 邊緣與脈衝計數 | `:MEASure:PEDGes? CHANnelN` |
+| 邊緣與脈衝計數 | `:MEASure:NEDGes? CHANnelN` |
+| 邊緣與脈衝計數 | `:MEASure:PPULses? CHANnelN` |
+| 邊緣與脈衝計數 | `:MEASure:NPULses? CHANnelN` |
+| 指定位置的數值與時間 | `:MEASure:VTIMe? <time>,CHANnelN` |
+| 指定位置的數值與時間 | `:MEASure:TEDGe? +/-<occurrence>,CHANnelN` |
+| 指定位置的數值與時間 | `:MEASure:TVALue? <level>,+/-<occurrence>,CHANnelN` |
+| 雙通道量測 | `:MEASure:PHASe? CHANnel<src>,CHANnel<ref>` |
+| 雙通道量測 | `:MEASure:DELay? AUTO,CHANnel<src>,CHANnel<ref>` |
 
 取得唯讀診斷快照：
 

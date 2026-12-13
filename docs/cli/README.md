@@ -2226,11 +2226,16 @@ The separate `measure` command queries one value and does not install or
 change the front-panel measurement list. Use `measure-install` when the intent
 is to add a real front-panel measurement.
 
-The measurement command accepts only canonical item names: `vpp`, `frequency`, `period`, `vavg`, `vrms`,
-`ac_rms`, `minimum`, `maximum`, `x_at_max`, `x_at_min`, `rise_time`, `fall_time`, `amplitude`, `top`,
-`base`, `overshoot`, `preshoot`, `positive_width`, `negative_width`, `duty_cycle`, `negative_duty_cycle`,
-`area` (3000X/4000X), `positive_edges`, `negative_edges`, `positive_pulses`, `negative_pulses`, `y_at_x`,
-`time_at_edge`, `time_at_value`, `phase`, and 4000X-only safe `delay`.
+The measurement command accepts only the following canonical item names:
+
+| Category | Canonical item names |
+| --- | --- |
+| Voltage and amplitude | `vpp`, `vavg`, `vrms`, `ac_rms`, `minimum`, `maximum`, `amplitude`, `top`, `base`, `overshoot`, `preshoot` |
+| Frequency and timing | `frequency`, `period`, `x_at_max`, `x_at_min`, `rise_time`, `fall_time`, `positive_width`, `negative_width`, `duty_cycle`, `negative_duty_cycle` |
+| Area | `area` (3000X/4000X) |
+| Edge and pulse counts | `positive_edges`, `negative_edges`, `positive_pulses`, `negative_pulses` |
+| Value and time at a point | `y_at_x`, `time_at_edge`, `time_at_value` |
+| Two-channel measurements | `phase`, `delay` (safe subset, 4000X only) |
 
 - `y_at_x` requires `--time`; `time_at_value` requires `--level`; `time_at_edge` and `time_at_value`
   accept `--slope positive|negative` and `--occurrence N`, defaulting to positive occurrence 1.
@@ -2238,15 +2243,6 @@ The measurement command accepts only canonical item names: `vpp`, `frequency`, `
 - Single-channel items reject `--reference-channel`.
 - The command first queries `*IDN?`, validates the analog channel or channel pair, sends one read-only
   measurement query such as `:MEASure:VPP? CHANnel1`, and performs one `:SYSTem:ERRor?` post-check.
-- The added item queries are `:MEASure:VRMS? DISPlay,AC,CHANnelN`, `:MEASure:XMAX? CHANnelN`,
-  `:MEASure:XMIN? CHANnelN`, `:MEASure:VAMPlitude? CHANnelN`, `:MEASure:VTOP? CHANnelN`,
-  `:MEASure:VBASe? CHANnelN`, `:MEASure:OVERshoot? CHANnelN`, `:MEASure:PREShoot? CHANnelN`,
-  `:MEASure:PWIDth? CHANnelN`, `:MEASure:NWIDth? CHANnelN`, `:MEASure:DUTYcycle? CHANnelN`,
-  `:MEASure:NDUTy? CHANnelN`, `:MEASure:AREA? CHANnelN` (3000X/4000X), `:MEASure:PEDGes? CHANnelN`,
-  `:MEASure:NEDGes? CHANnelN`, `:MEASure:PPULses? CHANnelN`, `:MEASure:NPULses? CHANnelN`,
-  `:MEASure:VTIMe? <time>,CHANnelN`, `:MEASure:TEDGe? +/-<occurrence>,CHANnelN`, and
-  `:MEASure:TVALue? <level>,+/-<occurrence>,CHANnelN`, `:MEASure:PHASe? CHANnel<src>,CHANnel<ref>`, and
-  `:MEASure:DELay? AUTO,CHANnel<src>,CHANnel<ref>`.
 - `delay` is intentionally limited to 4000X models because the 2000X/3000X delay query depends on
   `:MEASure:DEFine` state.
 - It does not change acquisition mode, trigger settings, measurement source, measurement window, display
@@ -2254,6 +2250,33 @@ The measurement command accepts only canonical item names: `vpp`, `frequency`, `
 - Invalid measurement sentinels such as `9.9E+37` are printed as `Value: unavailable` with `Valid: false`
   and the original raw response preserved; the CLI exits non-zero so automation does not treat the
   unavailable value as usable data.
+
+Additional item queries:
+
+| Category | SCPI query |
+| --- | --- |
+| Voltage and amplitude | `:MEASure:VRMS? DISPlay,AC,CHANnelN` |
+| Voltage and amplitude | `:MEASure:VAMPlitude? CHANnelN` |
+| Voltage and amplitude | `:MEASure:VTOP? CHANnelN` |
+| Voltage and amplitude | `:MEASure:VBASe? CHANnelN` |
+| Voltage and amplitude | `:MEASure:OVERshoot? CHANnelN` |
+| Voltage and amplitude | `:MEASure:PREShoot? CHANnelN` |
+| Timing | `:MEASure:XMAX? CHANnelN` |
+| Timing | `:MEASure:XMIN? CHANnelN` |
+| Timing | `:MEASure:PWIDth? CHANnelN` |
+| Timing | `:MEASure:NWIDth? CHANnelN` |
+| Timing | `:MEASure:DUTYcycle? CHANnelN` |
+| Timing | `:MEASure:NDUTy? CHANnelN` |
+| Area | `:MEASure:AREA? CHANnelN` (3000X/4000X) |
+| Edge and pulse counts | `:MEASure:PEDGes? CHANnelN` |
+| Edge and pulse counts | `:MEASure:NEDGes? CHANnelN` |
+| Edge and pulse counts | `:MEASure:PPULses? CHANnelN` |
+| Edge and pulse counts | `:MEASure:NPULses? CHANnelN` |
+| Value and time at a point | `:MEASure:VTIMe? <time>,CHANnelN` |
+| Value and time at a point | `:MEASure:TEDGe? +/-<occurrence>,CHANnelN` |
+| Value and time at a point | `:MEASure:TVALue? <level>,+/-<occurrence>,CHANnelN` |
+| Two-channel measurements | `:MEASure:PHASe? CHANnel<src>,CHANnel<ref>` |
+| Two-channel measurements | `:MEASure:DELay? AUTO,CHANnel<src>,CHANnel<ref>` |
 
 Collect a read-only diagnostic snapshot:
 

@@ -46,7 +46,9 @@ Python 安裝請將 `.\scopes-tool.exe` 換成 `scopes-tool`。
 | --- | --- |
 | 模擬 | `--simulate` 使用 Core 模擬器，不連接硬體；會儲存產物的命令仍會在電腦寫入模擬檔案。 |
 | 規劃 | `--dry-run` 驗證並規劃支援的操作，不開啟儀器 Session，也不建立輸出檔案。 是否可用依命令而定。 |
-| 實機 | 單次 Live 命令需要明確提供 `--resource` 或 `SCOPES_TOOL_RESOURCE`。 `--model` 不可取代偵測到的 Live 身分；模擬及規劃時則選擇已註冊的標準 Model ID。 |
+| 實機 | 單次 Live 命令需要明確提供 `--resource` 或 `SCOPES_TOOL_RESOURCE`。 `--model` 不可取代偵測到的 Live 身分。 |
+
+模擬及規劃時，`--model` 選擇已註冊的標準 Model ID。
 
 先在無硬體環境操作：
 

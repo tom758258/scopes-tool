@@ -46,7 +46,9 @@ For a Python installation, replace `.\scopes-tool.exe` with `scopes-tool`.
 | --- | --- |
 | Simulate | `--simulate` executes against the Core simulator without hardware. Commands that save artifacts still write simulated files on the computer. |
 | Dry-run | `--dry-run` validates and plans supported operations without opening an instrument session or creating output files. Availability is command-specific. |
-| Live | A one-shot Live command requires your explicit `--resource` or `SCOPES_TOOL_RESOURCE`. `--model` cannot replace detected Live identity. In simulation and planning, it selects a registered canonical model ID. |
+| Live | A one-shot Live command requires your explicit `--resource` or `SCOPES_TOOL_RESOURCE`. `--model` cannot replace detected Live identity. |
+
+In simulation and planning, `--model` selects a registered canonical model ID.
 
 Start without hardware:
 
