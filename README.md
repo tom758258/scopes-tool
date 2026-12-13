@@ -12,28 +12,32 @@ Live identity comes from the instrument's actual `*IDN?` response. Unknown,
 unregistered, or mismatched vendors, models, profiles, or drivers fail closed;
 a planning model does not override detected identity.
 
-**VISA backend:** System VISA is the default and requires a separately installed
-IVI runtime, such as Keysight IO Libraries or NI-VISA. Scopes Tool does not bundle
-these runtimes or fall back to `@py`. The default or `system_visa` selector
-loads IVI; explicitly specifying `@ivi` is treated as a custom backend, not a
-Product-open System VISA connection. Python installations and Windows packages
-include PyVISA, `pyvisa-py`, `psutil`, and `zeroconf`. The latter two support
-TCPIP/VXI-11 interface discovery and HiSLIP mDNS discovery; discovery depends on
-the instrument and network.
+**VISA backend:** System VISA is the default and requires a separately installed IVI runtime, such as
+Keysight IO Libraries or NI-VISA.
 
-Product Live support is limited to the exact model, transport, and backend
-combinations in [Supported Models](docs/core/supported-models.md). PyVISA-py (`@py`)
-Product operation is open only for DSOX4024A, DSOX4034A, and TBS2074 over TCPIP/LAN.
-USB through `@py` is not Product-open; its separate PyUSB, libusb, and driver
-requirements are not bundled. Bluetooth (`@bt`) and explicit custom backends are
-not Product-open. Connection diagnostics do not imply Product authorization.
-Simulation and supported dry-run operations do not open real instrument sessions.
+- Scopes Tool does not bundle these runtimes or fall back to `@py`.
+- The default or `system_visa` selector loads IVI; explicitly specifying `@ivi` is treated as a custom
+  backend, not a Product-open System VISA connection.
+- Python installations and Windows packages include PyVISA, `pyvisa-py`, `psutil`, and `zeroconf`. The
+  latter two support TCPIP/VXI-11 interface discovery and HiSLIP mDNS discovery; discovery depends on the
+  instrument and network.
 
-Scopes Worker uses Common Worker Protocol v3 only (`schema 3`, `v3-only`) with
-`multi_job` / `startup` execution. Manifest and ordinary CLI JSON retain schema
-`2`; v2 integrations must migrate without fallback. See the
-[Worker contract](docs/contracts/scopes-worker-contract.md) and
-[CHANGELOG](CHANGELOG.md) for feature declarations and migration details.
+Product Live support is limited to the exact model, transport, and backend combinations in
+[Supported Models](docs/core/supported-models.md).
+
+- PyVISA-py (`@py`) Product operation is open only for DSOX4024A, DSOX4034A, and TBS2074 over TCPIP/LAN.
+- USB through `@py` is not Product-open; its separate PyUSB, libusb, and driver requirements are not
+  bundled.
+- Bluetooth (`@bt`) and explicit custom backends are not Product-open. Connection diagnostics do not
+  imply Product authorization.
+- Simulation and supported dry-run operations do not open real instrument sessions.
+
+Scopes Worker uses Common Worker Protocol v3 only (`schema 3`, `v3-only`) with `multi_job` / `startup`
+execution.
+
+- Manifest and ordinary CLI JSON retain schema `2`; v2 integrations must migrate without fallback.
+- See the [Worker contract](docs/contracts/scopes-worker-contract.md) and [CHANGELOG](CHANGELOG.md) for
+  feature declarations and migration details.
 
 ## Features
 
@@ -134,11 +138,11 @@ Windows environment has missing or outdated wrappers, repair just the project:
 uv sync --all-extras --link-mode=copy --reinstall-package scopes-tool
 ```
 
-For a prebuilt Windows x64 ZIP, extract the entire application directory and
-keep its files together. Start `Scopes Tool.exe` for Desktop or
-`scopes-tool-webui-launcher.exe` for the browser UI. The onedir package includes
-Python, Electron, and Python dependencies; it does not require a separate Python
-or Node.js installation. Live System VISA still needs an external VISA runtime.
+For a prebuilt Windows x64 ZIP, extract the entire application directory and keep its files together.
+
+- Start `Scopes Tool.exe` for Desktop or `scopes-tool-webui-launcher.exe` for the browser UI.
+- The onedir package includes Python, Electron, and Python dependencies; it does not require a separate
+  Python or Node.js installation. Live System VISA still needs an external VISA runtime.
 
 ## Quick Start
 
@@ -208,11 +212,12 @@ resources\
 ... Electron runtime files
 ```
 
-The three Python executables share one root `_internal`; Electron has its own
-runtime and uses the common Python backend through the private Desktop Host.
-The Host is not a public CLI entry point. Builds replace existing output
-directories. Smoke the packaged CLI without hardware using
-`.\dist\scopes-tool\scopes-tool.exe identify --simulate --json`.
+The three Python executables share one root `_internal`; Electron has its own runtime and uses the common
+Python backend through the private Desktop Host.
+
+- The Host is not a public CLI entry point. Builds replace existing output directories.
+- Smoke the packaged CLI without hardware using
+  `.\dist\scopes-tool\scopes-tool.exe identify --simulate --json`.
 
 Build the versioned release artifacts:
 
@@ -239,50 +244,50 @@ From a clean, fully committed HEAD, run the no-hardware acceptance gate:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-acceptance.ps1
 ```
 
-Before packaging, acceptance requires no-hardware test evidence for the same
-clean commit. The default `-TestMode Auto` reuses a matching local record or
-runs the local Windows test profile (pytest excluding hardware, Node runtime
-and syntax checks, Ruff, and text/whitespace checks). Local testing requires
-PowerShell 7 (`pwsh`) as well as the existing Windows build tools, but no GitHub
-account, token, CLI, or GitHub connection. `-TestMode Full` reruns local tests
-even if evidence exists. The record under the acceptance output root is
-reusable only for the same commit, profile, and recorded tool/package
-environment (including Node and both PowerShell executable paths and versions).
-Local tests require Python optimization to be disabled and the first parent of
-HEAD to be available (unless HEAD is the initial commit). No Git fetch is
-performed automatically. Local results do not claim cross-platform CI coverage.
-Package installation and building may still require dependency downloads.
+Before packaging, acceptance requires no-hardware test evidence for the same clean commit.
 
-Acceptance checks tools, `uv.lock`, versions, artifact metadata, checksums,
-and Desktop layout, builds once, and installs the final wheel/sdist in separate
-clean environments. It verifies imports, CLI Help, bilingual offline Help,
-simulation, no-hardware CLI preflight, and unchanged HEAD/worktree. Reports
-record step results, test attempt source and failure category, exit codes, timings,
-and command output under
-`.tmp_tests/release_acceptance/`. `-OutputRoot` must stay inside `.tmp_tests/`;
-intermediates use `build/` and `dist/`. No live VISA access, commits, tags,
-or publication occur.
+- The default `-TestMode Auto` reuses a matching local record or runs the local Windows test profile
+  (pytest excluding hardware, Node runtime and syntax checks, Ruff, and text/whitespace checks).
+- Local testing requires PowerShell 7 (`pwsh`) as well as the existing Windows build tools, but no GitHub
+  account, token, CLI, or GitHub connection. `-TestMode Full` reruns local tests even if evidence exists.
+- The record under the acceptance output root is reusable only for the same commit, profile, and recorded
+  tool/package environment (including Node and both PowerShell executable paths and versions).
+- Local tests require Python optimization to be disabled and the first parent of HEAD to be available
+  (unless HEAD is the initial commit). No Git fetch is performed automatically. Local results do not
+  claim cross-platform CI coverage.
+- Package installation and building may still require dependency downloads.
+
+Acceptance checks tools, `uv.lock`, versions, artifact metadata, checksums, and Desktop layout, builds
+once, and installs the final wheel/sdist in separate clean environments.
+
+- It verifies imports, CLI Help, bilingual offline Help, simulation, no-hardware CLI preflight, and
+  unchanged HEAD/worktree.
+- Reports record step results, test attempt source and failure category, exit codes, timings, and command
+  output under `.tmp_tests/release_acceptance/`.
+- `-OutputRoot` must stay inside `.tmp_tests/`; intermediates use `build/` and `dist/`. No live VISA
+  access, commits, tags, or publication occur.
 
 Conditional packaging CI builds Desktop or the release layout once per job and
 runs packaged CLI smoke, not GUI or live-instrument validation. Full acceptance
 is available locally or through the manual Action.
 
-The manual **Build Windows** Action defaults to `release` with
-`create_draft=false`. Its `bundle`, `desktop`, and `release` modes upload build
-and packaging-smoke artifacts only. `release-acceptance` runs the same ten-step
-no-hardware gate once under `.tmp_tests/actions-release-acceptance/`. In Actions,
-Auto checks the exact commit's latest main-push Tests workflow and required
-jobs using the built-in read-only token; a successful applicable run avoids
-rerunning local tests. Missing, pending, cancelled, or unavailable evidence falls
-back to local tests unless a completed CI run or job has explicitly failed. Only a
-zero-exit, all-PASS report with clean committed HEAD and matching commit/version
-allows upload of that run's four original release assets. Acceptance checks out
-HEAD and its first parent for the fallback whitespace check. Shareable reports
-and test diagnostics contain selected results and safe test statistics, not raw
-logs, local paths or tool environment strings; full reports remain local.
-Available failure reports are uploaded separately. Only this mode with
-`create_draft=true` on `main` may create a Draft Release for that commit.
-Existing tags/releases are rejected; publishing remains manual.
+The manual **Build Windows** Action defaults to `release` with `create_draft=false`.
+
+- Its `bundle`, `desktop`, and `release` modes upload build and packaging-smoke artifacts only.
+- `release-acceptance` runs the same ten-step no-hardware gate once under
+  `.tmp_tests/actions-release-acceptance/`.
+- In Actions, Auto checks the exact commit's latest main-push Tests workflow and required jobs using the
+  built-in read-only token; a successful applicable run avoids rerunning local tests.
+- Missing, pending, cancelled, or unavailable evidence falls back to local tests unless a completed CI
+  run or job has explicitly failed.
+- Only a zero-exit, all-PASS report with clean committed HEAD and matching commit/version allows upload
+  of that run's four original release assets.
+- Acceptance checks out HEAD and its first parent for the fallback whitespace check.
+- Shareable reports and test diagnostics contain selected results and safe test statistics, not raw logs,
+  local paths or tool environment strings; full reports remain local. Available failure reports are
+  uploaded separately.
+- Only this mode with `create_draft=true` on `main` may create a Draft Release for that commit. Existing
+  tags/releases are rejected; publishing remains manual.
 
 ## Test
 
@@ -324,13 +329,15 @@ user-supplied VISA resource.
 
 ## Contributing
 
-Start with the [Contributing Guide](docs/CONTRIBUTING.md). Read
-[Agent Instructions](AGENTS.md) and [Testing Guidelines](docs/testing-guidelines.md)
-before changing behavior. Keep Core independent of CLI/WebUI, preserve public
-contracts, and use simulator or fake-instrument checks by default. Changes to
-instrument operations and live support require the applicable safety review and
-explicitly authorized validation. Keep temporary validation artifacts out of
-tracked public documentation.
+Start with the [Contributing Guide](docs/CONTRIBUTING.md).
+
+- Read [Agent Instructions](AGENTS.md) and [Testing Guidelines](docs/testing-guidelines.md) before
+  changing behavior.
+- Keep Core independent of CLI/WebUI, preserve public contracts, and use simulator or fake-instrument
+  checks by default.
+- Changes to instrument operations and live support require the applicable safety review and explicitly
+  authorized validation.
+- Keep temporary validation artifacts out of tracked public documentation.
 
 ## License and Disclaimer
 

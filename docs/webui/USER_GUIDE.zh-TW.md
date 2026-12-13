@@ -28,9 +28,9 @@ Desktop 啟動 `Scopes Tool.exe`；瀏覽器 Launcher 啟動
 `scopes-tool-webui-launcher` 命令。
 
 瀏覽器 Launcher 啟動 Localhost Server，確認服務身分與就緒後開啟瀏覽器。
-未明確指定連接埠時，從 8025 開始最多嘗試 100 個連接埠；必要時可在 Launcher
-手動輸入。明確指定且已占用的連接埠會直接失敗，不自動改用其他連接埠。
-直接執行 `scopes-tool-webui` 的 Server 預設為 `127.0.0.1:8025`，不提供 Launcher 視窗。
+
+- 未明確指定連接埠時，從 8025 開始最多嘗試 100 個連接埠；必要時可在 Launcher 手動輸入。 明確指定且已占用的連接埠會直接失敗，不自動改用其他連接埠。
+- 直接執行 `scopes-tool-webui` 的 Server 預設為 `127.0.0.1:8025`，不提供 Launcher 視窗。
 
 關閉 Launcher 才會停止其 Server；只關閉瀏覽器分頁不會停止服務。
 關閉 Desktop 視窗會要求 Host 關閉；兩者都會等待工作與 Session 清理。
@@ -128,11 +128,11 @@ Tektronix 波形擷取使用已顯示通道、BYTE，最多要求 1000 點，不
 Capture Monitor 顯示有界限的滾動波形視窗及整個 Session 統計；連續擷取屬於獨立記錄，
 中間可能有空隙，並非連續即時波形串流。支援的流程可停用儲存；獨立擷取一定產生檔案。
 
-Generic Sequence 與 CLI 使用相同 Core 驗證。七個動作為 `wait`、`single`、
-`wait-trigger`、`measure`、`capture`、`screenshot`、`cleanup`，並受型號能力限制。
-設定 1–255 個步驟、1–255 次迴圈、最多 65,025 次步驟執行，每個迴圈最多
-10 個 capture/screenshot 步驟合計。在本地編輯後以 Run 提交為一個工作。
-無效文件會在執行前回報驗證錯誤。Sequence 不接受任意 SCPI Macro。
+Generic Sequence 與 CLI 使用相同 Core 驗證。
+
+- 七個動作為 `wait`、`single`、 `wait-trigger`、`measure`、`capture`、`screenshot`、`cleanup`，並受型號能力限制。
+- 設定 1–255 個步驟、1–255 次迴圈、最多 65,025 次步驟執行，每個迴圈最多 10 個 capture/screenshot 步驟合計。 在本地編輯後以 Run 提交為一個工作。
+  無效文件會在執行前回報驗證錯誤。 Sequence 不接受任意 SCPI Macro。
 
 ## 工作、結果與停止
 

@@ -77,89 +77,92 @@ Device / Resource panel to select Live, Simulate, or Dry-run.
   Dry-run `list-resources` requests are rejected before job creation.
   Live discovery does not require a selected resource or instrument lock.
 
-The settings gear selects **System VISA** (default) or **pyvisa-py
-(@py)** for Live use. System VISA requires an installed IVI runtime and never
-falls back to @py. The `@py` backend and its LAN discovery dependencies are
-included in ordinary installations and Windows packages; see
-[installation prerequisites](../../README.md#install). The WebUI does not
-switch backends automatically. Simulate and Dry-run ignore this setting.
+The settings gear selects **System VISA** (default) or **pyvisa-py (@py)** for Live use.
+
+- System VISA requires an installed IVI runtime and never falls back to @py.
+- The `@py` backend and its LAN discovery dependencies are included in ordinary installations and Windows
+  packages; see [installation prerequisites](../../README.md#install). The WebUI does not switch backends
+  automatically.
+- Simulate and Dry-run ignore this setting.
 
 Product Live support is exact by detected model, transport, and backend.
-PyVISA-py commands, Basic Controls, and Live Data are available only for the
-approved DSOX4024A, DSOX4034A, and TBS2074 TCPIP connections. The same Core
-policy rejects unapproved requests submitted directly to the API. Changing the
-backend clears the selected device's identification and scan display without
-connecting; identity, editor/result caches, and snapshots remain scoped to
-backend, mode, resource, and model. Late results from another backend cannot
-replace the current device state.
 
-**Supported devices** displays the Core Product-open connections for each
-backend, grouped by vendor. System VISA includes the seven registered models
-with their approved USB/TCPIP transports; the @py tab shows the three approved
-TCPIP connections. Other `@py` connections are not Product-open. Display
-tabs do not switch the current connection backend or authorize commands.
+- PyVISA-py commands, Basic Controls, and Live Data are available only for the approved DSOX4024A,
+  DSOX4034A, and TBS2074 TCPIP connections.
+- The same Core policy rejects unapproved requests submitted directly to the API.
+- Changing the backend clears the selected device's identification and scan display without connecting;
+  identity, editor/result caches, and snapshots remain scoped to backend, mode, resource, and model.
+- Late results from another backend cannot replace the current device state.
 
-For API clients, `POST /api/jobs` accepts an optional top-level `visa_library`:
-`null`, `""`, or `"system_visa"` selects System VISA; `"@py"` selects pyvisa-py.
-Omitted values default to System VISA. Planning modes discard the selection.
-Each job stores its submitted backend internally without adding response
-fields or changing job lifecycle, cancellation, or HTTP status semantics.
-`GET /api/supported-devices` preserves its list response and includes the
-Core registry `model_id` on each entry; optional `?backend=%40py` returns the
-Product-open `@py` connection entries. The browser uses this Core-owned
-connection projection to disable Live actions for unapproved model, backend,
-and transport combinations, while allowing Identify and resource discovery.
-This display endpoint does not authorize operations; Core continues to reject
-unapproved direct API, CLI, and Worker execution.
+**Supported devices** displays the Core Product-open connections for each backend, grouped by vendor.
 
-Math/FFT readback first identifies the active operation family for a Math
-function slot. Reading a different editor (for example Math Visualization while
-the slot is currently FFT) reports the active family and operation as an
-informational completed result instead of treating that valid instrument
-operation as a malformed response. Known instrument operations that do not
-have a WebUI editor, such as bus timing or bus state, are reported as another
-active MATH operation rather than as malformed data. Unknown operation readbacks
-remain errors.
+- System VISA includes the seven registered models with their approved USB/TCPIP transports; the @py tab
+  shows the three approved TCPIP connections. Other `@py` connections are not Product-open.
+- Display tabs do not switch the current connection backend or authorize commands.
+
+For API clients, `POST /api/jobs` accepts an optional top-level `visa_library`: `null`, `""`, or
+`"system_visa"` selects System VISA; `"@py"` selects pyvisa-py.
+
+- Omitted values default to System VISA. Planning modes discard the selection.
+- Each job stores its submitted backend internally without adding response fields or changing job
+  lifecycle, cancellation, or HTTP status semantics.
+- `GET /api/supported-devices` preserves its list response and includes the Core registry `model_id` on
+  each entry; optional `?backend=%40py` returns the Product-open `@py` connection entries.
+- The browser uses this Core-owned connection projection to disable Live actions for unapproved model,
+  backend, and transport combinations, while allowing Identify and resource discovery.
+- This display endpoint does not authorize operations; Core continues to reject unapproved direct API,
+  CLI, and Worker execution.
+
+Math/FFT readback first identifies the active operation family for a Math function slot.
+
+- Reading a different editor (for example Math Visualization while the slot is currently FFT) reports the
+  active family and operation as an informational completed result instead of treating that valid
+  instrument operation as a malformed response.
+- Known instrument operations that do not have a WebUI editor, such as bus timing or bus state, are
+  reported as another active MATH operation rather than as malformed data. Unknown operation readbacks
+  remain errors.
 
 ## Basic Controls and Commands
 
-Basic Controls provides Acquisition (Run, Stop, Single), Trigger (Force Trigger),
-and Screenshot (black-background and white-background shortcuts). These are shortcuts that submit the same command jobs used by the
-Command workbench.
-It also owns the WebUI's single **PC output folder** setting. A blank input uses
-the default `data` root. **Select Folder** opens the Windows folder picker and
-leaves the current value unchanged when cancelled. **Open Folder** creates the
-effective folder when needed and opens it through the Windows shell; this is the
-primary WebUI entry point for viewing host-side outputs. The value is
-browser-session state only and is snapshotted when each job is submitted.
+Basic Controls provides Acquisition (Run, Stop, Single), Trigger (Force Trigger), and Screenshot
+(black-background and white-background shortcuts).
 
-The setting applies to host-side artifacts created by `screenshot`, `capture`,
-`serial-lister-export`, `segmented-capture`, `capture-batch`, `capture-until`,
-`capture-monitor`, `measure-log`, `measure-until`,
-`triggered-measure-loop`, `triggered-capture-series`, and `sequence`. `smoke`
-uses this root only when its Diagnostics option to save diagnostic artifacts
-is enabled.
-Their command workspaces show the current shared folder but do not add another
-path control. Serial Lister Export accepts a filename only; its WebUI field
-cannot select or escape the shared folder.
+- These are shortcuts that submit the same command jobs used by the Command workbench. It also owns the
+  WebUI's single **PC output folder** setting. A blank input uses the default `data` root.
+- **Select Folder** opens the Windows folder picker and leaves the current value unchanged when
+  cancelled.
+- **Open Folder** creates the effective folder when needed and opens it through the Windows shell; this
+  is the primary WebUI entry point for viewing host-side outputs.
+- The value is browser-session state only and is snapshotted when each job is submitted.
 
-Command Workbench Single + Wait supports Live and Simulate. Trigger timeout is
-shown in seconds and defaults to 5.0 s; force-on-timeout is an unchecked
-checkbox. The Advanced disclosure is closed by default and contains only the
-100 ms poll interval. Validation requires a finite positive timeout that maps
-to at least 1 ms and a positive poll interval no greater than the timeout. The
-result is command status using the existing trigger-wait fields and has no
-artifacts.
+The setting applies to host-side artifacts created by `screenshot`, `capture`, `serial-lister-export`,
+`segmented-capture`, `capture-batch`, `capture-until`, `capture-monitor`, `measure-log`, `measure-until`,
+`triggered-measure-loop`, `triggered-capture-series`, and `sequence`.
 
-Autoscale is an explicit Live/Simulate state-changing command. Source Channels,
-Acquire mode (`normal` or `current`), and Channels mode (`all` or `displayed`)
-are optional. Source Channels accepts only model-supported analog channel
-numbers; leaving it unset runs Autoscale without an explicit source list. When
-sources are selected, the instrument enables those sources, hides the others,
-and performs Autoscale using displayed channels. Autoscale can change channel
-display/scaling, timebase/delay, and trigger level, and may turn off cursors,
-measurements, Math waveforms, and reference waveforms. The WebUI adds no
-readback, rollback, or browser-side SCPI behavior for this operation.
+- `smoke` uses this root only when its Diagnostics option to save diagnostic artifacts is enabled.
+- Their command workspaces show the current shared folder but do not add another path control.
+- Serial Lister Export accepts a filename only; its WebUI field cannot select or escape the shared
+  folder.
+
+Command Workbench Single + Wait supports Live and Simulate.
+
+- Trigger timeout is shown in seconds and defaults to 5.0 s; force-on-timeout is an unchecked checkbox.
+- The Advanced disclosure is closed by default and contains only the 100 ms poll interval.
+- Validation requires a finite positive timeout that maps to at least 1 ms and a positive poll interval
+  no greater than the timeout.
+- The result is command status using the existing trigger-wait fields and has no artifacts.
+
+Autoscale is an explicit Live/Simulate state-changing command.
+
+- Source Channels, Acquire mode (`normal` or `current`), and Channels mode (`all` or `displayed`) are
+  optional.
+- Source Channels accepts only model-supported analog channel numbers; leaving it unset runs Autoscale
+  without an explicit source list.
+- When sources are selected, the instrument enables those sources, hides the others, and performs
+  Autoscale using displayed channels.
+- Autoscale can change channel display/scaling, timebase/delay, and trigger level, and may turn off
+  cursors, measurements, Math waveforms, and reference waveforms.
+- The WebUI adds no readback, rollback, or browser-side SCPI behavior for this operation.
 
 The Command workbench exposes:
 
@@ -278,97 +281,121 @@ in Result History, but it is not shown in the Command workbench. This command
 uses real VISA only in Live mode; Simulate returns a planning-model virtual
 resource and Dry-run rejects the request.
 
-The Command Browser keeps Category as its first level. Commands with
-group metadata are shown under Category → Group → Commands sections,
-while commands without group metadata use the plain Category → Commands
-list. Groups start expanded and can be
-collapsed and reopened; collapse state lives only in the current page session
-and resets to all-expanded after a reload. The command filter still applies
-only to the active category. While a filter matches commands in a group, that
-group temporarily stays expanded; clearing the filter restores the previous
-collapse state. Selecting a command inside a collapsed group expands that
-group first.
+### Command Browser grouping
+
+The Command Browser keeps Category as its first level.
+
+- Commands with group metadata are shown under Category → Group → Commands sections, while commands
+  without group metadata use the plain Category → Commands list.
+- Groups start expanded and can be collapsed and reopened; collapse state lives only in the current page
+  session and resets to all-expanded after a reload. The command filter still applies only to the active
+  category.
+- While a filter matches commands in a group, that group temporarily stays expanded; clearing the filter
+  restores the previous collapse state.
+- Selecting a command inside a collapsed group expands that group first.
 
 Grouping is presentation only: it does not change Core command semantics,
 model or capability gating, or the metadata-driven forms. Dedicated editors
 use the existing groups where described below.
 
+### Reference waveforms
+
 Selecting Reference waveform opens one workspace for saving and controlling
-the selected reference waveform. Save and display runs the
-existing `reference-save` command, then `reference-display` only after the save
-completes, and finally refreshes the selected reference waveform state with
-`reference-query`. `reference-query` continues to return the selected
-waveform's display and label state; the Reference waveform workspace uses
-that readback for its waveform controls.
-The shared reference waveform selector is visible before Live identity is
-available and is then limited by the detected model's projected capabilities.
-Selection is passive; Read reference state reads the selected waveform state.
-Reference waveform Clear remains an independent action.
+the selected reference waveform.
+
+**Save and display** executes the existing commands in order:
+
+1. Run `reference-save`.
+2. Run `reference-display` only after the save completes.
+3. Refresh the selected reference waveform state with `reference-query`.
+
+Other behavior:
+
+- `reference-query` continues to return the selected waveform's display and label state;
+  the Reference waveform workspace uses that readback for its waveform controls.
+- The shared reference waveform selector is visible before Live identity is available
+  and is then limited by the detected model's projected capabilities.
+- Selection is passive; Read reference state reads the selected waveform state.
+- Reference waveform Clear remains an independent action.
+
+### Reference waveform display
 
 Selecting Reference waveform display opens a separate workspace with one
-checkbox per reference slot (1 and 2). Read current settings queries each
-slot through `reference-display`; Run applies the checkbox state through
-`reference-display` and then re-reads both slots, since enabling one
-reference may change the other on the instrument.
+checkbox per reference slot (1 and 2).
 
-Selecting Reference labels opens the separate label workspace. It uses the
-selected reference slot for `reference-label` and reads the current reference
-state through `reference-query`. Shared instrument label visibility is read
-and applied through `display-label`. That visibility setting is
-instrument-wide and is not specific to Reference 1 or Reference 2.
-Channel label also offers the shared Label visibility control with
-explicit Apply using the existing `display-label` query/set readback; reading
-follows the workspace top Read action. This instrument-wide setting remains
-available under Display.
+| Action | Behavior |
+| --- | --- |
+| Read current settings | Queries each slot through `reference-display`. |
+| Run | Applies the checkbox state through `reference-display` and then re-reads both slots. |
 
-Selecting `measure-log`, `triggered-measure-loop`, `capture-batch`,
-`measure-until`, `capture-until`, `capture-monitor`, or
-`triggered-capture-series` opens a command-named workflow workspace backed by the
-shared Workflow editor. Each workspace keeps the selected command's own name
-and description. `measure-log`
-and `triggered-measure-loop` provide model-projected channel and measurement
-choices, channel-pair rows, shared pair measurements, and the command's existing
-run limits.
-`capture-batch`, `measure-until`, and `triggered-capture-series` use the same
-dedicated editor with their workflow-specific configuration panels. Capture
-Until provides selected capture channels, a condition channel limited to that
-selection, points, format, one metric/operator/threshold, `1..255` matches, one
-whole-workflow timeout, and a relative interval. A match saves the exact
-multi-channel acquisition that was evaluated; it does not capture again.
+Enabling one reference may change the other on the instrument.
 
-The standalone waveform `capture` command and the non-triggered waveform
-workflows `capture-batch`, `capture-until`, and `capture-monitor` read waveform
-data that is already available on the oscilloscope. Their WebUI controls remind
-the operator to enable the selected channels and complete a valid acquisition
-before reading waveform data. `triggered-capture-series` and
-`segmented-capture` do not use this prerequisite note because those operations
-start and wait for their own acquisition before waveform transfer.
+### Reference labels
 
-Capture Monitor provides channels, points, format, finite capture count,
-relative interval, retention points, and **Save results to files**. Before a
-run, the editor explains that the retained waveform is bounded per channel,
-overflow drops oldest complete captures, metrics cover all observed samples,
-the plot and saved CSV cover only retained history, and repeated acquisitions
-are not a continuous time-domain waveform. Saving is enabled by default;
-disabling it runs without host-side workflow artifacts. Selection and editing
-are browser-local and passive; Run submits one job through shared foreground
-execution admission.
+Selecting Reference labels opens the separate label workspace.
 
-Selecting Sequence under Workflow / Automation opens the Generic Sequence v1
-editor. It loads and saves `.sequence.json`/JSON documents and edits the seven
-Core actions `wait`, `single`, `wait-trigger`, `measure`, `capture`,
-`screenshot`, and `cleanup`. Load, Save, and Execute validate through Core;
-dry-run delegates to `plan_sequence()`, while Live and Simulate delegate to
-`run_sequence()` through the normal job, progress, cancellation, result, and
-artifact infrastructure. The editor exposes `Save results to files` (default
-enabled, using `field.save_results`); when disabled no host-side run
-directory, manifest, or `scpi.log` is created and the result shows no `Files`,
-`Output dir`, `Manifest`, or `SCPI log` paths. This disabled mode is not
-supported when the document contains `capture` or `screenshot` steps. The editor
-does not execute steps itself and does not provide arbitrary SCPI. A Sequence
-`capture` step shows the same existing-waveform prerequisite note as the
-standalone and non-triggered workflow capture surfaces because it delegates to
-the same Core capture operation.
+- It uses the selected reference slot for `reference-label` and reads the current reference state through
+  `reference-query`.
+- Shared instrument label visibility is read and applied through `display-label`. That visibility setting
+  is instrument-wide and is not specific to Reference 1 or Reference 2.
+- Channel label also offers the shared Label visibility control with explicit Apply using the existing
+  `display-label` query/set readback; reading follows the workspace top Read action. This instrument-wide
+  setting remains available under Display.
+
+### Workflow workspaces
+
+Selecting `measure-log`, `triggered-measure-loop`, `capture-batch`, `measure-until`, `capture-until`,
+`capture-monitor`, or `triggered-capture-series` opens a command-named workflow workspace backed by the
+shared Workflow editor.
+
+- Each workspace keeps the selected command's own name and description.
+- `measure-log` and `triggered-measure-loop` provide model-projected channel and measurement choices,
+  channel-pair rows, shared pair measurements, and the command's existing run limits.
+- `capture-batch`, `measure-until`, and `triggered-capture-series` use the same dedicated editor with
+  their workflow-specific configuration panels.
+- Capture Until provides selected capture channels, a condition channel limited to that selection,
+  points, format, one metric/operator/threshold, `1..255` matches, one whole-workflow timeout, and a
+  relative interval.
+- A match saves the exact multi-channel acquisition that was evaluated; it does not capture again.
+
+### Waveform acquisition prerequisites
+
+The standalone waveform `capture` command and the non-triggered waveform workflows `capture-batch`,
+`capture-until`, and `capture-monitor` read waveform data that is already available on the oscilloscope.
+
+- Their WebUI controls remind the operator to enable the selected channels and complete a valid
+  acquisition before reading waveform data.
+- `triggered-capture-series` and `segmented-capture` do not use this prerequisite note because those
+  operations start and wait for their own acquisition before waveform transfer.
+
+### Capture Monitor
+
+Capture Monitor provides channels, points, format, finite capture count, relative interval, retention
+points, and **Save results to files**.
+
+- Before a run, the editor explains that the retained waveform is bounded per channel, overflow drops
+  oldest complete captures, metrics cover all observed samples, the plot and saved CSV cover only
+  retained history, and repeated acquisitions are not a continuous time-domain waveform.
+- Saving is enabled by default; disabling it runs without host-side workflow artifacts.
+- Selection and editing are browser-local and passive; Run submits one job through shared foreground
+  execution admission.
+
+### Generic Sequence
+
+Selecting Sequence under Workflow / Automation opens the Generic Sequence v1 editor.
+
+- It loads and saves `.sequence.json`/JSON documents and edits the seven Core actions `wait`, `single`,
+  `wait-trigger`, `measure`, `capture`, `screenshot`, and `cleanup`.
+- Load, Save, and Execute validate through Core; dry-run delegates to `plan_sequence()`, while Live and
+  Simulate delegate to `run_sequence()` through the normal job, progress, cancellation, result, and
+  artifact infrastructure.
+- The editor exposes `Save results to files` (default enabled, using `field.save_results`); when disabled
+  no host-side run directory, manifest, or `scpi.log` is created and the result shows no `Files`,
+  `Output dir`, `Manifest`, or `SCPI log` paths.
+- This disabled mode is not supported when the document contains `capture` or `screenshot` steps.
+- The editor does not execute steps itself and does not provide arbitrary SCPI.
+- A Sequence `capture` step shows the same existing-waveform prerequisite note as the standalone and
+  non-triggered workflow capture surfaces because it delegates to the same Core capture operation.
 
 Documents use `1..255` steps and `loop_count` `1..255`, with at most 65,025
 total step executions. A document may contain at most 10 combined capture and
@@ -376,178 +403,184 @@ screenshot steps per loop, which naturally permits at most 2,550 such
 executions at 255 loops. These are Scopes Tool product limits, not oscilloscope
 hardware limits.
 
-Selecting a Trigger command opens the dedicated Trigger editor instead of a
-plain command form. The Command Browser remains the only Trigger navigation:
-Category → Group → Commands. The editor does not add a second set of tabs.
-Selecting a Trigger command shows only that command's form in the workspace.
-Group metadata is navigation-only and does not cause sibling commands to
-render together. The editor presents the selected command's existing settings
-for editing; it does not report or change which
-trigger type the instrument currently uses. Selection and query-selector
-changes are presentation-only. The Read trigger settings action reads only the selected command's
-setting commands, and a successful Apply is followed by a selected-command
-readback. Editor reads and applies are
-serialized; the Apply and Read trigger settings actions stay
-disabled until the current readback or write finishes. Each command
-keeps its own metadata-driven form and its own independent Apply over the
-existing WebUI command; there is no Apply All, no transaction, and no merged
-payload. Informational commands such as `external-trigger-settings` keep their
-explicit Read action. Switching commands or groups discards unapplied edits
-without confirmation, and Read trigger settings re-reads the selected command while
-keeping unapplied edits. Model capability presentation continues to come from
-the shared Core capability projection; unsupported commands stay disabled in
-the Command Browser and are omitted from the editor view.
+### Trigger editor
 
-Selecting a Search command opens the dedicated Search editor instead of a
-plain command form. Search commands are ungrouped: selecting one renders only
-that command, and navigation between commands is presentation-only. Each
-setting keeps its own metadata-driven form and its own independent Apply over
-the existing WebUI command; there is no Apply All, no transaction, and no
-merged payload. `search-count` is query-only and keeps its explicit Read
-action with a read-only count and no Apply. Event exposes capability-gated
-event navigation: models without Search event navigation show an unavailable
-note instead of controls,
-a reported current event of 0 displays verbatim as readback, and Apply keeps
-the existing Core validation rather than turning a displayed 0 into an editable
-target. Selecting any Serial Search command opens the Serial Search view for
-that protocol with a Bus selector projected from the model's serial bus count;
-the clicked command chooses the protocol and there is no separate Protocol
-selector. Switching Bus or commands discards unapplied edits and changes
-presentation without querying;
-explicit Read serial settings reads only the active protocol and bus. A Serial
-Search Apply submits
-exactly one existing `serial-search-*`
-write with the selected bus and the metadata-driven criteria form — no separate
-`search-state`/`search-mode` writes and no Serial decode mode recheck — and
-then syncs the form and the status row from that Apply result without further
-queries. There is no Apply All, transaction, frontend capability
-database, or SCPI generation in the editor, and non-Serial Search criteria
-editors remain out of scope.
+Selecting a Trigger command opens the dedicated Trigger editor instead of a plain command form.
 
-Selecting a Serial workspace opens one of three task entries instead of a
-plain command form: Serial Decode (`serial-decode`), Serial Trigger
-(`serial-trigger`), and Serial Lister (`serial-lister`). The underlying
-Serial commands remain executable building blocks but are hidden from normal
-Command Browser navigation. The workspaces project the model's serial bus
-count and available protocols from Core capabilities. Serial Decode shows
-the instrument-reported current protocol read-only next to a pending
-protocol selector, keeps display and protocol configuration in the same
-workspace, and applies them with one Apply decode settings action that
-writes only dirty sections in mode, display, then guarded-configuration
-order before a Decode-only readback; a pending target-protocol draft
-survives the mode change, while an externally changed bus mode still skips
-stale writes. Serial Trigger shows the current decode protocol without its
-own protocol selector, reads only the mode guard plus the active protocol
-trigger state, and applies through the existing trigger command with the
-same mode re-check. When the bus reports another recognized protocol such
-as LIN, FlexRay, or A429, the workspaces show the current protocol with an
-unsupported-configuration note instead of issuing protocol-specific reads.
-Switching Bus asks for confirmation before discarding unapplied edits, and
-changing the pending Decode protocol asks before discarding the previous
-protocol's configuration draft; Bus and Protocol navigation does not query
-the instrument. The Serial Lister workspace is independent of the active
-protocol, but its selected Lister target depends on the corresponding
-Serial Decode Display state: explicit Lister Read reads the existing
-`serial-lister-query` plus each available Bus's `serial-display` state, and
-does not enable or change any setting. Display and reference settings apply
-through their existing commands, and Export performs the existing host-side
-raw CSV retrieval with its registered job artifact. Its filename-only field
-writes under the shared PC output folder selected in Basic Controls and fails
-rather than overwriting an existing file with that name.
+- The Command Browser remains the only Trigger navigation: Category → Group → Commands. The editor does
+  not add a second set of tabs.
+- Selecting a Trigger command shows only that command's form in the workspace.
+- Group metadata is navigation-only and does not cause sibling commands to render together.
+- The editor presents the selected command's existing settings for editing; it does not report or change
+  which trigger type the instrument currently uses. Selection and query-selector changes are
+  presentation-only.
+- The Read trigger settings action reads only the selected command's setting commands, and a successful
+  Apply is followed by a selected-command readback.
+- Editor reads and applies are serialized; the Apply and Read trigger settings actions stay disabled
+  until the current readback or write finishes.
+- Each command keeps its own metadata-driven form and its own independent Apply over the existing WebUI
+  command; there is no Apply All, no transaction, and no merged payload.
+- Informational commands such as `external-trigger-settings` keep their explicit Read action.
+- Switching commands or groups discards unapplied edits without confirmation, and Read trigger settings
+  re-reads the selected command while keeping unapplied edits.
+- Model capability presentation continues to come from the shared Core capability projection; unsupported
+  commands stay disabled in the Command Browser and are omitted from the editor view.
 
-Selecting a Cursor, Annotation, WGEN, or DEMO command opens the matching dedicated
-editor instead of a plain command form. The Command Browser remains the only
-navigation; the editors add no second tab layer. Cursor offers explicit
-Read cursor state (`cursor-query`), manual cursor configuration (`cursor-set`:
-source channel plus model-supported X1/X2/Y1/Y2 positions; only supplied position registers are written),
-and Turn off cursors (`cursor-off`),
-plus current state readback (mode, positions, deltas, and DYDX where the
-instrument reports it). Core chooses the active cursor mode from the model
-and requested axes. TBS2074 additionally exposes an optional function selector
-for the five first-generation Tektronix TBS2000 values `off`, `screen`,
-`waveform`, `vbars`, and `hbars`; an explicit selection wins, and `off` and
-`waveform` switch the mode without requiring positions or a source channel.
-TBS2074 supports combined X/Y and shows a notice that
-applying retains the selected/displayed source and can reset acquisition when
-selection is needed. Existing Keysight Manual behavior and the older Tek
-single-axis subset are retained. Annotation offers explicit Read annotation settings
-(`annotation-query`), text/color/background editing (`annotation-set`, which never
-switches the annotation on), on/off actions (`annotation-on`, `annotation-off`),
-clearing only the annotation text (`annotation-clear`), and current state readback;
-the slot selector is hidden on single-slot models and X/Y position controls appear only
-where Core capabilities report position support. Selecting a WGEN command shows
-only that command's form. The Read generator settings action reads the whole
-generator state through the single aggregate `wgen-query`; output, function,
-frequency, amplitude, offset, and load each keep an independent Apply over
-their existing command, and applying a setting never switches the output on.
-Selecting a DEMO command shows
-only that command's form. The Read demo settings action reads the whole DEMO state through the single aggregate
-`demo-query`; output, function, and phase each keep an independent Apply over
-their existing command, and applying a setting never switches the output on.
-Unsupported commands stay disabled in the Command Browser with the existing
-capability reason.
+### Search editor
 
-Selecting Save / Export exposes three independent commands:
-Save Image (`save-image`), Save Waveform (`save-waveform`), and Save Setup
-(`setup-save`). Each uses the dedicated Save / Export editor (`editor: save-export`)
-with a mode fixed by the selected command (image, waveform, or setup).
-`setup-recall` remains hidden from the Command Browser and is not exposed
-through this interface. Bottom-level save settings
-(`save-pwd`, `save-image-format`, `save-image-palette`, `save-image-ink-saver`,
-`save-image-factors`, `save-waveform-format`, `save-waveform-length`,
-`save-waveform-length-max`, `save-filename`) stay hidden and are read or applied
-through the editor.
+Selecting a Search command opens the dedicated Search editor instead of a plain command form.
 
-Save Image and Save Waveform each use the instrument-side Save / Export editor
-with a shared instrument-side path, a per-save filename, an independent Apply,
-a full-width destination preview, and advanced base filename settings. Each
-requires its own explicit filename. Save Waveform additionally requires a source
-channel on TBS2074, offering CH1..CH4 according to Core capabilities;
-the source field is hidden on Keysight. Each submits only its existing
-instrument-side Save command. They do not inherit
-or update `save-filename`; the editor makes this filename separation explicit.
-They do not add filename extensions, refresh unrelated settings, or create
-local output files on the host computer. Screenshot uses native PNG with black background on TBS2074 and BMP on TDS2024B;
-TBS1052B uses JPEG over USBTMC. TDS2024B and TBS1052B do not expose
-Setup, Reference Memory, or instrument-side storage commands/settings. Screenshot and Capture remain separate host-side
-retrieval paths that register downloadable artifacts. The Basic Controls PC
-output folder does not change `save-pwd`, `save-filename`, or any other
-instrument-side `:SAVE:*` behavior.
+- Search commands are ungrouped: selecting one renders only that command, and navigation between commands
+  is presentation-only.
+- Each setting keeps its own metadata-driven form and its own independent Apply over the existing WebUI
+  command; there is no Apply All, no transaction, and no merged payload.
+- `search-count` is query-only and keeps its explicit Read action with a read-only count and no Apply.
+- Event exposes capability-gated event navigation: models without Search event navigation show an
+  unavailable note instead of controls, a reported current event of 0 displays verbatim as readback, and
+  Apply keeps the existing Core validation rather than turning a displayed 0 into an editable target.
+- Selecting any Serial Search command opens the Serial Search view for that protocol with a Bus selector
+  projected from the model's serial bus count; the clicked command chooses the protocol and there is no
+  separate Protocol selector.
+- Switching Bus or commands discards unapplied edits and changes presentation without querying; explicit
+  Read serial settings reads only the active protocol and bus.
+- A Serial Search Apply submits exactly one existing `serial-search-*` write with the selected bus and
+  the metadata-driven criteria form — no separate `search-state`/`search-mode` writes and no Serial
+  decode mode recheck — and then syncs the form and the status row from that Apply result without further
+  queries.
+- There is no Apply All, transaction, frontend capability database, or SCPI generation in the editor, and
+  non-Serial Search criteria editors remain out of scope.
 
-Save Setup is an independent command targeting an instrument slot (Keysight
-0 through 9; TBS2074 1 through 9) or, on supported Keysight models, an
-instrument-side file such as `\usb\baseline.scp`. Setup files do not use
-the shared Save PWD or Filename workflow. The Save Setup UI only provides Save;
-the `setup-recall` backend command still exists but stays hidden from the Command
-Browser and is not exposed through this interface.
-Like other saves, setup targets are instrument-side storage, not PC downloads.
+### Serial workspaces
 
-The command form uses simple metadata-driven controls for ordinary values,
-enums, numbers, booleans, multi-select lists, and small conditional field
-groups. Multiple Measurements uses the Measurement editor for model-projected channel
-and measurement choices, structured Source and Reference pair rows, and shared
-pair-measurement choices. For `measure-log` and `triggered-measure-loop`, the
-dedicated Workflow editor provides the corresponding workflow controls.
-Periodic Capture (`capture-batch`), Measure Until, and Triggered Capture Series
-use the dedicated Workflow editor. Trigger, Search, Serial, Segmented Memory,
-Workflow, Cursor, Annotation, WGEN, and DEMO commands use only the conditional
-visibility needed by their existing Core parameter semantics.
+Selecting a Serial workspace opens one of three task entries instead of a plain command form: Serial
+Decode (`serial-decode`), Serial Trigger (`serial-trigger`), and Serial Lister (`serial-lister`).
 
-Commands that expose the existing Core `query` / `set` contract as an
-instrument setting use a read-edit-Apply workflow in the browser. Command
-selection and presentation-only navigation are passive. The Read current settings action reads the current setting values; Apply submits
-the existing set action, and the set result's
-Core readback refreshes the editor. Unsaved field edits are not overwritten by
-later readback. Information and diagnostic commands
-remain explicit Read or Run actions.
+- The underlying Serial commands remain executable building blocks but are hidden from normal Command
+  Browser navigation.
+- The workspaces project the model's serial bus count and available protocols from Core capabilities.
+- Serial Decode shows the instrument-reported current protocol read-only next to a pending protocol
+  selector, keeps display and protocol configuration in the same workspace, and applies them with one
+  Apply decode settings action that writes only dirty sections in mode, display, then
+  guarded-configuration order before a Decode-only readback; a pending target-protocol draft survives the
+  mode change, while an externally changed bus mode still skips stale writes.
+- Serial Trigger shows the current decode protocol without its own protocol selector, reads only the mode
+  guard plus the active protocol trigger state, and applies through the existing trigger command with the
+  same mode re-check.
+- When the bus reports another recognized protocol such as LIN, FlexRay, or A429, the workspaces show the
+  current protocol with an unsupported-configuration note instead of issuing protocol-specific reads.
+- Switching Bus asks for confirmation before discarding unapplied edits, and changing the pending Decode
+  protocol asks before discarding the previous protocol's configuration draft; Bus and Protocol
+  navigation does not query the instrument.
+- The Serial Lister workspace is independent of the active protocol, but its selected Lister target
+  depends on the corresponding Serial Decode Display state: explicit Lister Read reads the existing
+  `serial-lister-query` plus each available Bus's `serial-display` state, and does not enable or change
+  any setting.
+- Display and reference settings apply through their existing commands, and Export performs the existing
+  host-side raw CSV retrieval with its registered job artifact.
+- Its filename-only field writes under the shared PC output folder selected in Basic Controls and fails
+  rather than overwriting an existing file with that name.
 
-Model-aware command availability and field limits are projected from Core
-capabilities. Live uses the detected physical model; Simulate and Dry-run use
-the selected planning model. The command workspace shows the latest successful
-result for that exact command and execution context, while Result History and
-raw Result Detail retain the full job and diagnostic views. Successful System
-and Workflow command results use operator-readable semantic summaries in the
-Workspace; full structured and raw payloads remain available in Result Detail.
+### Cursor, Annotation, WGEN, and DEMO
+
+Selecting a Cursor, Annotation, WGEN, or DEMO command opens the matching dedicated editor instead of a
+plain command form.
+
+- The Command Browser remains the only navigation; the editors add no second tab layer.
+- Cursor offers explicit Read cursor state (`cursor-query`), manual cursor configuration (`cursor-set`:
+  source channel plus model-supported X1/X2/Y1/Y2 positions; only supplied position registers are
+  written), and Turn off cursors (`cursor-off`), plus current state readback (mode, positions, deltas,
+  and DYDX where the instrument reports it).
+- Core chooses the active cursor mode from the model and requested axes.
+- TBS2074 additionally exposes an optional function selector for the five first-generation Tektronix
+  TBS2000 values `off`, `screen`, `waveform`, `vbars`, and `hbars`; an explicit selection wins, and `off`
+  and `waveform` switch the mode without requiring positions or a source channel.
+- TBS2074 supports combined X/Y and shows a notice that applying retains the selected/displayed source
+  and can reset acquisition when selection is needed.
+- Existing Keysight Manual behavior and the older Tek single-axis subset are retained.
+- Annotation offers explicit Read annotation settings (`annotation-query`), text/color/background editing
+  (`annotation-set`, which never switches the annotation on), on/off actions (`annotation-on`,
+  `annotation-off`), clearing only the annotation text (`annotation-clear`), and current state readback;
+  the slot selector is hidden on single-slot models and X/Y position controls appear only where Core
+  capabilities report position support.
+- Selecting a WGEN command shows only that command's form.
+- The Read generator settings action reads the whole generator state through the single aggregate
+  `wgen-query`; output, function, frequency, amplitude, offset, and load each keep an independent Apply
+  over their existing command, and applying a setting never switches the output on.
+- Selecting a DEMO command shows only that command's form.
+- The Read demo settings action reads the whole DEMO state through the single aggregate `demo-query`;
+  output, function, and phase each keep an independent Apply over their existing command, and applying a
+  setting never switches the output on.
+- Unsupported commands stay disabled in the Command Browser with the existing capability reason.
+
+### Save and export
+
+Selecting Save / Export exposes three independent commands: Save Image (`save-image`), Save Waveform
+(`save-waveform`), and Save Setup (`setup-save`).
+
+- Each uses the dedicated Save / Export editor (`editor: save-export`) with a mode fixed by the selected
+  command (image, waveform, or setup).
+- `setup-recall` remains hidden from the Command Browser and is not exposed through this interface.
+- Bottom-level save settings (`save-pwd`, `save-image-format`, `save-image-palette`,
+  `save-image-ink-saver`, `save-image-factors`, `save-waveform-format`, `save-waveform-length`,
+  `save-waveform-length-max`, `save-filename`) stay hidden and are read or applied through the editor.
+
+Save Image and Save Waveform each use the instrument-side Save / Export editor with a shared
+instrument-side path, a per-save filename, an independent Apply, a full-width destination preview, and
+advanced base filename settings.
+
+- Each requires its own explicit filename.
+- Save Waveform additionally requires a source channel on TBS2074, offering CH1..CH4 according to Core
+  capabilities; the source field is hidden on Keysight. Each submits only its existing instrument-side
+  Save command.
+- They do not inherit or update `save-filename`; the editor makes this filename separation explicit. They
+  do not add filename extensions, refresh unrelated settings, or create local output files on the host
+  computer.
+- Screenshot uses native PNG with black background on TBS2074 and BMP on TDS2024B; TBS1052B uses JPEG
+  over USBTMC.
+- TDS2024B and TBS1052B do not expose Setup, Reference Memory, or instrument-side storage
+  commands/settings.
+- Screenshot and Capture remain separate host-side retrieval paths that register downloadable artifacts.
+- The Basic Controls PC output folder does not change `save-pwd`, `save-filename`, or any other
+  instrument-side `:SAVE:*` behavior.
+
+Save Setup is an independent command targeting an instrument slot (Keysight 0 through 9; TBS2074 1
+through 9) or, on supported Keysight models, an instrument-side file such as `\usb\baseline.scp`.
+
+- Setup files do not use the shared Save PWD or Filename workflow.
+- The Save Setup UI only provides Save; the `setup-recall` backend command still exists but stays hidden
+  from the Command Browser and is not exposed through this interface.
+- Like other saves, setup targets are instrument-side storage, not PC downloads.
+
+### Command forms and readback
+
+The command form uses simple metadata-driven controls for ordinary values, enums, numbers, booleans,
+multi-select lists, and small conditional field groups.
+
+- Multiple Measurements uses the Measurement editor for model-projected channel and measurement choices,
+  structured Source and Reference pair rows, and shared pair-measurement choices.
+- For `measure-log` and `triggered-measure-loop`, the dedicated Workflow editor provides the
+  corresponding workflow controls.
+- Periodic Capture (`capture-batch`), Measure Until, and Triggered Capture Series use the dedicated
+  Workflow editor.
+- Trigger, Search, Serial, Segmented Memory, Workflow, Cursor, Annotation, WGEN, and DEMO commands use
+  only the conditional visibility needed by their existing Core parameter semantics.
+
+Commands that expose the existing Core `query` / `set` contract as an instrument setting use a
+read-edit-Apply workflow in the browser.
+
+- Command selection and presentation-only navigation are passive.
+- The Read current settings action reads the current setting values; Apply submits the existing set
+  action, and the set result's Core readback refreshes the editor. Unsaved field edits are not
+  overwritten by later readback.
+- Information and diagnostic commands remain explicit Read or Run actions.
+
+Model-aware command availability and field limits are projected from Core capabilities.
+
+- Live uses the detected physical model; Simulate and Dry-run use the selected planning model.
+- The command workspace shows the latest successful result for that exact command and execution context,
+  while Result History and raw Result Detail retain the full job and diagnostic views.
+- Successful System and Workflow command results use operator-readable semantic summaries in the
+  Workspace; full structured and raw payloads remain available in Result Detail.
 
 Timebase scale, position, and reference use the same
 read-edit-Apply-verification pattern. Reference accepts Left, Center, or Right.
@@ -555,209 +588,225 @@ Core does not currently expose public Timebase mode controls, so the WebUI does
 not invent them. Display persistence uses explicit Minimum, Infinite, and Timed
 modes instead of requiring a magic string.
 
-The added instrument-setting commands use Live or Simulate mode and the
-existing Core capability and validation boundaries. They do not add new
-WebUI-specific SCPI behavior. FFT and Math commands use flat forms.
-The 4000X FFT form projects the Core-owned operation, start/stop, gate, phase
-reference, and detector controls by capability. Math transform, filter, and
-visualization also use flat metadata-driven forms. Their operation and source
-choices come from Core constants and model capabilities. 2000X/3000X Trend
-uses source and measurement fields, while 4000X Trend selects an existing
-measurement slot. Cascaded Math sources remain subject to Core's lower-numbered
-function rule.
+The added instrument-setting commands use Live or Simulate mode and the existing Core capability and
+validation boundaries.
 
-Dry-run is limited to commands with existing Core planners, including
-acquisition **query**, measurement, measurement sweep, waveform capture, and
-Generic Sequence. WebUI resource discovery is not available in Dry-run. Dry-run
-acquisition `set` is rejected before a job is queued. The additional instrument
-commands are not advertised in Dry-run because no corresponding Core planner
-exists. Dry-run does not open an instrument backend. Simulate uses Core's
-deterministic simulator; Live opens the explicit resource through Core.
+- They do not add new WebUI-specific SCPI behavior. FFT and Math commands use flat forms.
+- The 4000X FFT form projects the Core-owned operation, start/stop, gate, phase reference, and detector
+  controls by capability.
+- Math transform, filter, and visualization also use flat metadata-driven forms.
+- Their operation and source choices come from Core constants and model capabilities.
+- 2000X/3000X Trend uses source and measurement fields, while 4000X Trend selects an existing measurement
+  slot.
+- Cascaded Math sources remain subject to Core's lower-numbered function rule.
+
+Dry-run is limited to commands with existing Core planners, including acquisition **query**, measurement,
+measurement sweep, waveform capture, and Generic Sequence.
+
+- WebUI resource discovery is not available in Dry-run. Dry-run acquisition `set` is rejected before a
+  job is queued.
+- The additional instrument commands are not advertised in Dry-run because no corresponding Core planner
+  exists. Dry-run does not open an instrument backend.
+- Simulate uses Core's deterministic simulator; Live opens the explicit resource through Core.
 
 ## Live Data
 
-Live Data keeps the existing WebUI, command, and Live status indicators and
-adds a small read-only summary of analog channels, horizontal settings,
-acquisition memory mode, acquisition processing type, and the common trigger state, presented as channel cards with
-channel identity colors plus Horizontal, Trigger, and Acquisition cards. **Read live data** is an explicit foreground action that
-uses the same Core-backed job admission as other commands. Selecting a live
-resource after identification, or selecting a simulator model that supports the
-snapshot, automatically reads live data once; the manual button remains available
-for retries on supported models. Live requires a
-selected resource with confirmed identity, Simulate uses the Core simulator,
-and Dry-run reports the summary as unavailable.
+Live Data keeps the existing WebUI, command, and Live status indicators and adds a small read-only
+summary of analog channels, horizontal settings, acquisition memory mode, acquisition processing type,
+and the common trigger state, presented as channel cards with channel identity colors plus Horizontal,
+Trigger, and Acquisition cards.
 
-`acquisition.mode` is realtime, segmented, equivalent_time or unknown, derived
-from an explicit fixed Core profile or a matching query. `acquisition.type`
-separately reports normal, average, peak, high_resolution or unknown through
-the driver's acquisition-type query. A failed read affects only its own field;
-the UI does not infer either value from the vendor or the other field.
+- **Read live data** is an explicit foreground action that uses the same Core-backed job admission as
+  other commands.
+- Selecting a live resource after identification, or selecting a simulator model that supports the
+  snapshot, automatically reads live data once; the manual button remains available for retries on
+  supported models.
+- Live requires a selected resource with confirmed identity, Simulate uses the Core simulator, and
+  Dry-run reports the summary as unavailable.
 
-The summary is cleared when its mode, resource, detected model, or planning
-model changes. A failed Read live data action leaves the previous successful summary visible
-for the same context. Live State shows the completion time of the latest successful Live Data snapshot
-in the browser's local time. Failed refreshes retain the previous successful
-time, while context changes clear it with the summary. Live Data does not poll automatically or stream waveform
-data.
+`acquisition.mode` is realtime, segmented, equivalent_time or unknown, derived from an explicit fixed
+Core profile or a matching query.
+
+- `acquisition.type` separately reports normal, average, peak, high_resolution or unknown through the
+  driver's acquisition-type query.
+- A failed read affects only its own field; the UI does not infer either value from the vendor or the
+  other field.
+
+The summary is cleared when its mode, resource, detected model, or planning model changes.
+
+- A failed Read live data action leaves the previous successful summary visible for the same context.
+- Live State shows the completion time of the latest successful Live Data snapshot in the browser's local
+  time.
+- Failed refreshes retain the previous successful time, while context changes clear it with the summary.
+  Live Data does not poll automatically or stream waveform data.
 
 ## Jobs, results, and artifacts
 
-Command submission returns a job ID. The browser receives job snapshots through
-Server-Sent Events (SSE) at `/api/jobs/{job_id}/events`; the existing REST API
-continues to submit, inspect, and cancel jobs. Jobs report `queued`, `running`, `completed`, `failed`, or
-`cancelled` and expose structured Core results, errors, and diagnostic lines.
-Workflow commands present compact, command-specific summaries in Result.
-Measurement workflows also show their final measurement when available, while
-capture workflows show only the small counters needed to understand completion
-or retention. Standalone waveform capture likewise shows only the selected
-channels, actual versus requested points, transfer format, and output-file
-count. Waveform preamble values, byte-order flags, per-capture metadata,
-cycle/step detail, artifact paths, and raw diagnostics remain in Result Detail
-and the existing workflow files. Waveform-transfer timeouts are summarized in
-user-facing language in Result while the original VISA/SCPI diagnostic remains
-available in Result Detail. Complete
-sample history is not copied into the terminal job result; when saving is
-enabled, existing workflow files retain their persistence role.
+Command submission returns a job ID.
 
-Diagnostics uses the existing Doctor and Smoke Core operations. Doctor does
-not change scope configuration. It checks for an existing instrument error
-before taking the snapshot, proceeds with the snapshot only when no
-pre-existing error is found, and still performs a final system-error check
-afterward.
-Smoke drains stale system errors before validation and always runs its doctor
-snapshot, CH1 measurements, 1000-point BYTE waveform transfer, screenshot
-transfer, and final system error check.
-The WebUI defaults to not saving Smoke artifacts; this still keeps the compact
-structured result in Result History but creates no Smoke output directory or
-files. Enabling **Save diagnostic artifacts** writes the existing Smoke report,
-SCPI log, waveform CSV and metadata, and screenshot under the shared PC output
-root.
-The Diagnostics workspace shows the latest Doctor or Smoke result for the
-current execution context directly below the controls; Result History is kept
-unchanged. A failed Smoke run keeps its partial diagnostic result, including
-the measurement timeout reason when a measurement query times out.
+- The browser receives job snapshots through Server-Sent Events (SSE) at `/api/jobs/{job_id}/events`; the
+  existing REST API continues to submit, inspect, and cancel jobs.
+- Jobs report `queued`, `running`, `completed`, `failed`, or `cancelled` and expose structured Core
+  results, errors, and diagnostic lines.
+- Workflow commands present compact, command-specific summaries in Result.
+- Measurement workflows also show their final measurement when available, while capture workflows show
+  only the small counters needed to understand completion or retention.
+- Standalone waveform capture likewise shows only the selected channels, actual versus requested points,
+  transfer format, and output-file count.
+- Waveform preamble values, byte-order flags, per-capture metadata, cycle/step detail, artifact paths,
+  and raw diagnostics remain in Result Detail and the existing workflow files.
+- Waveform-transfer timeouts are summarized in user-facing language in Result while the original
+  VISA/SCPI diagnostic remains available in Result Detail.
+- Complete sample history is not copied into the terminal job result; when saving is enabled, existing
+  workflow files retain their persistence role.
 
-While `capture-monitor` runs, the SSE connection sends only transient updates
-newer than the browser's last sequence. Each normal update
-contains one completed capture chunk plus compact counters and all-session
-metrics. Backend and frontend runtime state both discard oldest complete chunks
-at the configured retention boundary, so they do not retain unbounded waveform
-history or resend the full retained window on every event. A bounded reset is
-used only when a client has fallen behind the retained update window. The browser
-reconnects with the last event ID; disconnecting does not cancel the job. A
-terminal window remains available until the terminal snapshot is acknowledged
-through the existing status GET. If a new monitor supersedes it before
-acknowledgment, the older terminal window remains replayable for at least 15
-seconds after completion or the last SSE disconnect, rejected subscription or
-recovery status read. This covers both a late first subscription and native
-EventSource reconnect. Active subscriptions continue to protect delivery. A
-consuming status GET defers physical release while SSE subscriptions to that
-terminal job are active; subsequent consuming GETs report the window as released.
-Recovery status reads use `release_monitor=false` so a lost response cannot
-consume the retained window. Superseded windows are reclaimed after terminal
-acknowledgment or expiry with no active subscription, without requiring another
-monitor submission. A stale replay cursor after expiry receives a reset with
-an empty retained window.
-The local server allows four concurrent SSE responses to leave HTTP/1.1
-browser connections available for REST controls. Excess subscriptions receive
-HTTP 503; the WebUI uses its existing status recovery and retries SSE.
-Transient waveform arrays are WebUI-runtime data only: they are not copied into
-the final job result, CLI JSON, or Common Worker result and need not survive job
-completion. The run and retention summary shows the current monitor runtime
-state. Channel statistics cover all observed samples, while the waveform chart
-displays only the retained window. The rolling plot uses global sample index on
-X and pixel-aware min/max display decimation for large retained windows. Hover
-resolves exact retained raw sample values. Each capture's `time_s` remains
-local; repeated acquisitions stay separate rather than forming one continuous
-time-domain acquisition, and gaps may exist between them.
+Diagnostics uses the existing Doctor and Smoke Core operations.
 
-Queued jobs can be cancelled immediately. Running jobs accept a cooperative
-cancellation request and remain running until Core execution and session
-cleanup finish; blocking VISA I/O is not forcibly interrupted. Segmented
-Capture keeps the Core terminal result authoritative: a stop request that
-arrives after every requested segment has been exported does not replace
-`completed`, and a Core partial/error result is not relabeled as cancelled.
-Closing the Launcher or stopping the standalone server first stops accepting jobs, requests cancellation, and
-waits for running jobs to finish and close their own sessions before stopping
-Uvicorn. This shutdown has a timeout; if jobs do not finish or a session close
-fails, the Launcher displays **Shutdown incomplete** and remains available so
-Quit can be retried. The standalone server reports shutdown errors rather than
-claiming successful cleanup. No implicit Safe Cleanup is run.
-For a save-enabled Capture Monitor job cancelled after at least one successful
-capture, Core writes the stopped final retained window and the WebUI keeps the
-job cancelled. It does not re-capture or present cancellation as natural
-completion. Cancellation before the first successful capture creates no empty
-waveform CSV; with saving disabled it creates no workflow artifacts.
-Screenshot and waveform capture jobs register their generated artifacts.
-Instrument-side `save-image` and `save-waveform` commands return the Core save
-result but do not create host WebUI artifacts. The Result UI keeps structured
-result details but does not add artifact download links; use **Open Folder** in
-Basic Controls to view host-side files. Backend artifact registration and the
-job-scoped download API remain available, and downloads resolve only exact files
-registered by that job. Resolved artifacts must also remain inside its submitted
-output root.
+- Doctor does not change scope configuration. It checks for an existing instrument error before taking
+  the snapshot, proceeds with the snapshot only when no pre-existing error is found, and still performs a
+  final system-error check afterward.
+- Smoke drains stale system errors before validation and always runs its doctor snapshot, CH1
+  measurements, 1000-point BYTE waveform transfer, screenshot transfer, and final system error check.
+- The WebUI defaults to not saving Smoke artifacts; this still keeps the compact structured result in
+  Result History but creates no Smoke output directory or files.
+- Enabling **Save diagnostic artifacts** writes the existing Smoke report, SCPI log, waveform CSV and
+  metadata, and screenshot under the shared PC output root.
+- The Diagnostics workspace shows the latest Doctor or Smoke result for the current execution context
+  directly below the controls; Result History is kept unchanged.
+- A failed Smoke run keeps its partial diagnostic result, including the measurement timeout reason when a
+  measurement query times out.
 
-The submitted PC output folder is the actual host-side output root. Screenshots
-and waveform captures write directly under that root using the existing Core/CLI
-timestamp naming convention. Serial Lister Export uses its explicit filename.
-Multi-file workflows retain their existing command-specific and timestamped
-output directories beneath the root. Jobs that do not create host-side artifacts
-do not create or validate the PC output folder, and Dry-run only plans paths
-without creating them. Both absolute and relative roots are accepted and created
-when an output command needs them; creation or write failures are reported
-instead of falling back.
+While `capture-monitor` runs, the SSE connection sends only transient updates newer than the browser's
+last sequence.
 
-During finite workflow execution, the central Result History shows the current
-completed work and elapsed time for the active job. When a workflow has a fixed
-total, it additionally shows the completed/total count in the same summary. The
-`capture-monitor` workflow keeps its own waveform and metrics runtime
-presentation, and Generic Sequence keeps its own step-execution progress; these
-remain separate from the generic workflow progress shown in Result History.
+- Each normal update contains one completed capture chunk plus compact counters and all-session metrics.
+- Backend and frontend runtime state both discard oldest complete chunks at the configured retention
+  boundary, so they do not retain unbounded waveform history or resend the full retained window on every
+  event.
+- A bounded reset is used only when a client has fallen behind the retained update window.
+- The browser reconnects with the last event ID; disconnecting does not cancel the job.
+- A terminal window remains available until the terminal snapshot is acknowledged through the existing
+  status GET.
+- If a new monitor supersedes it before acknowledgment, the older terminal window remains replayable for
+  at least 15 seconds after completion or the last SSE disconnect, rejected subscription or recovery
+  status read.
+- This covers both a late first subscription and native EventSource reconnect. Active subscriptions
+  continue to protect delivery.
+- A consuming status GET defers physical release while SSE subscriptions to that terminal job are active;
+  subsequent consuming GETs report the window as released.
+- Recovery status reads use `release_monitor=false` so a lost response cannot consume the retained
+  window.
+- Superseded windows are reclaimed after terminal acknowledgment or expiry with no active subscription,
+  without requiring another monitor submission.
+- A stale replay cursor after expiry receives a reset with an empty retained window.
+- The local server allows four concurrent SSE responses to leave HTTP/1.1 browser connections available
+  for REST controls.
+- Excess subscriptions receive HTTP 503; the WebUI uses its existing status recovery and retries SSE.
+- Transient waveform arrays are WebUI-runtime data only: they are not copied into the final job result,
+  CLI JSON, or Common Worker result and need not survive job completion.
+- The run and retention summary shows the current monitor runtime state.
+- Channel statistics cover all observed samples, while the waveform chart displays only the retained
+  window.
+- The rolling plot uses global sample index on X and pixel-aware min/max display decimation for large
+  retained windows. Hover resolves exact retained raw sample values.
+- Each capture's `time_s` remains local; repeated acquisitions stay separate rather than forming one
+  continuous time-domain acquisition, and gaps may exist between them.
+
+Queued jobs can be cancelled immediately.
+
+- Running jobs accept a cooperative cancellation request and remain running until Core execution and
+  session cleanup finish; blocking VISA I/O is not forcibly interrupted.
+- Segmented Capture keeps the Core terminal result authoritative: a stop request that arrives after every
+  requested segment has been exported does not replace `completed`, and a Core partial/error result is
+  not relabeled as cancelled.
+- Closing the Launcher or stopping the standalone server first stops accepting jobs, requests
+  cancellation, and waits for running jobs to finish and close their own sessions before stopping
+  Uvicorn.
+- This shutdown has a timeout; if jobs do not finish or a session close fails, the Launcher displays
+  **Shutdown incomplete** and remains available so Quit can be retried.
+- The standalone server reports shutdown errors rather than claiming successful cleanup. No implicit Safe
+  Cleanup is run.
+- For a save-enabled Capture Monitor job cancelled after at least one successful capture, Core writes the
+  stopped final retained window and the WebUI keeps the job cancelled. It does not re-capture or present
+  cancellation as natural completion.
+- Cancellation before the first successful capture creates no empty waveform CSV; with saving disabled it
+  creates no workflow artifacts.
+- Screenshot and waveform capture jobs register their generated artifacts.
+- Instrument-side `save-image` and `save-waveform` commands return the Core save result but do not create
+  host WebUI artifacts.
+- The Result UI keeps structured result details but does not add artifact download links; use
+  **Open Folder** in Basic Controls to view host-side files.
+- Backend artifact registration and the job-scoped download API remain available, and downloads resolve
+  only exact files registered by that job.
+- Resolved artifacts must also remain inside its submitted output root.
+
+The submitted PC output folder is the actual host-side output root.
+
+- Screenshots and waveform captures write directly under that root using the existing Core/CLI timestamp
+  naming convention. Serial Lister Export uses its explicit filename.
+- Multi-file workflows retain their existing command-specific and timestamped output directories beneath
+  the root.
+- Jobs that do not create host-side artifacts do not create or validate the PC output folder, and Dry-run
+  only plans paths without creating them.
+- Both absolute and relative roots are accepted and created when an output command needs them; creation
+  or write failures are reported instead of falling back.
+
+During finite workflow execution, the central Result History shows the current completed work and elapsed
+time for the active job.
+
+- When a workflow has a fixed total, it additionally shows the completed/total count in the same summary.
+- The `capture-monitor` workflow keeps its own waveform and metrics runtime presentation, and Generic
+  Sequence keeps its own step-execution progress; these remain separate from the generic workflow
+  progress shown in Result History.
 
 ## Core coverage boundary
 
-The Command workbench intentionally exposes operator-facing settings,
-captures, finite workflows, and structured information commands that have a
-clear browser interaction. Resource discovery uses the hidden
-`list-resources` helper. System Information is a read-only presentation view
-under the System category in the Command workbench. It has no standalone
-main-page section; its Read system information action runs the hidden
-`system-information-snapshot` command. The underlying `identify` backend
-remains responsible for resource/model detection and capability gating.
+The Command workbench intentionally exposes operator-facing settings, captures, finite workflows, and
+structured information commands that have a clear browser interaction.
+
+- Resource discovery uses the hidden `list-resources` helper.
+- System Information is a read-only presentation view under the System category in the Command workbench.
+  It has no standalone main-page section; its Read system information action runs the hidden
+  `system-information-snapshot` command.
+- The underlying `identify` backend remains responsible for resource/model detection and capability
+  gating.
 
 Advanced or diagnostic CLI paths are not automatically browser commands.
-Current intentional omissions include direct SCPI sending, broad cleanup
-operations, and worker/hardware-report tooling. Standalone low-level
-acquisition query commands are not exposed in the WebUI. Current sample rate,
-acquisition points, and record length are surfaced only through the read-only
-System Information workspace using Core's capability-aware acquisition
-readouts. No setter or direct control interface exists for these query-only
-values. These omissions avoid exposing a Core operation without an appropriate
-interaction, capability, and result model.
-Basic FFT unit and window values remain Core-validated text until Core exposes
-public option metadata that the WebUI can project without duplicating it.
+
+- Current intentional omissions include direct SCPI sending, broad cleanup operations, and
+  worker/hardware-report tooling.
+- Standalone low-level acquisition query commands are not exposed in the WebUI.
+- Current sample rate, acquisition points, and record length are surfaced only through the read-only
+  System Information workspace using Core's capability-aware acquisition readouts.
+- No setter or direct control interface exists for these query-only values. These omissions avoid
+  exposing a Core operation without an appropriate interaction, capability, and result model.
+- Basic FFT unit and window values remain Core-validated text until Core exposes public option metadata
+  that the WebUI can project without duplicating it.
 
 ## Language, Help, and current limitations
 
-The existing Help button opens `/static/help/webui.html` or
-`/static/help/webui.zh-TW.html` according to the current UI locale, in a new
-browser tab with `noopener`. Help assets use the existing no-store static-file
-service. System, Light, and Dark use the existing theme cookie; the current
-preference is passed in the Help URL. Electron opens only allowlisted same-origin
-local Help pages in the system browser and continues to deny other popups.
-Desktop shares WebUI Help and requires the local Host while those pages are read.
-CLI Help instead opens a bundled file directly, without a server.
+The existing Help button opens `/static/help/webui.html` or `/static/help/webui.zh-TW.html` according to
+the current UI locale, in a new browser tab with `noopener`.
+
+- Help assets use the existing no-store static-file service.
+- System, Light, and Dark use the existing theme cookie; the current preference is passed in the Help
+  URL.
+- Electron opens only allowlisted same-origin local Help pages in the system browser and continues to
+  deny other popups.
+- Desktop shares WebUI Help and requires the local Host while those pages are read.
+- CLI Help instead opens a bundled file directly, without a server.
 
 Browser Launcher and Electron Desktop startup, directory builds, and their
 shared `_internal` layout are documented in the [root README](../../README.md).
 Offline Help maintenance is documented in [Help Maintenance](../help/README.md).
 
 
-The browser UI supports English and Traditional Chinese (`zh-TW`). The
-selected locale is remembered locally. The Launcher itself is English-only.
-Command IDs, model IDs, VISA resources, SCPI, JSON keys, and raw diagnostics
-remain unchanged. For localization development and maintenance, see the
-[WebUI Localization Contract](localization-contract.md).
+The browser UI supports English and Traditional Chinese (`zh-TW`).
+
+- The selected locale is remembered locally. The Launcher itself is English-only.
+- Command IDs, model IDs, VISA resources, SCPI, JSON keys, and raw diagnostics remain unchanged.
+- For localization development and maintenance, see the
+  [WebUI Localization Contract](localization-contract.md).
 
 The WebUI does not include remote access, authentication, multi-instrument
 sessions, WebSockets, general live waveform streaming, automatic Live Data

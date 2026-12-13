@@ -11,12 +11,12 @@ import package。CLI、Worker、瀏覽器 WebUI 與 Electron Desktop 共用相�
 實機身分來自儀器實際的 `*IDN?` 回應。未知、未註冊或不符的廠商、型號、
 設定檔或驅動程式均會遭到拒絕；規劃用型號不會覆寫偵測到的實機身分。
 
-**VISA 後端：** 預設使用 System VISA，需另外安裝 Keysight IO Libraries、NI-VISA
-等 IVI 執行環境。Scopes Tool 不隨附這些執行環境，也不會自動改用 `@py`。
-預設或 `system_visa` 選擇器會載入 IVI；明確指定 `@ivi` 則會被歸類為自訂
-Backend，不屬於 Product-open 的 System VISA 連線。Python 安裝與 Windows 套件已包含 PyVISA、`pyvisa-py`、`psutil` 與 `zeroconf`。
-後兩者分別支援跨網路介面的 TCPIP/VXI-11 探索與 HiSLIP mDNS 探索；
-是否能找到儀器仍取決於儀器與網路環境。
+**VISA 後端：** 預設使用 System VISA，需另外安裝 Keysight IO Libraries、NI-VISA 等 IVI 執行環境。
+
+- Scopes Tool 不隨附這些執行環境，也不會自動改用 `@py`。
+- 預設或 `system_visa` 選擇器會載入 IVI；明確指定 `@ivi` 則會被歸類為自訂 Backend，不屬於 Product-open 的 System VISA 連線。
+- Python 安裝與 Windows 套件已包含 PyVISA、`pyvisa-py`、`psutil` 與 `zeroconf`。
+- 後兩者分別支援跨網路介面的 TCPIP/VXI-11 探索與 HiSLIP mDNS 探索； 是否能找到儀器仍取決於儀器與網路環境。
 
 產品的實機操作支援僅限[支援型號](docs/core/supported-models.zh-TW.md)列出的精確型號、
 傳輸方式與後端組合。PyVISA-py（`@py`）的產品操作僅開放 DSOX4024A、DSOX4034A
@@ -25,10 +25,11 @@ Backend，不屬於 Product-open 的 System VISA 連線。Python 安裝與 Windo
 尚未開放產品支援。連線診斷成功不代表產品操作已獲授權。
 Simulation 與支援的 dry-run 操作不會開啟真實儀器連線。
 
-Scopes Worker 僅支援 Common Worker Protocol v3（`schema 3`、`v3-only`），
-使用 `multi_job`／`startup` 執行模式；Manifest 與一般 CLI JSON 仍維持 schema `2`。
-v2 整合端必須遷移，不提供 fallback。Feature 宣告與遷移細節請參閱
-[Worker 契約](docs/contracts/scopes-worker-contract.md)及[版本紀錄](CHANGELOG.md)。
+Scopes Worker 僅支援 Common Worker Protocol v3（`schema 3`、`v3-only`）， 使用 `multi_job`／`startup` 執行模式；Manifest
+與一般 CLI JSON 仍維持 schema `2`。
+
+- v2 整合端必須遷移，不提供 fallback。
+- Feature 宣告與遷移細節請參閱 [Worker 契約](docs/contracts/scopes-worker-contract.md)及[版本紀錄](CHANGELOG.md)。
 
 ## 功能特性
 
@@ -112,8 +113,9 @@ uv sync --all-extras --locked --link-mode=copy
 ```
 
 如需指定相容的 Python 版本，建立環境時可使用 `uv venv .venv --python 3.12`。
-已提交的 `uv.lock` 定義開發與 CI 相依套件。若僅需要瀏覽器 WebUI 相依套件，
-可改用 `uv sync --extra webui --link-mode=copy`，不需再執行 all-extras 同步。
+
+- 已提交的 `uv.lock` 定義開發與 CI 相依套件。
+- 若僅需要瀏覽器 WebUI 相依套件， 可改用 `uv sync --extra webui --link-mode=copy`，不需再執行 all-extras 同步。
 
 安裝會建立 `scopes-tool`、`scopes-tool-webui` 與 `scopes-tool-webui-launcher`
 命令。若既有 Windows 環境已完成同步，但命令包裝檔遺失或過期，可僅重新安裝專案套件：
@@ -122,11 +124,10 @@ uv sync --all-extras --locked --link-mode=copy
 uv sync --all-extras --link-mode=copy --reinstall-package scopes-tool
 ```
 
-使用預先建置的 Windows x64 ZIP 時，請完整解壓縮應用程式目錄，並保留所有檔案的
-相對位置。執行 `Scopes Tool.exe` 開啟 Desktop，或執行
-`scopes-tool-webui-launcher.exe` 開啟瀏覽器介面。Onedir 套件已包含 Python、
-Electron 與 Python 相依套件，不需另外安裝 Python 或 Node.js。
-實機使用 System VISA 時仍需外部 VISA 執行環境。
+使用預先建置的 Windows x64 ZIP 時，請完整解壓縮應用程式目錄，並保留所有檔案的 相對位置。
+
+- 執行 `Scopes Tool.exe` 開啟 Desktop，或執行 `scopes-tool-webui-launcher.exe` 開啟瀏覽器介面。
+- Onedir 套件已包含 Python、 Electron 與 Python 相依套件，不需另外安裝 Python 或 Node.js。 實機使用 System VISA 時仍需外部 VISA 執行環境。
 
 ## 快速開始
 
@@ -193,10 +194,10 @@ resources\
 ... Electron runtime files
 ```
 
-三個 Python 執行檔共用根目錄唯一的 `_internal`；Electron 使用獨立 Runtime，
-並透過私有 Desktop Host 使用共用 Python Backend。Host 不是公開 CLI 入口；
-建置會取代原有輸出目錄。可用
-`.\dist\scopes-tool\scopes-tool.exe identify --simulate --json` 進行無硬體檢查。
+三個 Python 執行檔共用根目錄唯一的 `_internal`；Electron 使用獨立 Runtime， 並透過私有 Desktop Host 使用共用 Python Backend。
+
+- Host 不是公開 CLI 入口； 建置會取代原有輸出目錄。
+- 可用 `.\dist\scopes-tool\scopes-tool.exe identify --simulate --json` 進行無硬體檢查。
 
 建置版本化發行產物：
 
@@ -223,40 +224,33 @@ Sdist；已有版本目錄時會拒絕覆寫，需使用專案內新的 `-Releas
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-acceptance.ps1
 ```
 
-打包前必須取得同一乾淨 Commit 的無硬體測試證據。預設 `-TestMode Auto`
-會重用相符的本機紀錄，否則執行 Windows 本機測試（排除硬體的 pytest、
-Node Runtime 與語法檢查、Ruff、文字與空白檢查）。本機測試除了既有 Windows
-建置工具，也需要 PowerShell 7（`pwsh`），但不需要 GitHub 帳號、Token、
-CLI 或 GitHub 連線。`-TestMode Full` 即使已有證據也會重跑本機測試。
-驗收輸出根目錄內的紀錄僅在 Commit、測試範圍及記錄的工具／套件環境一致時
-可重用（包含 Node 及兩種 PowerShell 的執行檔路徑與版本）。本機測試須停用
-Python 最佳化模式，且必須具備 HEAD 的第一父 Commit（初始 Commit 除外）；不會自動執行
-Git fetch。本機結果不代表跨平台 CI 已通過。安裝相依套件及建置仍可能需要下載。
+打包前必須取得同一乾淨 Commit 的無硬體測試證據。
 
-驗收檢查工具、`uv.lock`、版本、產物 Metadata／Checksum 與 Desktop 結構，
-只建置一次，並分別在乾淨環境安裝最終 Wheel／Sdist；再確認 Import、CLI Help、
-雙語離線 Help、模擬、無硬體 CLI Preflight 及 HEAD／工作樹未改變。
-步驟結果、測試嘗試來源與失敗類別、Exit Code、耗時與命令輸出記錄於
-`.tmp_tests/release_acceptance/`。`-OutputRoot` 必須位於 `.tmp_tests/`，
-中間產物仍位於 `build/`、`dist/`；不會存取實機、提交、建立 Tag 或發布。
+- 預設 `-TestMode Auto` 會重用相符的本機紀錄，否則執行 Windows 本機測試（排除硬體的 pytest、 Node Runtime 與語法檢查、Ruff、文字與空白檢查）。
+- 本機測試除了既有 Windows 建置工具，也需要 PowerShell 7（`pwsh`），但不需要 GitHub 帳號、Token、 CLI 或 GitHub 連線。 `-TestMode Full`
+  即使已有證據也會重跑本機測試。
+- 驗收輸出根目錄內的紀錄僅在 Commit、測試範圍及記錄的工具／套件環境一致時 可重用（包含 Node 及兩種 PowerShell 的執行檔路徑與版本）。
+- 本機測試須停用 Python 最佳化模式，且必須具備 HEAD 的第一父 Commit（初始 Commit 除外）；不會自動執行 Git fetch。 本機結果不代表跨平台 CI 已通過。
+  安裝相依套件及建置仍可能需要下載。
+
+驗收檢查工具、`uv.lock`、版本、產物 Metadata／Checksum 與 Desktop 結構， 只建置一次，並分別在乾淨環境安裝最終 Wheel／Sdist；再確認 Import、CLI
+Help、 雙語離線 Help、模擬、無硬體 CLI Preflight 及 HEAD／工作樹未改變。
+
+- 步驟結果、測試嘗試來源與失敗類別、Exit Code、耗時與命令輸出記錄於 `.tmp_tests/release_acceptance/`。
+- `-OutputRoot` 必須位於 `.tmp_tests/`， 中間產物仍位於 `build/`、`dist/`；不會存取實機、提交、建立 Tag 或發布。
 
 條件式打包 CI 每個 Job 只建置一次 Desktop 或 Release，並執行已封裝 CLI Smoke；
 不代表已驗證 GUI 或實機。完整驗收可從本機或手動 Action 執行。
 
-手動 **Build Windows** Action 預設使用 `release` 且 `create_draft=false`；
-`bundle`、`desktop`、`release` 模式僅執行建置、封裝 Smoke 並上傳產物。
-`release-acceptance` 會在 `.tmp_tests/actions-release-acceptance/` 執行一次相同的
-十步驟無硬體驗收。在 Actions 中，Auto 會透過內建唯讀 Token 確認相同 Commit
-最新的 main push Tests Workflow 與必要 Jobs；相符且成功時不重跑本機測試。
-證據缺少、尚未完成、取消或無法查詢時改跑本機測試；已完成的 CI Run 或 Job
-明確失敗則阻擋驗收。
-只有 Exit Code 為零、十步驟全數 PASS、HEAD 乾淨且已提交、
-Commit／版本相符，才能上傳該次驗收的四個原始發行產物。驗收會 Checkout HEAD 與
-第一父 Commit，供補測的空白檢查使用。可分享報告及測試診斷僅包含選定結果與安全統計，
-不包含原始日誌、本機路徑或工具環境字串；完整報告保留於本機。
-可取得的失敗報告也會獨立上傳。只有此模式在 `main` 設定 `create_draft=true`，
-才能針對同一 Commit 建立 Draft Release。既有 Tag／Release 不可覆寫，
-正式發布仍需人工操作。
+手動 **Build Windows** Action 預設使用 `release` 且 `create_draft=false`； `bundle`、`desktop`、`release`
+模式僅執行建置、封裝 Smoke 並上傳產物。
+
+- `release-acceptance` 會在 `.tmp_tests/actions-release-acceptance/` 執行一次相同的 十步驟無硬體驗收。
+- 在 Actions 中，Auto 會透過內建唯讀 Token 確認相同 Commit 最新的 main push Tests Workflow 與必要 Jobs；相符且成功時不重跑本機測試。
+  證據缺少、尚未完成、取消或無法查詢時改跑本機測試；已完成的 CI Run 或 Job 明確失敗則阻擋驗收。
+- 只有 Exit Code 為零、十步驟全數 PASS、HEAD 乾淨且已提交、 Commit／版本相符，才能上傳該次驗收的四個原始發行產物。 驗收會 Checkout HEAD 與 第一父
+  Commit，供補測的空白檢查使用。 可分享報告及測試診斷僅包含選定結果與安全統計， 不包含原始日誌、本機路徑或工具環境字串；完整報告保留於本機。 可取得的失敗報告也會獨立上傳。
+- 只有此模式在 `main` 設定 `create_draft=true`， 才能針對同一 Commit 建立 Draft Release。 既有 Tag／Release 不可覆寫， 正式發布仍需人工操作。
 
 ## 測試
 

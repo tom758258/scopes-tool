@@ -40,11 +40,11 @@ stderr 會顯示錯誤並回傳 Exit Code `1`；無效參數回傳 `2`。
 
 ## 選擇執行模式
 
-- `--simulate` 使用 Core 模擬器，不連接硬體；會儲存產物的命令仍會在電腦寫入模擬檔案。
-- `--dry-run` 驗證並規劃支援的操作，不開啟儀器 Session，也不建立輸出檔案。
-  是否可用依命令而定。
-- 單次 Live 命令需要明確提供 `--resource` 或 `SCOPES_TOOL_RESOURCE`。
-  `--model` 不可取代偵測到的 Live 身分；模擬及規劃時則選擇已註冊的標準 Model ID。
+| 模式 | 使用方式與行為 |
+| --- | --- |
+| 模擬 | `--simulate` 使用 Core 模擬器，不連接硬體；會儲存產物的命令仍會在電腦寫入模擬檔案。 |
+| 規劃 | `--dry-run` 驗證並規劃支援的操作，不開啟儀器 Session，也不建立輸出檔案。 是否可用依命令而定。 |
+| 實機 | 單次 Live 命令需要明確提供 `--resource` 或 `SCOPES_TOOL_RESOURCE`。 `--model` 不可取代偵測到的 Live 身分；模擬及規劃時則選擇已註冊的標準 Model ID。 |
 
 先在無硬體環境操作：
 
@@ -108,10 +108,10 @@ $env:SCOPES_TOOL_RESOURCE = "<RESOURCE>"
 .\scopes-tool.exe trigger-edge --query --simulate --json
 ```
 
-Run、Stop、Single、Force Trigger、Autoscale、Setup Recall、輸出控制與設定命令
-可能改變前面板狀態。Autoscale 可改變通道、時基、觸發及顯示中的分析功能。
-確認可接受影響後再操作。一般清理不會自動執行 Reset、Preset、Autoscale、
-Setup Recall 或 Return-to-local。
+Run、Stop、Single、Force Trigger、Autoscale、Setup Recall、輸出控制與設定命令 可能改變前面板狀態。
+
+- Autoscale 可改變通道、時基、觸發及顯示中的分析功能。 確認可接受影響後再操作。
+- 一般清理不會自動執行 Reset、Preset、Autoscale、 Setup Recall 或 Return-to-local。
 
 `single` 啟動單次擷取等待；`single-wait` 另外提供有界限的觸發等待。
 `capture` 預設傳輸目前波形，只有明確指定才等待觸發。
@@ -125,10 +125,9 @@ Setup Recall 或 Return-to-local。
 請檢查無效量測 Sentinel 與儀器錯誤；原始數值看似正常並不足以證明量測有效。
 
 `capture` 儲存電腦端 CSV、Metadata，並可選擇繪圖。
-Tektronix 擷取使用 BYTE、已顯示的類比通道，最多要求 1000 點；`all` 包含隱藏通道，
-可能直接失敗，不會自動開啟通道。Tektronix 截圖格式依型號而異：TBS2074 為黑底 PNG、
-TDS2024B 為 BMP、TBS1052B 為透過 USBTMC 的 JPEG。
-選擇格式或選配功能前請查閱支援型號。
+
+- Tektronix 擷取使用 BYTE、已顯示的類比通道，最多要求 1000 點；`all` 包含隱藏通道， 可能直接失敗，不會自動開啟通道。
+- Tektronix 截圖格式依型號而異：TBS2074 為黑底 PNG、 TDS2024B 為 BMP、TBS1052B 為透過 USBTMC 的 JPEG。 選擇格式或選配功能前請查閱支援型號。
 
 `screenshot` 與 `capture` 將檔案取回電腦；`save-image`、`save-waveform`、
 `setup-save` 寫入儀器端儲存空間，不是電腦。
