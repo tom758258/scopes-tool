@@ -139,17 +139,16 @@ Command Workbench 提供：
   `channel-coupling`、`channel-probe`、`channel-bandwidth-limit`、`channel-impedance`、
   `channel-invert`、`channel-units`、`channel-vernier`、`channel-probe-skew`。
 - Display：`display-label`、`display-clear`、`display-persistence`、`display-intensity`。
-- Measurement：Single Measurement 組合 `measure` 與持續性的 `measure-window`，
-  使用標準 `channel` 與量測 Item；`phase`/`delay` 另需 `reference_channel`。
-  Multiple Measurements 依型號投影通道及選用通道對，Dry-run 用既有 Core Planner。
-  Front Panel Measurements 組合 `measure-install`、`measure-results`、`measure-show`、
-  `measure-clear`，每次安裝一個量測並管理顯示／Marker；亦可明確 `measure-menu`
-  開啟儀器 Measurement 頁。支援批次結果查詢時，安裝成功後更新結果；不支援查詢仍可安裝。
-  支援的 3000X/4000X 同工作區有 Advanced Measurement Statistics，Results Mode 固定 All：
-  獨立儀器統計顯示、Infinite 或 2..2000 最大次數、Relative Standard Deviation、Reset、
-  明確 Read Statistics 與儀器累積統計表。讀取為唯讀，成功回讀後才可 Apply，不自動輪詢，
-  不在瀏覽器計算。2000X 不提供此區。2000X/3000X Marker 永遠開啟，4000X 可顯示／隱藏。
-  `measure-source` Backend Helper 仍供既有 API，不在一般 Workbench 顯示。
+- Measurement：
+  - Single Measurement 組合 `measure` 與持續性的 `measure-window`， 使用標準 `channel` 與量測 Item；`phase`/`delay` 另需 `reference_channel`。
+  - Multiple Measurements 依型號投影通道及選用通道對，Dry-run 用既有 Core Planner。
+  - Front Panel Measurements 組合 `measure-install`、`measure-results`、`measure-show`、 `measure-clear`，每次安裝一個量測並管理顯示／Marker；亦可明確 `measure-menu` 開啟儀器 Measurement 頁。
+  - 支援批次結果查詢時，安裝成功後更新結果；不支援查詢仍可安裝。
+  - 支援的 3000X/4000X 同工作區有 Advanced Measurement Statistics，Results Mode 固定 All： 獨立儀器統計顯示、Infinite 或 2..2000 最大次數、Relative Standard Deviation、Reset、 明確 Read Statistics 與儀器累積統計表。
+  - 讀取為唯讀，成功回讀後才可 Apply，不自動輪詢， 不在瀏覽器計算。
+  - 2000X 不提供此區。
+  - 2000X/3000X Marker 永遠開啟，4000X 可顯示／隱藏。
+  - `measure-source` Backend Helper 仍供既有 API，不在一般 Workbench 顯示。
 - Capture：`screenshot`、`capture`。
 - Reference：以 `reference-save`、`reference-clear`、`reference-query` 組成 Reference
   Waveform；獨立 `reference-display` 控制槽位 1、2；另有 `reference-label` 與共用
@@ -194,9 +193,11 @@ Resource Scan 使用內部 `list-resources`；工作保留於 Result History，�
 ### Command Browser 分組
 
 Command Browser 第一層為 Category。有 Group Metadata 時顯示 Category → Group → Commands，
-否則 Category → Commands。Group 預設展開，可收合；狀態僅存目前頁面，重載後全部展開。
-篩選只作用於目前 Category，Group 有相符命令時暫時展開，清除篩選後恢復原收合狀態。
-選擇收合 Group 內命令時先展開該 Group。
+否則 Category → Commands。
+
+- Group 預設展開，可收合；狀態僅存目前頁面，重載後全部展開。
+- 篩選只作用於目前 Category，Group 有相符命令時暫時展開，清除篩選後恢復原收合狀態。
+- 選擇收合 Group 內命令時先展開該 Group。
 
 分組僅為呈現，不改 Core 語義、型號／能力限制或 Metadata 表單。
 下述專用編輯器使用既有 Group。
@@ -256,9 +257,12 @@ Reference Labels 為獨立工作區，以所選槽位操作 `reference-label`，
 ### Capture Monitor
 
 Capture Monitor 提供 Channel、Points、Format、有限 Count、相對間隔、Retention Points、
-**Save results to files**。執行前說明每通道有界限保留、溢位丟棄最舊完整擷取、
-Metric 涵蓋所有觀察 Sample，而圖與 CSV 僅涵蓋保留歷史；重複擷取不是連續時域波形。
-預設儲存，關閉則無主機流程產物。選擇／編輯只在瀏覽器被動進行，Run 透過共用前景受理提交一工作。
+**Save results to files**。
+
+- 執行前說明每通道有界限保留、溢位丟棄最舊完整擷取、
+  Metric 涵蓋所有觀察 Sample，而圖與 CSV 僅涵蓋保留歷史；重複擷取不是連續時域波形。
+- 預設儲存，關閉則無主機流程產物。
+- 選擇／編輯只在瀏覽器被動進行，Run 透過共用前景受理提交一工作。
 
 ### Generic Sequence
 

@@ -235,9 +235,10 @@ Core 在開啟 VISA 前拒絕未登記的後端／傳輸方式組合，儀器操
 --simulate-invalid-measurement CH2
 --simulate-display-off CH1
 ```
-`CH` 可為 `CH1` 或 `1`。Shape 支援 `sine`、`square`、`ramp`、`dc`、`noise`。
-內建 Preset 為 `noisy-sine`、`square-with-offset`、`phase-shifted-pair`、`dc-invalid-frequency`、`trigger-misaligned`。
-設定依序套用 Built-in Default、`--simulate-preset`、`--simulate-scenario`，最後是 `--simulate-signal` 與 Error Injection 等明確 CLI Override。Scenario File 只接受 JSON。
+
+- `CH` 可為 `CH1` 或 `1`。Shape 支援 `sine`、`square`、`ramp`、`dc`、`noise`。
+- 內建 Preset 為 `noisy-sine`、`square-with-offset`、`phase-shifted-pair`、`dc-invalid-frequency`、`trigger-misaligned`。
+- 設定依序套用 Built-in Default、`--simulate-preset`、`--simulate-scenario`，最後是 `--simulate-signal` 與 Error Injection 等明確 CLI Override。Scenario File 只接受 JSON。
 
 Agent 只有明確使用者授權後才可存取實機。單次命令明確 `--resource <RESOURCE>` 或
 `SCOPES_TOOL_RESOURCE` 即選擇該單一實機。Live Worker 仍需 `--live --resource`。
@@ -423,11 +424,12 @@ single-wait 送 `:SINGle` 後用既有有限 Operation Condition 等待。
 .\.venv\Scripts\scopes-tool.exe force-trigger --dry-run --json
 .\.venv\Scripts\scopes-tool.exe force-trigger --simulate --json --log-scpi
 ```
-`force-trigger` 是明確改狀態的 One-shot Action：先查 `*IDN?`，送 `:TRIGger:FORCe`，再做一次 `:SYSTem:ERRor?`。
-不 Arm Single、不等 Trigger/Acquisition Completion、不 Capture；不改 Timebase、Acquisition Points、Record Length、Acquisition Mode、Sample-rate Mode、Waveform Points/Format、Display、VISA Timeout、Trigger Source/Level/Slope/Sweep 或 Return-to-local。
-不能與 `capture`、`measure`、`doctor`、`smoke`、`acquisition-check`、`single`、`run`、`stop-acquisition`、`autoscale`、`setup-save`、`setup-recall` 合併。
-Worker `/command` 僅透過明確 `force-trigger` 與 `arguments: {}` 開放。
-Triggered Capture 整合只透過明確 `capture --wait-trigger` 選項；獨立命令不變。
+
+- `force-trigger` 是明確改狀態的 One-shot Action：先查 `*IDN?`，送 `:TRIGger:FORCe`，再做一次 `:SYSTem:ERRor?`。
+- 不 Arm Single、不等 Trigger/Acquisition Completion、不 Capture；不改 Timebase、Acquisition Points、Record Length、Acquisition Mode、Sample-rate Mode、Waveform Points/Format、Display、VISA Timeout、Trigger Source/Level/Slope/Sweep 或 Return-to-local。
+- 不能與 `capture`、`measure`、`doctor`、`smoke`、`acquisition-check`、`single`、`run`、`stop-acquisition`、`autoscale`、`setup-save`、`setup-recall` 合併。
+- Worker `/command` 僅透過明確 `force-trigger` 與 `arguments: {}` 開放。
+- Triggered Capture 整合只透過明確 `capture --wait-trigger` 選項；獨立命令不變。
 
 使用完整 Trigger Force 拼法以相容 DSO-X 4000X 韌體 07.20。
 
@@ -446,10 +448,11 @@ Worker 用法：
 .\.venv\Scripts\scopes-tool.exe acquisition --resource "$env:SCOPES_TOOL_RESOURCE" --type high_resolution --log-scpi
 .\.venv\Scripts\scopes-tool.exe acquisition --resource "$env:SCOPES_TOOL_RESOURCE" --type peak --log-scpi
 ```
-`acquisition` 先查 `*IDN?`，只送要求的 `:ACQuire:TYPE` 與選填 `:ACQuire:COUNt`，再做一次 `:SYSTem:ERRor?`。
-`--query` 讀 Type 與 Average Count。`--count` 僅 Average Mode，可用 2–65536；在開連線或改狀態 SCPI 前驗證，無效 Count 不改 Type。
-Type Alias 為 `norm`、`aver`、`avg`、`high-resolution`、`hresolution`、`hres`、`peak_detect`、`peak-detect`。
-不改 Timeout Default、Trigger Wait Strategy、Acquisition Mode、Run/Stop 或 Return-to-local。
+
+- `acquisition` 先查 `*IDN?`，只送要求的 `:ACQuire:TYPE` 與選填 `:ACQuire:COUNt`，再做一次 `:SYSTem:ERRor?`。
+- `--query` 讀 Type 與 Average Count。`--count` 僅 Average Mode，可用 2–65536；在開連線或改狀態 SCPI 前驗證，無效 Count 不改 Type。
+- Type Alias 為 `norm`、`aver`、`avg`、`high-resolution`、`hresolution`、`hres`、`peak_detect`、`peak-detect`。
+- 不改 Timeout Default、Trigger Wait Strategy、Acquisition Mode、Run/Stop 或 Return-to-local。
 
 查目前類比取樣率：
 
@@ -461,11 +464,12 @@ Type Alias 為 `norm`、`aver`、`avg`、`high-resolution`、`hresolution`、`hr
 ```powershell
 .\.venv\Scripts\scopes-tool.exe sample-rate --resource "$env:SCOPES_TOOL_RESOURCE" --query --maximum --log-scpi
 ```
-`sample-rate` 僅 Query，要求 `--query`。先查 `*IDN?`，再送 `:ACQuire:SRATe?`；提供 `--maximum` 時改送 `:ACQuire:SRATe? MAXimum`，最後做一次 `:SYSTem:ERRor?`。
-Readback 以 NR3 Number 解析，以 Hz 回報並保留 Raw。
-Maximum JSON 含 `query_kind: "maximum"`、`maximum_sample_rate_hz`。
-不改 Timebase、Acquisition Points、Record Length、Acquisition Mode、Sample-rate Auto/Manual、Waveform Points、Trigger、VISA Timeout 或 Return-to-local。
-Short Query Form 用於 DSO-X 4000X 韌體 07.20 相容性。
+
+- `sample-rate` 僅 Query，要求 `--query`。先查 `*IDN?`，再送 `:ACQuire:SRATe?`；提供 `--maximum` 時改送 `:ACQuire:SRATe? MAXimum`，最後做一次 `:SYSTem:ERRor?`。
+- Readback 以 NR3 Number 解析，以 Hz 回報並保留 Raw。
+- Maximum JSON 含 `query_kind: "maximum"`、`maximum_sample_rate_hz`。
+- 不改 Timebase、Acquisition Points、Record Length、Acquisition Mode、Sample-rate Auto/Manual、Waveform Points、Trigger、VISA Timeout 或 Return-to-local。
+- Short Query Form 用於 DSO-X 4000X 韌體 07.20 相容性。
 
 Worker 同樣要求明確唯讀意圖：
 
@@ -478,10 +482,11 @@ Worker 同樣要求明確唯讀意圖：
 ```powershell
 .\.venv\Scripts\scopes-tool.exe acquisition-points --query --resource "$env:SCOPES_TOOL_RESOURCE" --log-scpi
 ```
-`acquisition-points` 僅 Query，要求 `--query`。先查 `*IDN?`，送 `:ACQuire:POINts?`，再做一次 `:SYSTem:ERRor?`。
-回應解析為目前類比 Acquisition Points 整數並保留 Raw。
-不設定 Acquisition Points、Record Length、Acquisition Mode、Timebase、Sample-rate、Trigger、Waveform Format/Points、VISA Timeout 或 Return-to-local。
-`acquisition-points --query` 與控制傳輸 Point Count 的 `capture --points` 不同。
+
+- `acquisition-points` 僅 Query，要求 `--query`。先查 `*IDN?`，送 `:ACQuire:POINts?`，再做一次 `:SYSTem:ERRor?`。
+- 回應解析為目前類比 Acquisition Points 整數並保留 Raw。
+- 不設定 Acquisition Points、Record Length、Acquisition Mode、Timebase、Sample-rate、Trigger、Waveform Format/Points、VISA Timeout 或 Return-to-local。
+- `acquisition-points --query` 與控制傳輸 Point Count 的 `capture --points` 不同。
 
 Worker 同樣要求明確唯讀意圖：
 
@@ -493,10 +498,11 @@ Worker 同樣要求明確唯讀意圖：
 ```powershell
 .\.venv\Scripts\scopes-tool.exe record-length --query --resource "$env:SCOPES_TOOL_RESOURCE" --log-scpi
 ```
-`record-length` 僅 Query，要求 `--query`，限 4000X Profile。先查 `*IDN?`，送 `:ACQuire:RLENgth?`，再做一次 `:SYSTem:ERRor?`。
-2000X/3000X 在 Record-length SCPI 前回報 Unsupported。回應解析為目前類比 Record Length 整數並保留 Raw。
-不設定 Record Length、Acquisition Points/Mode、Timebase、Sample-rate、Trigger、Waveform Format/Points、VISA Timeout 或 Return-to-local。
-`record-length --query` 與控制傳輸 Points 的 `capture --points` 不同。
+
+- `record-length` 僅 Query，要求 `--query`，限 4000X Profile。先查 `*IDN?`，送 `:ACQuire:RLENgth?`，再做一次 `:SYSTem:ERRor?`。
+- 2000X/3000X 在 Record-length SCPI 前回報 Unsupported。回應解析為目前類比 Record Length 整數並保留 Raw。
+- 不設定 Record Length、Acquisition Points/Mode、Timebase、Sample-rate、Trigger、Waveform Format/Points、VISA Timeout 或 Return-to-local。
+- `record-length --query` 與控制傳輸 Points 的 `capture --points` 不同。
 
 Worker 同樣要求明確唯讀意圖：
 
@@ -512,12 +518,13 @@ Worker 同樣要求明確唯讀意圖：
 .\.venv\Scripts\scopes-tool.exe segmented-memory --disable --dry-run --json
 .\.venv\Scripts\scopes-tool.exe segmented-memory --resource "$env:SCOPES_TOOL_RESOURCE" --query --json --log-scpi
 ```
-segmented-memory 在註冊 Keysight 2000X/3000X/4000X 提供 Query、Enable/Count、Disable。
-只有 Segmented Mode 查設定／已取得 Count，已取得非零才查 Index/Time Tag。
-Enable 先查 `:ACQuire:TYPE?`，Average 在任何分段寫入前拒絕，再設 Mode/Count。
-2000X 2–250，3000X/4000X 2–1000，實際上限可能依記憶深度較低。
-Disable 只送 `:ACQuire:MODE RTIMe`，不重設 Count。不啟動擷取、取波形或輸出。
-可能需 SGM 選配／授權，能力不宣稱已安裝。
+
+- segmented-memory 在註冊 Keysight 2000X/3000X/4000X 提供 Query、Enable/Count、Disable。
+- 只有 Segmented Mode 查設定／已取得 Count，已取得非零才查 Index/Time Tag。
+- Enable 先查 `:ACQuire:TYPE?`，Average 在任何分段寫入前拒絕，再設 Mode/Count。
+- 2000X 2–250，3000X/4000X 2–1000，實際上限可能依記憶深度較低。
+- Disable 只送 `:ACQuire:MODE RTIMe`，不重設 Count。不啟動擷取、取波形或輸出。
+- 可能需 SGM 選配／授權，能力不宣稱已安裝。
 
 有限次 Segmented Capture，各 Segment 匯出主機 CSV：
 
@@ -558,10 +565,11 @@ Worker 僅接受下列精確 Arguments 物件：
 .\.venv\Scripts\scopes-tool.exe acquisition-check --simulate --json --model keysight-dsox4034a --output-dir .tmp_tests\acquisition_check
 .\.venv\Scripts\scopes-tool.exe acquisition-check --resource "$env:SCOPES_TOOL_RESOURCE" --json --log-scpi
 ```
-`acquisition-check` 執行驗證順序 `query -> normal -> average count 16 -> query -> high_resolution -> peak ->
-final query`；Capability 不支援的 Mode 記為 Skipped，不送儀器。
-預設將 `report.json`、`scpi.log` 寫入 `data/hardware_acquisition/YYYY-MM-DD-HH-mm-ss`，可用 `--output-dir` 指定。
-`--average-count N` 可覆寫預設 16。成功後刻意留在 `peak`，保持明確命令順序，避免隱藏 Restore Write。
+
+- `acquisition-check` 執行驗證順序 `query -> normal -> average count 16 -> query -> high_resolution -> peak ->
+  final query`；Capability 不支援的 Mode 記為 Skipped，不送儀器。
+- 預設將 `report.json`、`scpi.log` 寫入 `data/hardware_acquisition/YYYY-MM-DD-HH-mm-ss`，可用 `--output-dir` 指定。
+- `--average-count N` 可覆寫預設 16。成功後刻意留在 `peak`，保持明確命令順序，避免隱藏 Restore Write。
 
 ### 類比通道與 Label
 
@@ -638,11 +646,12 @@ Coupling 為 `ac`/`dc`；Probe Ratio 必須正有限；Bandwidth Limit 為每 Ch
 .\.venv\Scripts\scopes-tool.exe channel-probe-skew --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --seconds 1e-9 --log-scpi
 .\.venv\Scripts\scopes-tool.exe channel-probe-skew --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --query --log-scpi
 ```
-先查 `*IDN?`、依偵測 Model 驗證 Channel，只送要求的命令／Query，再做一次 `:SYSTem:ERRor?`。
-`channel-range --volts-full-scale` 必須正有限；`channel-probe-skew --seconds` 必須有限且在 `-100e-9..100e-9`。
-Units 為 `volt`/`amp`，Impedance 為 `one-meg`/`fifty`。
-設定 `fifty` 要在開 Backend 前明確給 `--allow-50-ohm`；只支援 DSO-X 3000X/4000X。
-2000X 僅 one-meg，即使給 `--allow-50-ohm`，偵測 2000X 後也會在 `*IDN?` 之後、`:CHANnel<n>:IMPedance FIFTy` 之前拒絕。
+
+- 先查 `*IDN?`、依偵測 Model 驗證 Channel，只送要求的命令／Query，再做一次 `:SYSTem:ERRor?`。
+- `channel-range --volts-full-scale` 必須正有限；`channel-probe-skew --seconds` 必須有限且在 `-100e-9..100e-9`。
+- Units 為 `volt`/`amp`，Impedance 為 `one-meg`/`fifty`。
+- 設定 `fifty` 要在開 Backend 前明確給 `--allow-50-ohm`；只支援 DSO-X 3000X/4000X。
+- 2000X 僅 one-meg，即使給 `--allow-50-ohm`，偵測 2000X 後也會在 `*IDN?` 之後、`:CHANnel<n>:IMPedance FIFTy` 之前拒絕。
 
 `channel-units --units amp` 把選定 Channel 垂直單位改為 Ampere；以 `--query` 讀回、`--units volt` 還原 Volt。
 
@@ -694,11 +703,13 @@ Persistence 接受 `minimum`、`infinite` 或 `0.1`–`60.0` 有限秒數；Inte
 .\.venv\Scripts\scopes-tool.exe annotation --resource "$env:SCOPES_TOOL_RESOURCE" --query --log-scpi
 .\.venv\Scripts\scopes-tool.exe annotation --resource "$env:SCOPES_TOOL_RESOURCE" --model keysight-dsox4024a --slot 2 --text "Run note" --x 10 --y 20 --log-scpi
 ```
-`annotation --query` 不能合用 Setter；非 Query 至少需一個 Setter/Action。
-`--clear` 送空文字，不能與 `--text` 合用。
-2000X/3000X 使用未編號 `:DISPlay:ANNotation`，不送／查 X/Y；JSON 仍含 `x: null`、`y: null`。
-4000X 使用 `:DISPlay:ANNotation<n>` Slot 1–10，先驗證 `--x`（0–800）與 `--y`（0–480）才送 `:X1Position`/`:Y1Position`，避免 Y 無效卻已寫 X。
-Background 為 `opaque`、`inverted`、`transparent`；Color 為 `ch1`、`ch2`、`ch3`、`ch4`、`dig`、`math`、`ref`、`marker`、`white`、`red`。
+
+- `annotation --query` 不能合用 Setter；非 Query 至少需一個 Setter/Action。
+- `--clear` 送空文字，不能與 `--text` 合用。
+- 2000X/3000X 使用未編號 `:DISPlay:ANNotation`，不送／查 X/Y；JSON 仍含 `x: null`、`y: null`。
+- 4000X 使用 `:DISPlay:ANNotation<n>` Slot 1–10，先驗證 `--x`（0–800）與 `--y`（0–480）才送 `:X1Position`/`:Y1Position`，避免 Y 無效卻已寫 X。
+- Background 為 `opaque`、`inverted`、`transparent`；Color 為 `ch1`、`ch2`、`ch3`、`ch4`、`dig`、`math`、`ref`、`marker`、`white`、`red`。
+
 Text 最多 254 個可列印 ASCII，不可含雙引號／控制字元。各種值形式不同：
 
 - CLI Alias：white、marker、transparent。
@@ -767,9 +778,10 @@ Alias 與未知欄位在 Enqueue、Artifact、Simulator/VISA Open 或 SCPI 前�
 .\.venv\Scripts\scopes-tool.exe trigger-edge-source --simulate --json --model keysight-dsox4024a --source line
 .\.venv\Scripts\scopes-tool.exe trigger-edge-source --simulate --json --model keysight-dsox4034a --query
 ```
-必須精確選一項：`--query`、`--source-channel <int>`、`--source external|line`。
-類比對應 `:TRIGger:EDGE:SOURce CHANnel<n>`；External 為 `:TRIGger:EDGE:SOURce EXTernal`；AC Line 為 `:TRIGger:EDGE:SOURce LINE`；Query 送 `:TRIGger:EDGE:SOURce?`。
-不送 `:TRIGger:MODE EDGE`，不改 Level、Slope、Coupling、Reject、Sweep、Noise Reject、HF Reject、Holdoff 或 Acquisition。
+
+- 必須精確選一項：`--query`、`--source-channel <int>`、`--source external|line`。
+- 類比對應 `:TRIGger:EDGE:SOURce CHANnel<n>`；External 為 `:TRIGger:EDGE:SOURce EXTernal`；AC Line 為 `:TRIGger:EDGE:SOURce LINE`；Query 送 `:TRIGger:EDGE:SOURce?`。
+- 不送 `:TRIGger:MODE EDGE`，不改 Level、Slope、Coupling、Reject、Sweep、Noise Reject、HF Reject、Holdoff 或 Acquisition。
 
 與組合 Source/Level/Slope 的 trigger-edge 不同。
 
@@ -823,10 +835,11 @@ External Trigger Range 與 External Edge Level 是獨立控制。
 .\.venv\Scripts\scopes-tool.exe external-trigger-range --dry-run --json --model keysight-dsox2004a --range-volts 8.0
 .\.venv\Scripts\scopes-tool.exe external-trigger-range --simulate --json --model keysight-dsox4034a --query
 ```
-只送 `:EXTernal:RANGe <range>` 或 `:EXTernal:RANGe?`；不查／改 `:EXTernal:PROBe`、Edge Source/Mode/Level 或 Acquisition。
-本地只驗證正有限值，不限制為 1.6/8 V。手冊記載 1:1 Probe 時 2000X/3000X 為 8 V，4000X 為 1.6/8 V。
-因不檢查 Probe Attenuation，實際 Model/Firmware/Probe/Hardware Range 由儀器與 Error Queue 決定。
-Simulator 僅驗證正有限值，不模擬全部 Model/Probe Range Rejection。
+
+- 只送 `:EXTernal:RANGe <range>` 或 `:EXTernal:RANGe?`；不查／改 `:EXTernal:PROBe`、Edge Source/Mode/Level 或 Acquisition。
+- 本地只驗證正有限值，不限制為 1.6/8 V。手冊記載 1:1 Probe 時 2000X/3000X 為 8 V，4000X 為 1.6/8 V。
+- 因不檢查 Probe Attenuation，實際 Model/Firmware/Probe/Hardware Range 由儀器與 Error Queue 決定。
+- Simulator 僅驗證正有限值，不模擬全部 Model/Probe Range Rejection。
 
 `trigger-edge-external-level` 精確接受一個 `--query` 或 `--level-volts <finite-number>`：
 
@@ -838,9 +851,9 @@ Simulator 僅驗證正有限值，不模擬全部 Model/Probe Range Rejection。
 不隱含 Source、不改 Source/Mode、不查／改 External Range，與類比 trigger-edge-level 分開。
 本地接受有限正／負／零，不查動態 Range、不 Clamp，由實機限制；兩命令均無 Alias。
 
-`external-trigger-range` Worker 為 `{"query":true}` 或 `{"range_volts":8.0}`；`trigger-edge-external-level` 為 `{"query":true}` 或 `{"level_volts":0.5}`。
-Worker 在 Enqueue、Artifact、Simulator/VISA Open 或 SCPI 前拒絕空 Arguments、`query: false`、混合操作、未知／Alias Key、Boolean、非數值／非有限值，以及零／負 External Range。
-DSOX2004A/DSOX3024A/DSOX4024A/DSOX4034A 保留既有 Analog/External 限制。
+- `external-trigger-range` Worker 為 `{"query":true}` 或 `{"range_volts":8.0}`；`trigger-edge-external-level` 為 `{"query":true}` 或 `{"level_volts":0.5}`。
+- Worker 在 Enqueue、Artifact、Simulator/VISA Open 或 SCPI 前拒絕空 Arguments、`query: false`、混合操作、未知／Alias Key、Boolean、非數值／非有限值，以及零／負 External Range。
+- DSOX2004A/DSOX3024A/DSOX4024A/DSOX4034A 保留既有 Analog/External 限制。
 
 External Input 提供三個共同 DSO-X 2000X/3000X/4000X 獨立命令。
 
@@ -880,10 +893,11 @@ External Input 提供三個共同 DSO-X 2000X/3000X/4000X 獨立命令。
 .\.venv\Scripts\scopes-tool.exe trigger-noise-reject --simulate --json --model keysight-dsox4024a --query
 .\.venv\Scripts\scopes-tool.exe trigger-hf-reject --simulate --json --model keysight-dsox4024a --enabled true
 ```
-`trigger-sweep` 使用 `:TRIGger:SWEep`，只接受 `--mode auto`/`--mode normal`；Query 送 `:TRIGger:SWEep?`，JSON 回報正規化 `mode` 與 `raw_value`。
-`trigger-noise-reject` 用 `:TRIGger:NREJect`，`trigger-hf-reject` 用 `:TRIGger:HFReject`。
-兩者只接受 `--enabled true`/`--enabled false`；Query 將 `0`/`1` 正規化為 Boolean `enabled` 並保留 `raw_value`。
-各命令拒絕 `--query` 與 Configure 混用，也拒絕非 Query 卻未提供 Configure 選項。
+
+- `trigger-sweep` 使用 `:TRIGger:SWEep`，只接受 `--mode auto`/`--mode normal`；Query 送 `:TRIGger:SWEep?`，JSON 回報正規化 `mode` 與 `raw_value`。
+- `trigger-noise-reject` 用 `:TRIGger:NREJect`，`trigger-hf-reject` 用 `:TRIGger:HFReject`。
+- 兩者只接受 `--enabled true`/`--enabled false`；Query 將 `0`/`1` 正規化為 Boolean `enabled` 並保留 `raw_value`。
+- 各命令拒絕 `--query` 與 Configure 混用，也拒絕非 Query 卻未提供 Configure 選項。
 
 明確單次寫入／Query，不改 Holdoff、不新增 Generic API，不 Run/Stop/Single/Force/Wait/Capture，
 不改 WebUI Runtime。
@@ -898,9 +912,10 @@ Worker 用法：
 .\.venv\Scripts\scopes-tool.exe send-command --port 8765 --command trigger-hf-reject --arguments-json "{\"query\":true}" --json
 .\.venv\Scripts\scopes-tool.exe send-command --port 8765 --command trigger-hf-reject --arguments-json "{\"enabled\":true}" --json
 ```
-`trigger-sweep` Worker 僅接受 `query` 或 `mode`；`trigger-noise-reject`/`trigger-hf-reject` 僅接受 `query` 或 `enabled`。
-`query` 必須精確 JSON `true`，`enabled` 必須 JSON Boolean。
-未知欄位與 `sweep`、`sweep_mode`、`trigger_sweep`、`noise_reject`、`nreject`、`nrej`、`state`、`on`、`enable`、`hf_reject`、`hfreject`、`high_frequency_reject` 等 Alias 在 Enqueue、Artifact、Simulator/VISA Open 或 SCPI 前拒絕。
+
+- `trigger-sweep` Worker 僅接受 `query` 或 `mode`；`trigger-noise-reject`/`trigger-hf-reject` 僅接受 `query` 或 `enabled`。
+- `query` 必須精確 JSON `true`，`enabled` 必須 JSON Boolean。
+- 未知欄位與 `sweep`、`sweep_mode`、`trigger_sweep`、`noise_reject`、`nreject`、`nrej`、`state`、`on`、`enable`、`hf_reject`、`hfreject`、`high_frequency_reject` 等 Alias 在 Enqueue、Artifact、Simulator/VISA Open 或 SCPI 前拒絕。
 
 設／查固定 Holdoff：
 
@@ -910,11 +925,12 @@ Worker 用法：
 .\.venv\Scripts\scopes-tool.exe trigger-holdoff --dry-run --json --model keysight-dsox4024a --seconds 1e-6
 .\.venv\Scripts\scopes-tool.exe trigger-holdoff --simulate --json --model keysight-dsox4024a --query
 ```
-`trigger-holdoff --seconds` 明確改狀態。
-4000X 先以 `:TRIGger:HOLDoff:RANDom OFF` 停用 Random Holdoff，再送 `:TRIGger:HOLDoff <seconds>`；2000X/3000X 只送 `:TRIGger:HOLDoff <seconds>`。
-TBS2074 用 `TRIGger:A:HOLDOff:TIMe`；B1 Tektronix 用 `TRIGger:MAIn:HOLDOff:VALue`。
-TBS2074 範圍 20 ns–8 s；TDS2024B/TBS1052B 500 ns–10 s；Keysight 40 ns–10 s。
-`doctor`、`smoke`、`acquisition-check` 從不執行 `trigger-holdoff`。
+
+- `trigger-holdoff --seconds` 明確改狀態。
+- 4000X 先以 `:TRIGger:HOLDoff:RANDom OFF` 停用 Random Holdoff，再送 `:TRIGger:HOLDoff <seconds>`；2000X/3000X 只送 `:TRIGger:HOLDoff <seconds>`。
+- TBS2074 用 `TRIGger:A:HOLDOff:TIMe`；B1 Tektronix 用 `TRIGger:MAIn:HOLDOff:VALue`。
+- TBS2074 範圍 20 ns–8 s；TDS2024B/TBS1052B 500 ns–10 s；Keysight 40 ns–10 s。
+- `doctor`、`smoke`、`acquisition-check` 從不執行 `trigger-holdoff`。
 
 `trigger-holdoff` Worker 僅接受 `{"query": true}` 或 `{"seconds": 0.000001}`。
 空 Arguments、`query: false`、Query+Seconds、String/Boolean/null Seconds、未知欄位、Holdoff Mode Alias 在 Enqueue、Artifact、Simulator/VISA Open 或 SCPI 前拒絕。
@@ -985,11 +1001,12 @@ Worker 用法：
 .\.venv\Scripts\scopes-tool.exe trigger-runt --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --polarity positive --qualifier greater-than --time-seconds 5e-6 --low-level-volts -0.25 --high-level-volts 0.75 --log-scpi
 .\.venv\Scripts\scopes-tool.exe trigger-runt --resource "$env:SCOPES_TOOL_RESOURCE" --query --log-scpi
 ```
-`trigger-runt` 使用 `:TRIGger:MODE RUNT`、`:TRIGger:RUNT:*` 與共用 `:TRIGger:LEVel:LOW/HIGH`。
-Configure 改狀態：選 Runt、設類比 Source、Low/High Threshold，再設 Polarity/Qualifier。
-Qualifier 為 `greater-than`、`less-than`、`none`；只有前兩者送 `:TRIGger:RUNT:TIME`，`none` 拒絕 `--time-seconds`。
-Query 先讀 Mode/Source/Polarity/Qualifier/Stored Time，再只對安全解析為 `CHAN<n>`/`CHANnel<n>` 的類比 Source 查 LOW/HIGH。
-非類比／未知 Source 保留 JSON，`channel`、`low_level_volts`、`high_level_volts` 為 `null`。
+
+- `trigger-runt` 使用 `:TRIGger:MODE RUNT`、`:TRIGger:RUNT:*` 與共用 `:TRIGger:LEVel:LOW/HIGH`。
+- Configure 改狀態：選 Runt、設類比 Source、Low/High Threshold，再設 Polarity/Qualifier。
+- Qualifier 為 `greater-than`、`less-than`、`none`；只有前兩者送 `:TRIGger:RUNT:TIME`，`none` 拒絕 `--time-seconds`。
+- Query 先讀 Mode/Source/Polarity/Qualifier/Stored Time，再只對安全解析為 `CHAN<n>`/`CHANnel<n>` 的類比 Source 查 LOW/HIGH。
+- 非類比／未知 Source 保留 JSON，`channel`、`low_level_volts`、`high_level_volts` 為 `null`。
 
 Set 僅類比，不 Run/Stop/Single/Force/Wait/Capture，也不支援 Generic Trigger、Transition、Pattern、
 Search、Waveform 或額外 WebUI Runtime 行為。
@@ -1008,10 +1025,11 @@ Worker 用法：
 .\.venv\Scripts\scopes-tool.exe trigger-transition --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --slope negative --qualifier less-than --time-seconds 2e-6 --low-level-volts -0.25 --high-level-volts 0.75 --log-scpi
 .\.venv\Scripts\scopes-tool.exe trigger-transition --resource "$env:SCOPES_TOOL_RESOURCE" --query --log-scpi
 ```
-`trigger-transition` 使用 `:TRIGger:MODE TRANsition`、`:TRIGger:TRANsition:*` 與共用 `:TRIGger:LEVel:LOW/HIGH`。
-Configure 改狀態：選 Mode、設類比 Source、Low/High，再設 Slope/Time/Qualifier。
-Slope 為 `positive`/`negative`，Qualifier 為 `greater-than`/`less-than`。
-`--time-seconds`、`--low-level-volts`、`--high-level-volts` 必填，Low 必須小於 High。
+
+- `trigger-transition` 使用 `:TRIGger:MODE TRANsition`、`:TRIGger:TRANsition:*` 與共用 `:TRIGger:LEVel:LOW/HIGH`。
+- Configure 改狀態：選 Mode、設類比 Source、Low/High，再設 Slope/Time/Qualifier。
+- Slope 為 `positive`/`negative`，Qualifier 為 `greater-than`/`less-than`。
+- `--time-seconds`、`--low-level-volts`、`--high-level-volts` 必填，Low 必須小於 High。
 
 Query 先讀 Mode、Source、Slope、Qualifier、Transition Time，再只對安全解析為 `CHAN<n>`/`CHANnel<n>` 的類比 Source 查 LOW/HIGH。
 非類比／未知 Source 保留 JSON，`channel`、`low_level_volts`、`high_level_volts` 為 `null`。
@@ -1032,10 +1050,11 @@ Worker 用法：
 .\.venv\Scripts\scopes-tool.exe trigger-delay --dry-run --json --model keysight-dsox4024a --query
 .\.venv\Scripts\scopes-tool.exe trigger-delay --simulate --json --query
 ```
-`trigger-delay` 用 `:TRIGger:MODE DELay` 與 `:TRIGger:DELay:*` 設／查 Keysight Edge Then Edge/Delay。
-Configure 改狀態、僅 DSO 類比：設 Arm Source/Slope、Delay Time、Nth Trigger Edge Count、Trigger Source/Slope。
-Slope 只有 `positive`/`negative`，拒絕 `pos`、`neg`、`rising`、`falling`、`either`、`alternate`。
-`--time-seconds` 為 `4e-9`–`10.0`，`--count` 為至少 `1` 的整數。
+
+- `trigger-delay` 用 `:TRIGger:MODE DELay` 與 `:TRIGger:DELay:*` 設／查 Keysight Edge Then Edge/Delay。
+- Configure 改狀態、僅 DSO 類比：設 Arm Source/Slope、Delay Time、Nth Trigger Edge Count、Trigger Source/Slope。
+- Slope 只有 `positive`/`negative`，拒絕 `pos`、`neg`、`rising`、`falling`、`either`、`alternate`。
+- `--time-seconds` 為 `4e-9`–`10.0`，`--count` 為至少 `1` 的整數。
 
 Query 讀
 `:TRIGger:MODE?`、`:TRIGger:DELay:ARM:SOURce?`、`:TRIGger:DELay:ARM:SLOPe?`、`:TRIGger:DELay:TDELay:TIME?`、`:TRIGger:DELay:TRIGger:COUNt?`、`:TRIGger:DELay:TRIGger:SOURce?`、`:TRIGger:DELay:TRIGger:SLOPe?`。
@@ -1095,9 +1114,10 @@ Worker 使用標準 Key `setup_time`、`hold_time`，對應 CLI `--setup-time`�
 .\.venv\Scripts\scopes-tool.exe trigger-edge-burst --dry-run --json --model keysight-dsox4024a --query
 .\.venv\Scripts\scopes-tool.exe trigger-edge-burst --simulate --json --query
 ```
-`trigger-edge-burst` 用 `:TRIGger:MODE EBURst`、`:TRIGger:EBURst:SOURce`、`:TRIGger:EBURst:SLOPe`、`:TRIGger:EBURst:COUNt`、`:TRIGger:EBURst:IDLE`。
-Configure 改狀態且限 DSO 類比，接受 `--source-channel`、`--slope positive|negative`、`--count`、`--idle-time`、選填 `--level-volts`。
-提供 `--level-volts` 才在 EBURst 欄位後送 `:TRIGger:EDGE:LEVel <level>, CHANnel<n>`；省略則不寫 Level。
+
+- `trigger-edge-burst` 用 `:TRIGger:MODE EBURst`、`:TRIGger:EBURst:SOURce`、`:TRIGger:EBURst:SLOPe`、`:TRIGger:EBURst:COUNt`、`:TRIGger:EBURst:IDLE`。
+- Configure 改狀態且限 DSO 類比，接受 `--source-channel`、`--slope positive|negative`、`--count`、`--idle-time`、選填 `--level-volts`。
+- 提供 `--level-volts` 才在 EBURst 欄位後送 `:TRIGger:EDGE:LEVel <level>, CHANnel<n>`；省略則不寫 Level。
 
 Query 讀 EBURst Mode/Source/Slope/Count/Idle；Source 安全解析為 `CHAN<n>`/`CHANnel<n>` 類比時才讀 Edge Level。
 Digital、`NONE`、未知 Source 保留 Raw，不因目前 Source 超出 Configure 子集而失敗。
@@ -1122,9 +1142,10 @@ Worker 僅接受 query、source_channel、slope、count、idle_time 與選填 le
 .\.venv\Scripts\scopes-tool.exe trigger-tv --dry-run --json --model keysight-dsox4024a --query
 .\.venv\Scripts\scopes-tool.exe trigger-tv --simulate --json --query
 ```
-`trigger-tv` 用 `:TRIGger:MODE TV`、`:TRIGger:TV:SOURce`、`:TRIGger:TV:STANdard`、`:TRIGger:TV:MODE`、選填 `:TRIGger:TV:LINE`、`:TRIGger:TV:POLarity` 設／查共同 Keysight TV Trigger。
-Configure 改狀態且限 DSO 類比，接受 `--source-channel`、`--standard ntsc|pal|palm|secam`、`--mode field1|field2|all-fields|all-lines|line-field1|line-field2|line-alternate`、`--polarity positive|negative`，`--line` 只在 Line Mode 選填。
-不含延伸 Video Standard、UDTV、3000X/4000X 專屬 `LINE` Mode、Digital/MSO、External、USB、NFC、Serial/Bus、Zone Trigger。
+
+- `trigger-tv` 用 `:TRIGger:MODE TV`、`:TRIGger:TV:SOURce`、`:TRIGger:TV:STANdard`、`:TRIGger:TV:MODE`、選填 `:TRIGger:TV:LINE`、`:TRIGger:TV:POLarity` 設／查共同 Keysight TV Trigger。
+- Configure 改狀態且限 DSO 類比，接受 `--source-channel`、`--standard ntsc|pal|palm|secam`、`--mode field1|field2|all-fields|all-lines|line-field1|line-field2|line-alternate`、`--polarity positive|negative`，`--line` 只在 Line Mode 選填。
+- 不含延伸 Video Standard、UDTV、3000X/4000X 專屬 `LINE` Mode、Digital/MSO、External、USB、NFC、Serial/Bus、Zone Trigger。
 
 Worker 用法：
 
@@ -1144,9 +1165,10 @@ Worker 僅接受 `query`、`source_channel`、`standard`、`mode`、`line`、`po
 .\.venv\Scripts\scopes-tool.exe trigger-pattern --dry-run --json --pattern XXX1
 .\.venv\Scripts\scopes-tool.exe trigger-pattern --simulate --json --query
 ```
-`trigger-pattern` 只開放 DSO 類比 ASCII Entered Pattern。Configure 改狀態，送 `:TRIGger:MODE PATTern`、`:TRIGger:PATTern:FORMat ASCii`、`:TRIGger:PATTern "<pattern>"`、`:TRIGger:PATTern:QUALifier ENTered`。
-Raw ASCII Pattern 只含 `0`、`1`、`X`，小寫轉大寫，長度符合選定 Profile 類比 Channel 數。
-空字串、空白、逗號、引號、`R`、`F`、`0x...` 或其他字元在開儀器前拒絕。
+
+- `trigger-pattern` 只開放 DSO 類比 ASCII Entered Pattern。Configure 改狀態，送 `:TRIGger:MODE PATTern`、`:TRIGger:PATTern:FORMat ASCii`、`:TRIGger:PATTern "<pattern>"`、`:TRIGger:PATTern:QUALifier ENTered`。
+- Raw ASCII Pattern 只含 `0`、`1`、`X`，小寫轉大寫，長度符合選定 Profile 類比 Channel 數。
+- 空字串、空白、逗號、引號、`R`、`F`、`0x...` 或其他字元在開儀器前拒絕。
 
 Query 讀 `:TRIGger:MODE?`、`:TRIGger:PATTern:FORMat?`、`:TRIGger:PATTern?`、`:TRIGger:PATTern:QUALifier?`。
 JSON 將 `ASC`/`ASCii` 正規化為 `ascii`、`HEX` 為 `hex`、`ENT`/`ENTered` 為 `entered`，保留 Raw Pattern Response、Edge-source、Edge Readback。
@@ -1201,12 +1223,13 @@ Worker 用法：
 .\.venv\Scripts\scopes-tool.exe measure-window --query --simulate --json
 .\.venv\Scripts\scopes-tool.exe measure-menu --simulate --json
 ```
-`measure-install` 設選定類比 Source，送一個非 Query `:MEASure` 安裝支援的簡單量測，不清原清單、不查值，不接受 Pair、參數化或 Power 量測。
-`measure-clear` 清已安裝畫面量測。`measure-menu` 開 Measurement 介面（2000X/3000X 為 `:SYSTem:MENU MEASure`，4000X 為 `:DISPlay:SIDebar MEASurements`）。
-`measure-show` 只接受 ON/Query，不開放 OFF，因共同 2000X/3000X 行為為量測標記固定顯示。
-`measure-source` 接受 Profile 驗證的一或兩個類比 Channel，不接受 Digital、Math/Function、Reference。
-`--source-channel <n>` 設 Source1，不一定清既有 Source2；後續 Query 可回 Source1 與保留 Source2，只要 Source1 相符且 Error Queue 乾淨即成功。
-需要明確雙 Source Default 時，同時使用 `--source-channel <n>`、`--source2-channel <m>`。Source2 主要用於 Delay/Phase 等雙來源量測。
+
+- `measure-install` 設選定類比 Source，送一個非 Query `:MEASure` 安裝支援的簡單量測，不清原清單、不查值，不接受 Pair、參數化或 Power 量測。
+- `measure-clear` 清已安裝畫面量測。`measure-menu` 開 Measurement 介面（2000X/3000X 為 `:SYSTem:MENU MEASure`，4000X 為 `:DISPlay:SIDebar MEASurements`）。
+- `measure-show` 只接受 ON/Query，不開放 OFF，因共同 2000X/3000X 行為為量測標記固定顯示。
+- `measure-source` 接受 Profile 驗證的一或兩個類比 Channel，不接受 Digital、Math/Function、Reference。
+- `--source-channel <n>` 設 Source1，不一定清既有 Source2；後續 Query 可回 Source1 與保留 Source2，只要 Source1 相符且 Error Queue 乾淨即成功。
+- 需要明確雙 Source Default 時，同時使用 `--source-channel <n>`、`--source2-channel <m>`。Source2 主要用於 Delay/Phase 等雙來源量測。
 
 `measure-window` 接受 `main`、`zoom`、`auto`、`gate`。
 `zoom` 要求儀器已顯示 Zoomed Timebase；未顯示時設定 `zoom` 可能回 `-221,"Settings conflict"`。
@@ -1227,11 +1250,12 @@ Worker 用法：
 .\.venv\Scripts\scopes-tool.exe dvm-current --query --simulate --json
 .\.venv\Scripts\scopes-tool.exe dvm-query --query --simulate --json
 ```
-公開 Mode 只有 `dc`、`dc-rms`、`ac-rms`，不接受 Alias/大寫。Boolean Configure 只用 `--enabled true|false`。
-DVM Source 是 Profile 驗證的類比 Channel。
-Current/Aggregate 保留 Raw；Sentinel 或非有限值回 `value: null`、`valid: false` 與 Reason，不造成程式崩潰。
-Aggregate `dvm-query` 另含 Source 的標準 Unit（`volt`/`amp`），獨立 `dvm-current` 不含 Unit Metadata。
-功能可能依 Option/License，Live Rejection 沿用正常儀器錯誤路徑。
+
+- 公開 Mode 只有 `dc`、`dc-rms`、`ac-rms`，不接受 Alias/大寫。Boolean Configure 只用 `--enabled true|false`。
+- DVM Source 是 Profile 驗證的類比 Channel。
+- Current/Aggregate 保留 Raw；Sentinel 或非有限值回 `value: null`、`valid: false` 與 Reason，不造成程式崩潰。
+- Aggregate `dvm-query` 另含 Source 的標準 Unit（`volt`/`amp`），獨立 `dvm-current` 不含 Unit Metadata。
+- 功能可能依 Option/License，Live Rejection 沿用正常儀器錯誤路徑。
 
 DVM 介面刻意不支援 `dvm-frequency`、`:DVM:FREQuency?`、`:DVM:MODE FREQuency`、獨立 `:COUNter` 子系統、Counter CLI 或 `:MEASure:COUNter`。
 
@@ -1253,8 +1277,8 @@ Worker 用相同標準值，Query 要求 `{"query": true}`。
 Function 僅小寫標準名稱，Phase 為 0–360（含）有限值；開 Session 前驗證 Profile Function Support。
 Aggregate `demo-query` 保留精確 Raw；未知 Function 回 `function: null`、`function_scpi: null`，Malformed Output/Phase 依正常錯誤處理失敗。
 
-共同 Core Function：`sine`、`noisy`、`phase`、`lf-sine`、`am`、`rf-burst`、`fm-burst`、`harmonics`、`coupling`、`ringing`、`single`、`clock`、`runt`、`transition`、`setup-hold`、`mso`、`burst`、`glitch`、`edge-then-edge`、`i2c`、`uart`、`spi`、`can`、`lin`。
-3000X/4000X 另有 `i2s`、`can-lin`、`flexray`、`arinc`、`mil`、`mil2`；其他 4000X 專屬 DEMO Function 排除於正式 Capability 外。
+- 共同 Core Function：`sine`、`noisy`、`phase`、`lf-sine`、`am`、`rf-burst`、`fm-burst`、`harmonics`、`coupling`、`ringing`、`single`、`clock`、`runt`、`transition`、`setup-hold`、`mso`、`burst`、`glitch`、`edge-then-edge`、`i2c`、`uart`、`spi`、`can`、`lin`。
+- 3000X/4000X 另有 `i2s`、`can-lin`、`flexray`、`arinc`、`mil`、`mil2`；其他 4000X 專屬 DEMO Function 排除於正式 Capability 外。
 
 Demo 是選配功能，使用正常的命令後錯誤檢查，與 WGEN 分開；不加入 WebUI Runtime 控制。
 
@@ -1270,14 +1294,15 @@ Demo 是選配功能，使用正常的命令後錯誤檢查，與 WGEN 分開；
 .\.venv\Scripts\scopes-tool.exe wgen-offset --volts 0 --simulate --json
 .\.venv\Scripts\scopes-tool.exe wgen-load --load one-meg --simulate --json
 ```
-每個 Focused Command 精確要求一個 Query/Configure。Settable Function 為 `sine`、`square`、`ramp`、`pulse`、`noise`、`dc`，Load 為 `one-meg`/`fifty`。
-Frequency/Amplitude/Offset 限制依 Series、Function、Load，以及 4000X Amplitude/Offset 的目前對應值。
-規劃／入列前驗證使用 Planning Model 的 Series Envelope；Live 在任何 SCPI Write 前依偵測 Identity 驗證。
-已知共同 Waveform 的 Live 驗證使用偵測 Model、目前 Waveform/Load，以及 4000X 需要的目前 Amplitude/Offset。
-未知／延伸 Waveform Readback 退回適用 Model/Load Envelope；4000X High-Z Amplitude/Offset Interaction Guard 仍適用，以儀器為準。
-因此規劃接受的值仍可能因目前 Function/Load/4000X 對應值而被 Live 拒絕。
-軟體只對明確 High-Z（`one-meg`）套 Interaction Protection，不推測 50 Ω Threshold。
-Aggregate `wgen-query` 個別查每欄並保留 Raw；未知／延伸 Function 回 `function: null`，保留 `function_raw`。
+
+- 每個 Focused Command 精確要求一個 Query/Configure。Settable Function 為 `sine`、`square`、`ramp`、`pulse`、`noise`、`dc`，Load 為 `one-meg`/`fifty`。
+- Frequency/Amplitude/Offset 限制依 Series、Function、Load，以及 4000X Amplitude/Offset 的目前對應值。
+- 規劃／入列前驗證使用 Planning Model 的 Series Envelope；Live 在任何 SCPI Write 前依偵測 Identity 驗證。
+- 已知共同 Waveform 的 Live 驗證使用偵測 Model、目前 Waveform/Load，以及 4000X 需要的目前 Amplitude/Offset。
+- 未知／延伸 Waveform Readback 退回適用 Model/Load Envelope；4000X High-Z Amplitude/Offset Interaction Guard 仍適用，以儀器為準。
+- 因此規劃接受的值仍可能因目前 Function/Load/4000X 對應值而被 Live 拒絕。
+- 軟體只對明確 High-Z（`one-meg`）套 Interaction Protection，不推測 50 Ω Threshold。
+- Aggregate `wgen-query` 個別查每欄並保留 Raw；未知／延伸 Function 回 `function: null`，保留 `function_raw`。
 
 2000X/3000X 用 `:WGEN`，4000X 用 Generator 1 的 `:WGEN1`。
 
@@ -1342,11 +1367,12 @@ Show 先讀 `MODE?`，保留 Raw Protocol Readback。可用性依 Capability/Lic
 
 .\.venv\Scripts\scopes-tool.exe serial-trigger-uart-show --bus 1
 ```
-標準 Type 為 `rx-start`、`rx-stop`、`rx-data`、`tx-start`、`tx-stop`、`tx-data`、`parity-error`。
-Data Trigger 要求 `equal`、`not-equal`、`greater-than`、`less-than`，以及 0–255 的 8-bit Unsigned `--data`。
-Bus 非 UART 時在寫 Criteria 前拒絕，不改 Decode、Serial Display、Bus Mode。
-成功後選對應 Serial Bus 為 Global Trigger Mode，不 Run/Single/Wait/Capture。
-不含 Burst、Idle、9-bit Alert/Data Comparison、Pattern Sequence 或其他 UART Extension。
+
+- 標準 Type 為 `rx-start`、`rx-stop`、`rx-data`、`tx-start`、`tx-stop`、`tx-data`、`parity-error`。
+- Data Trigger 要求 `equal`、`not-equal`、`greater-than`、`less-than`，以及 0–255 的 8-bit Unsigned `--data`。
+- Bus 非 UART 時在寫 Criteria 前拒絕，不改 Decode、Serial Display、Bus Mode。
+- 成功後選對應 Serial Bus 為 Global Trigger Mode，不 Run/Single/Wait/Capture。
+- 不含 Burst、Idle、9-bit Alert/Data Comparison、Pattern Sequence 或其他 UART Extension。
 
 I2C/SPI/CAN Trigger Configure 都先確認目標 Bus Protocol，不切換 Bus Mode、Display 或 Decode。
 先寫入所有 Criteria，再設定 Global Trigger Mode；不執行 Acquisition Action，不加入 4000X I2C 擴充或 CAN FD。
@@ -1415,9 +1441,10 @@ Display 為 `off`、`bus1`、`bus2`、`all`；2000X 不支援選 bus2，3000X/40
 .\.venv\Scripts\scopes-tool.exe reference-query --slot 1 --simulate --json
 .\.venv\Scripts\scopes-tool.exe reference-clear --slot 1 --simulate --json
 ```
-Reference 支援 Slot 1/2。`reference-save` 只接受類比 Source；`reference-display` 設／查 Display；`reference-label` 設／查 1–10 個可列印 ASCII（無雙引號）；`reference-query` 讀 Display/Label 並保留 JSON Raw。
-不支援 File-based `:SAVE:WMEMory`/`:RECall:WMEMory` 或 Reference Skew/Offset/Range/Scale。
-啟用一個 Slot 可能關另一個，是儀器互動而非失敗；Simulator 獨立記錄，不模擬此互動。
+
+- Reference 支援 Slot 1/2。`reference-save` 只接受類比 Source；`reference-display` 設／查 Display；`reference-label` 設／查 1–10 個可列印 ASCII（無雙引號）；`reference-query` 讀 Display/Label 並保留 JSON Raw。
+- 不支援 File-based `:SAVE:WMEMory`/`:RECall:WMEMory` 或 Reference Skew/Offset/Range/Scale。
+- 啟用一個 Slot 可能關另一個，是儀器互動而非失敗；Simulator 獨立記錄，不模擬此互動。
 
 管理 Search：
 
@@ -1465,11 +1492,12 @@ Capability Guard：2000X 只 `serial1`；3000X 為 `edge`、`glitch`、`runt`、
 .\.venv\Scripts\scopes-tool.exe save-waveform-length-max --query --simulate --json
 .\.venv\Scripts\scopes-tool.exe save-waveform --filename "\usb\wave.csv" --simulate --json
 ```
-可 Query 的命令精確要求 `--query` 或 Setting。
-Image 為 `png`、`bmp`、`bmp8`、`bmp24`，Palette 為 `color`/`grayscale`，Waveform 為 `ascii-xy`/`csv`/`binary`。
-選了另一 File-format Family 時，Query 可能回 Sentinel `NONE`，正規化為 `none`。
-Boolean 明確用 `true|false`；Waveform Length 為至少 100 的整數，上限依儀器／Model。
-`save-waveform-length-max` 僅 Query。
+
+- 可 Query 的命令精確要求 `--query` 或 Setting。
+- Image 為 `png`、`bmp`、`bmp8`、`bmp24`，Palette 為 `color`/`grayscale`，Waveform 為 `ascii-xy`/`csv`/`binary`。
+- 選了另一 File-format Family 時，Query 可能回 Sentinel `NONE`，正規化為 `none`。
+- Boolean 明確用 `true|false`；Waveform Length 為至少 100 的整數，上限依儀器／Model。
+- `save-waveform-length-max` 僅 Query。
 
 引號 SAVE String 必須可列印 ASCII，不含雙引號、Control、CR/LF、分號。
 
@@ -1532,10 +1560,11 @@ Boolean 明確用 `true|false`；Waveform Length 為至少 100 的整數，上�
 ```powershell
 .\.venv\Scripts\scopes-tool.exe measure-results --resource "$env:SCOPES_TOOL_RESOURCE" --json --log-scpi
 ```
-`measure-results` 唯讀，Identity Detection 後只送 `:MEASure:RESults?`，保留 Raw。
-一般 Label/Value 交錯回應填入 `items`，Statistics 的 `label,current,min,max,mean,stddev,count` 可填入 `statistics_items`；無效 Statistics Sentinel 為 null，不視為一般值。
-不清／安裝量測、不改 Source/Statistics Mode。只支援 3000X/4000X，2000X 使用個別 `measure`。
-此 Parser 與 Counter 或 `measure-counter` 無關。
+
+- `measure-results` 唯讀，Identity Detection 後只送 `:MEASure:RESults?`，保留 Raw。
+- 一般 Label/Value 交錯回應填入 `items`，Statistics 的 `label,current,min,max,mean,stddev,count` 可填入 `statistics_items`；無效 Statistics Sentinel 為 null，不視為一般值。
+- 不清／安裝量測、不改 Source/Statistics Mode。只支援 3000X/4000X，2000X 使用個別 `measure`。
+- 此 Parser 與 Counter 或 `measure-counter` 無關。
 
 獨立的 `measure` 命令只查詢一個值，不安裝或變更前面板量測清單。要新增真正的前面板量測，請使用 `measure-install`。
 
@@ -1569,8 +1598,9 @@ Boolean 明確用 `true|false`；Waveform Length 為至少 100 的整數，上�
 .\.venv\Scripts\scopes-tool.exe measure-sweep --resource "$env:SCOPES_TOOL_RESOURCE" --channel all --items vpp,frequency,period,vrms --json --log-scpi
 .\.venv\Scripts\scopes-tool.exe measure-sweep --resource "$env:SCOPES_TOOL_RESOURCE" --channel all --items vpp,frequency,period,vrms,rise_time,fall_time --pair 1:2 --pair-items phase,delay --json --log-scpi
 ```
-`measure-sweep` 預設 `--channel all` 與 `--items vpp,frequency,period,vrms`。可重複 `--channel` 指定 Channel，或使用 `--pair SRC:REF` 與 `--pair-items phase,delay` 量測 Channel Pair。
-每筆 Record 保留 Validity、Value、Unit、Raw Response、Reason、SCPI Command 與 System Error Result。無效 Sentinel 或單項 Query Error 不會中止掃描；全部完成後若存在無效或錯誤 Record，命令以非零結束。
+
+- `measure-sweep` 預設 `--channel all` 與 `--items vpp,frequency,period,vrms`。可重複 `--channel` 指定 Channel，或使用 `--pair SRC:REF` 與 `--pair-items phase,delay` 量測 Channel Pair。
+- 每筆 Record 保留 Validity、Value、Unit、Raw Response、Reason、SCPI Command 與 System Error Result。無效 Sentinel 或單項 Query Error 不會中止掃描；全部完成後若存在無效或錯誤 Record，命令以非零結束。
 
 ### 量測與擷取工作流程
 
@@ -1580,9 +1610,10 @@ Boolean 明確用 `true|false`；Waveform Length 為至少 100 的整數，上�
 .\.venv\Scripts\scopes-tool.exe measure-log --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --items vpp,frequency --count 10 --interval-seconds 1 --log-scpi
 .\.venv\Scripts\scopes-tool.exe measure-log --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --channel 2 --items vpp,frequency --pair 1:2 --pair-items phase --count 5 --output-dir data\measure_logs\ch1_ch2 --log-scpi
 ```
-`measure-log` 是有限、唯讀的量測記錄器，必須提供 `--count` 或 `--duration-seconds`，避免意外啟動無限記錄。
-預設 `--channel all`、`--items vpp,frequency`、`--pair-items phase,delay`、`--interval-seconds 1.0`；只有提供 `--pair SRC:REF` 才量測 Pair。
-命令開啟一個 Session、查詢 `*IDN?`、驗證 Channel/Item，再將 `measurements.csv`、`manifest.json`、`scpi.log` 寫入 `data/measure_logs/YYYY-MM-DD-HH-mm-ss`，或 `--output-dir` 指定位置。Output Directory 必須不存在或為空。
+
+- `measure-log` 是有限、唯讀的量測記錄器，必須提供 `--count` 或 `--duration-seconds`，避免意外啟動無限記錄。
+- 預設 `--channel all`、`--items vpp,frequency`、`--pair-items phase,delay`、`--interval-seconds 1.0`；只有提供 `--pair SRC:REF` 才量測 Pair。
+- 命令開啟一個 Session、查詢 `*IDN?`、驗證 Channel/Item，再將 `measurements.csv`、`manifest.json`、`scpi.log` 寫入 `data/measure_logs/YYYY-MM-DD-HH-mm-ss`，或 `--output-dir` 指定位置。Output Directory 必須不存在或為空。
 
 每個 CSV Row 包含 `timestamp_iso`、`elapsed_seconds`、每個要求量測的欄位；無效 Sentinel 或單項 Query Failure 寫為 `NaN`。
 
@@ -1597,10 +1628,11 @@ Boolean 明確用 `true|false`；Waveform Length 為至少 100 的整數，上�
 ```powershell
 .\.venv\Scripts\scopes-tool.exe measure-until --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --item vpp --operator gt --threshold 3.3 --timeout-seconds 600 --interval-seconds 1
 ```
-`measure-until` 查詢既有、非參數化的單 Channel 量測，不控制 Acquisition 或 Trigger 狀態。
-每次成功 Query 後執行一次 System Error Check，在回報前持久化。無效 Sentinel 寫為 `NaN`，不符合條件。
-符合條件且已提交的 Sample 成功結束；逾時未符合時以 Exit Code `1` 與 `condition_timeout` 結束。
-直接 CLI 的 Artifact 預設在 `data/measure_until/<timestamp>`。Dry-run 只顯示一個代表性 Measurement Query 與一次 `:SYSTem:ERRor?`，不開 VISA、不寫檔。參閱 [Core Integration](../core/integration.md#measure-until-condition-v1)。
+
+- `measure-until` 查詢既有、非參數化的單 Channel 量測，不控制 Acquisition 或 Trigger 狀態。
+- 每次成功 Query 後執行一次 System Error Check，在回報前持久化。無效 Sentinel 寫為 `NaN`，不符合條件。
+- 符合條件且已提交的 Sample 成功結束；逾時未符合時以 Exit Code `1` 與 `condition_timeout` 結束。
+- 直接 CLI 的 Artifact 預設在 `data/measure_until/<timestamp>`。Dry-run 只顯示一個代表性 Measurement Query 與一次 `:SYSTem:ERRor?`，不開 VISA、不寫檔。參閱 [Core Integration](../core/integration.md#measure-until-condition-v1)。
 
 儲存符合一個波形條件的確切 Acquisition：
 
@@ -1642,18 +1674,20 @@ Boolean 明確用 `true|false`；Waveform Length 為至少 100 的整數，上�
 ```powershell
 .\.venv\Scripts\scopes-tool.exe triggered-measure-loop --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --channel 2 --items vpp,frequency --pair 1:2 --pair-items phase --count 100 --trigger-timeout-seconds 5 --interval-seconds 0
 ```
-每個 Cycle 送 `Single`，透過既有 Trigger-wait 路徑等待 Acquisition 完成、查詢選定量測、檢查一次 Instrument Error Queue，並在回報 Progress 前持久化完整 Cycle。
-無效 Sentinel 寫為 `NaN`；Query、Transport、Parsing、System Error 或 Trigger Timeout 立即停止。
-預設將 `measurements.csv`、`manifest.json`、`scpi.log` 寫入 `data/triggered_measure_loops/<timestamp>`，直接 CLI 可指定 `--output-dir`。
-`--dry-run` 顯示一個代表性 Cycle，不開 VISA、不寫 Runtime Artifact。參閱 [Core Integration](../core/integration.md#triggered-measurement-loop-v1)。
+
+- 每個 Cycle 送 `Single`，透過既有 Trigger-wait 路徑等待 Acquisition 完成、查詢選定量測、檢查一次 Instrument Error Queue，並在回報 Progress 前持久化完整 Cycle。
+- 無效 Sentinel 寫為 `NaN`；Query、Transport、Parsing、System Error 或 Trigger Timeout 立即停止。
+- 預設將 `measurements.csv`、`manifest.json`、`scpi.log` 寫入 `data/triggered_measure_loops/<timestamp>`，直接 CLI 可指定 `--output-dir`。
+- `--dry-run` 顯示一個代表性 Cycle，不開 VISA、不寫 Runtime Artifact。參閱 [Core Integration](../core/integration.md#triggered-measurement-loop-v1)。
 
 執行有限的 Triggered Waveform Capture Series：
 
 ```powershell
 .\.venv\Scripts\scopes-tool.exe triggered-capture-series --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --points 1000 --format byte --count 10 --trigger-timeout-seconds 5 --interval-seconds 0
 ```
-每個 Cycle 送 `Single`，透過既有 Trigger-wait 路徑等待目前 Acquisition 完成、擷取指定 Waveform Channel、寫入 CSV/Metadata、檢查一次 Instrument Error Queue、提交 Manifest，最後回報 Progress。
-使用示波器既有 Trigger 設定，不設定或強制 Trigger。直接 CLI 預設 `data/triggered_capture_series/<timestamp>`；Dry-run 顯示一個代表性 Cycle，不開 VISA、不寫 Artifact。參閱 [Core Integration](../core/integration.md#triggered-capture-series-v1)。
+
+- 每個 Cycle 送 `Single`，透過既有 Trigger-wait 路徑等待目前 Acquisition 完成、擷取指定 Waveform Channel、寫入 CSV/Metadata、檢查一次 Instrument Error Queue、提交 Manifest，最後回報 Progress。
+- 使用示波器既有 Trigger 設定，不設定或強制 Trigger。直接 CLI 預設 `data/triggered_capture_series/<timestamp>`；Dry-run 顯示一個代表性 Cycle，不開 VISA、不寫 Artifact。參閱 [Core Integration](../core/integration.md#triggered-capture-series-v1)。
 
 ### Generic Sequence
 
@@ -1664,13 +1698,14 @@ Boolean 明確用 `true|false`；Waveform Length 為至少 100 的整數，上�
 .\.venv\Scripts\scopes-tool.exe sequence --simulate --file workflow.json --output-dir data\sequence-run
 .\.venv\Scripts\scopes-tool.exe sequence --resource "$env:SCOPES_TOOL_RESOURCE" --file workflow.json
 ```
-`sequence` 接受嚴格 JSON version 1，以正有限 `loop_count` 依序執行 `steps`。
-Action 為 `wait`、`single`、`wait-trigger`、`measure`、`capture`、`screenshot`、`cleanup`。
-文件接受 `1..255` 個 Step、`loop_count` `1..255`，最多 65,025 次 Step Execution；每個 Loop 合計最多 10 個 `capture`/`screenshot` Step，255 個 Loop 最多 2,550 次這類操作。這些是 Scopes Tool 產品限制，不是儀器硬體限制。
-`wait-trigger` 等待前一個 `single` 已啟動的 Acquisition，不另 Arm 或 Force Trigger。執行為單執行緒、遇錯立即停止，取消不自動執行 Cleanup。
-預設啟用儲存，每次 Runtime Run 寫入 `manifest.json`、`scpi.log`；Capture/Screenshot 使用固定 Loop/Step Path。
-使用 `--no-save`（`save_results=false`）不建立 Host Run Directory、Manifest 或 `scpi.log`，`files` 為空；文件含 `capture` 或 `screenshot` 時不能使用此模式。
-`--log-scpi` 仍只向 stderr 輸出診斷，停用儲存時不建立 Log File。Dry-run 驗證完整文件，不開 VISA、不寫 Runtime Artifact。完整公開 Schema/語義見 [Core Integration](../core/integration.md#generic-sequence-v1)。
+
+- `sequence` 接受嚴格 JSON version 1，以正有限 `loop_count` 依序執行 `steps`。
+- Action 為 `wait`、`single`、`wait-trigger`、`measure`、`capture`、`screenshot`、`cleanup`。
+- 文件接受 `1..255` 個 Step、`loop_count` `1..255`，最多 65,025 次 Step Execution；每個 Loop 合計最多 10 個 `capture`/`screenshot` Step，255 個 Loop 最多 2,550 次這類操作。這些是 Scopes Tool 產品限制，不是儀器硬體限制。
+- `wait-trigger` 等待前一個 `single` 已啟動的 Acquisition，不另 Arm 或 Force Trigger。執行為單執行緒、遇錯立即停止，取消不自動執行 Cleanup。
+- 預設啟用儲存，每次 Runtime Run 寫入 `manifest.json`、`scpi.log`；Capture/Screenshot 使用固定 Loop/Step Path。
+- 使用 `--no-save`（`save_results=false`）不建立 Host Run Directory、Manifest 或 `scpi.log`，`files` 為空；文件含 `capture` 或 `screenshot` 時不能使用此模式。
+- `--log-scpi` 仍只向 stderr 輸出診斷，停用儲存時不建立 Log File。Dry-run 驗證完整文件，不開 VISA、不寫 Runtime Artifact。完整公開 Schema/語義見 [Core Integration](../core/integration.md#generic-sequence-v1)。
 
 ### Smoke Check 與波形擷取
 
@@ -1679,12 +1714,13 @@ Action 為 `wait`、`single`、`wait-trigger`、`measure`、`capture`、`screens
 ```powershell
 .\.venv\Scripts\scopes-tool.exe smoke --resource "$env:SCOPES_TOOL_RESOURCE" --json --log-scpi
 ```
-`smoke` 將 `report.json`、`scpi.log`、`capture.csv`、`capture_meta.json`、`screen.png` 寫入 `data/hardware_smoke/YYYY-MM-DD-HH-mm-ss`；預設目錄已存在時附加 `-2`、`-3` 等。
-可用 `--output-dir DIR` 指定不存在或為空的目錄。預設流程取得 Doctor Snapshot、查 CH1 `vpp`/`vrms`、擷取 CH1 的 1000-point BYTE Waveform、擷取黑背景 Screenshot，最後做 System Error Check。
-Smoke Report 使用 Schema Version `2`；Capture CSV、Metadata 與巢狀 Capture Summary 保留選定 `vertical_unit`。
-Keysight 的無效量測 Sentinel 視為 Warning；Tektronix Smoke 的無效量測則失敗。
-Measurement Warning 540–549 只有在值有效且有限、完整 Status Cohort 僅含這些 Warning、且除了 Execution Bit 4 沒有其他 SESR Error Bit 時才接受；保留 Native Diagnostics。
-Capture、Screenshot、Backend、Output 或 System Error 失敗均以非零結束。
+
+- `smoke` 將 `report.json`、`scpi.log`、`capture.csv`、`capture_meta.json`、`screen.png` 寫入 `data/hardware_smoke/YYYY-MM-DD-HH-mm-ss`；預設目錄已存在時附加 `-2`、`-3` 等。
+- 可用 `--output-dir DIR` 指定不存在或為空的目錄。預設流程取得 Doctor Snapshot、查 CH1 `vpp`/`vrms`、擷取 CH1 的 1000-point BYTE Waveform、擷取黑背景 Screenshot，最後做 System Error Check。
+- Smoke Report 使用 Schema Version `2`；Capture CSV、Metadata 與巢狀 Capture Summary 保留選定 `vertical_unit`。
+- Keysight 的無效量測 Sentinel 視為 Warning；Tektronix Smoke 的無效量測則失敗。
+- Measurement Warning 540–549 只有在值有效且有限、完整 Status Cohort 僅含這些 Warning、且除了 Execution Bit 4 沒有其他 SESR Error Bit 時才接受；保留 Native Diagnostics。
+- Capture、Screenshot、Backend、Output 或 System Error 失敗均以非零結束。
 
 擷取 Waveform：
 
@@ -1699,20 +1735,21 @@ Capture、Screenshot、Backend、Output 或 System Error 失敗均以非零結�
 .\.venv\Scripts\scopes-tool.exe capture --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --points 1000 --wait-trigger --trigger-timeout-ms 5000 --trigger-poll-interval-ms 100 --log-scpi
 .\.venv\Scripts\scopes-tool.exe capture --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --points 1000 --wait-trigger --trigger-timeout-ms 5000 --force-trigger-on-timeout --log-scpi
 ```
-Capture 支援 BYTE/WORD 與要求 1000、5000、10000 Points，預設 BYTE。
-WORD 在讀取前設定 `:WAVeform:BYTeorder MSBFirst`、`:WAVeform:UNSigned ON`。Capability Flag 描述 Runtime 支援且有 Guard 的功能範圍。
-可重複 `--channel` 在同一 Session 依序擷取多個類比 Channel；`--channel all` 擷取偵測 Model Capability 的所有類比 Channel，不查詢或依 Display 過濾。
-多 Channel CSV 使用第一個 Channel 的 `time_s`，垂直欄位依要求順序，例如 `time_s,ch1_v,ch2_a`。Volt 後綴 `_v`，Amp 後綴 `_a`，同一 CSV 可混合垂直單位。
-`--channel all` 不能與明確 Channel Number 混用。重複或超出偵測 Capability 的 Channel 在 Waveform SCPI 前拒絕。
-各 Channel Time Axis 或 Sample Count 不符時會失敗，不寫入誤導的對齊 CSV。
-僅 `capture` 的 `--allow-time-axis-tolerance` 可容許少量跨 Channel Time-axis Drift，Sample Count 仍須相同；包含 CH1 時，每個非標準 Channel 在每個點與 CH1 的差距不得超過 CH1 Sample Interval 的一半。
-CSV 仍只寫標準 `time_s`，不內插、不重採樣。啟用此選項時 Metadata/`--json` 包含標準 Channel、允許最大差距與各 Channel 實測最大差距。
-省略 `--csv` 時使用 `UTC+8`，輸出 `data/YYYY-MM-DD-HH-mm-ss.csv`；提供 `--csv PATH` 時精確寫入該 Path。Metadata 預設在 CSV 旁以同 Stem 加 `_meta.json`。
-單 Channel Metadata 保留頂層 `channel`、`actual_points`，`vertical_unit` 為 `"V"` 或 `"A"`。
-多 Channel Metadata 頂層包含 IDN、Resource、Model、Series、Format、Requested Points；排序的 `channels` 含 Channel Number、`vertical_unit`、Actual Points、Preamble 及適用的 WORD Byte-order 欄位。
-Host 不做 Voltage/Current Conversion；Preamble Scaling 以選定 Channel Unit 解讀。
-命令做一次 `:SYSTem:ERRor?` 檢查，不改 VISA Timeout、Acquisition Mode、Waveform Point Mode 或 Return-to-local。
-CSV/Metadata 因其他程式開啟或目錄不可寫而無法寫入時，CLI 回報清楚的 `error:`，不顯示 Python Traceback。
+
+- Capture 支援 BYTE/WORD 與要求 1000、5000、10000 Points，預設 BYTE。
+- WORD 在讀取前設定 `:WAVeform:BYTeorder MSBFirst`、`:WAVeform:UNSigned ON`。Capability Flag 描述 Runtime 支援且有 Guard 的功能範圍。
+- 可重複 `--channel` 在同一 Session 依序擷取多個類比 Channel；`--channel all` 擷取偵測 Model Capability 的所有類比 Channel，不查詢或依 Display 過濾。
+- 多 Channel CSV 使用第一個 Channel 的 `time_s`，垂直欄位依要求順序，例如 `time_s,ch1_v,ch2_a`。Volt 後綴 `_v`，Amp 後綴 `_a`，同一 CSV 可混合垂直單位。
+- `--channel all` 不能與明確 Channel Number 混用。重複或超出偵測 Capability 的 Channel 在 Waveform SCPI 前拒絕。
+- 各 Channel Time Axis 或 Sample Count 不符時會失敗，不寫入誤導的對齊 CSV。
+- 僅 `capture` 的 `--allow-time-axis-tolerance` 可容許少量跨 Channel Time-axis Drift，Sample Count 仍須相同；包含 CH1 時，每個非標準 Channel 在每個點與 CH1 的差距不得超過 CH1 Sample Interval 的一半。
+- CSV 仍只寫標準 `time_s`，不內插、不重採樣。啟用此選項時 Metadata/`--json` 包含標準 Channel、允許最大差距與各 Channel 實測最大差距。
+- 省略 `--csv` 時使用 `UTC+8`，輸出 `data/YYYY-MM-DD-HH-mm-ss.csv`；提供 `--csv PATH` 時精確寫入該 Path。Metadata 預設在 CSV 旁以同 Stem 加 `_meta.json`。
+- 單 Channel Metadata 保留頂層 `channel`、`actual_points`，`vertical_unit` 為 `"V"` 或 `"A"`。
+- 多 Channel Metadata 頂層包含 IDN、Resource、Model、Series、Format、Requested Points；排序的 `channels` 含 Channel Number、`vertical_unit`、Actual Points、Preamble 及適用的 WORD Byte-order 欄位。
+- Host 不做 Voltage/Current Conversion；Preamble Scaling 以選定 Channel Unit 解讀。
+- 命令做一次 `:SYSTem:ERRor?` 檢查，不改 VISA Timeout、Acquisition Mode、Waveform Point Mode 或 Return-to-local。
+- CSV/Metadata 因其他程式開啟或目錄不可寫而無法寫入時，CLI 回報清楚的 `error:`，不顯示 Python Traceback。
 
 `capture --wait-trigger` 是明確改變狀態的 Triggered Capture：送 `:SINGle`，只輪詢 `:OPERegister:CONDition?` 後再讀
 Waveform。
@@ -1802,9 +1839,9 @@ Python Control Flow 中斷時盡力寫入 Status `interrupted` 的 Manifest，�
 `measure-stats --max-count` 接受 2–2000 的整數，使用儀器 `:MEASure:STATistics:MCOUnt` 設定。
 CLI 維持既有重建再查詢的流程；WebUI 提供獨立的儀器 Statistics 設定，不清除已安裝量測。
 
-`fft`、`math-display`、`math-vertical`、`math-operator`、`math-transform`、`math-filter`、`math-visualization`、`math-clear` 使用 Model 的儀器端 Math Function Layout。
-2000X/3000X 只有一個未編號的 `:FUNCtion` 子系統，要求 `--function 1`；4000X 使用 `:FUNCtion1`–`:FUNCtion4`，接受 `--function 1..4`。
-Global `math-composite-source` 只適用 2000X/3000X，不接受 `--function`。
+- `fft`、`math-display`、`math-vertical`、`math-operator`、`math-transform`、`math-filter`、`math-visualization`、`math-clear` 使用 Model 的儀器端 Math Function Layout。
+- 2000X/3000X 只有一個未編號的 `:FUNCtion` 子系統，要求 `--function 1`；4000X 使用 `:FUNCtion1`–`:FUNCtion4`，接受 `--function 1..4`。
+- Global `math-composite-source` 只適用 2000X/3000X，不接受 `--function`。
 
 `fft` 保留 2000X/3000X 的基本 Magnitude 行為，預設 `--fft-operation fft`；4000X 可用 `--fft-operation fft-phase` 選 FFT
 Phase。
@@ -1892,11 +1929,12 @@ Reference Waveform、Bus、Digital Source 仍不支援；License 可用性依 Li
 .\.venv\Scripts\scopes-tool.exe screenshot --resource "$env:SCOPES_TOOL_RESOURCE" --format bmp8bit --ink-saver false --palette grayscale --layout landscape --output data\screen-8bit.bmp --log-scpi
 .\.venv\Scripts\scopes-tool.exe screenshot --resource "$env:SCOPES_TOOL_RESOURCE" --query-hardcopy --json --log-scpi
 ```
-`screenshot` 先查 `*IDN?`，依要求背景設定 `:HARDcopy:INKSaver`，以 `:DISPlay:DATA? PNG, COLor` 讀目前畫面，還原 Ink Saver，最後做一次 `:SYSTem:ERRor?`。
-預設黑背景，符合示波器畫面；`--background white` 啟用反白 Hardcopy。
-省略 `--output` 時以 `UTC+8` 輸出 `data/YYYY-MM-DD-HH-mm-ss.png`。命令驗證 PNG Signature。
-影像較一般 Query 大，傳輸時暫設 VISA Timeout 10000 ms，完成後還原。
-不改 Acquisition、Trigger、Display、Default Timeout 或 Return-to-local。
+
+- `screenshot` 先查 `*IDN?`，依要求背景設定 `:HARDcopy:INKSaver`，以 `:DISPlay:DATA? PNG, COLor` 讀目前畫面，還原 Ink Saver，最後做一次 `:SYSTem:ERRor?`。
+- 預設黑背景，符合示波器畫面；`--background white` 啟用反白 Hardcopy。
+- 省略 `--output` 時以 `UTC+8` 輸出 `data/YYYY-MM-DD-HH-mm-ss.png`。命令驗證 PNG Signature。
+- 影像較一般 Query 大，傳輸時暫設 VISA Timeout 10000 ms，完成後還原。
+- 不改 Acquisition、Trigger、Display、Default Timeout 或 Return-to-local。
 
 4000X 的 `--format png|bmp|bmp8bit` 使用 `:HCOPY:SDUMp:DATA? <format>`，驗證 PNG/BMP Signature。
 
@@ -1981,10 +2019,10 @@ Run Directory 命名與 `-OutputRoot` 行為不變。
 
 ### Tektronix 實機驗收
 
-TBS2074 的 `cursor` 可選填 `--function`，五個值對應第一代 Tektronix TBS2000 Cursor Function：`off`、`screen`、`waveform`、`vbars`、`hbars`。
-明確 Function 優先；省略時依要求 Axis 沿用既有映射：僅 X 為 `vbars`、僅 Y 為 `hbars`、X+Y 為 `screen`。
-`off`/`waveform` 只切 Function，不要求 Source Channel 或 Position。
-`vbars` 只接受 X Position，`hbars` 只接受 Y Position；其他組合在寫儀器前拒絕。
+- TBS2074 的 `cursor` 可選填 `--function`，五個值對應第一代 Tektronix TBS2000 Cursor Function：`off`、`screen`、`waveform`、`vbars`、`hbars`。
+- 明確 Function 優先；省略時依要求 Axis 沿用既有映射：僅 X 為 `vbars`、僅 Y 為 `hbars`、X+Y 為 `screen`。
+- `off`/`waveform` 只切 Function，不要求 Source Channel 或 Position。
+- `vbars` 只接受 X Position，`hbars` 只接受 Y Position；其他組合在寫儀器前拒絕。
 
 Auto 實機驗證獨立執行，使用下述 `live-autoscale-check.ps1`。
 `live-cli-check.ps1` 不執行 Auto，也不接受 `-IncludeAutoscale`。
@@ -1997,10 +2035,11 @@ Auto 實機驗證獨立執行，使用下述 `live-autoscale-check.ps1`。
 .\scripts\live-cli-check.ps1 -Target tektronix-tbs2074 -Connection usb -Resource $env:SCOPES_TOOL_RESOURCE
 .\scripts\live-cli-check.ps1 -Target tektronix-tds2024b -Connection usb -Resource $env:SCOPES_TOOL_RESOURCE -Backend "@py"
 ```
-Hardware-free Core Profile Check 與 Simulated Identify 後，Runner 比對偵測的 Physical Identity 與 Target，不符時在改狀態 Case 前停止。
-標準 Case 查詢支援的狀態／設定，並在公開 CLI 有安全路徑時回寫目前值，不需其他 Action Switch。
-三個 Model 都執行 `run`、`stop-acquisition`、`single`、`force-trigger` 與 Natural/Timeout-force `single-wait`。
-Cleanup 要求 Stop 並檢查 Native Command Status，不獨立讀 Running/Stopped，也不還原原狀態。
+
+- Hardware-free Core Profile Check 與 Simulated Identify 後，Runner 比對偵測的 Physical Identity 與 Target，不符時在改狀態 Case 前停止。
+- 標準 Case 查詢支援的狀態／設定，並在公開 CLI 有安全路徑時回寫目前值，不需其他 Action Switch。
+- 三個 Model 都執行 `run`、`stop-acquisition`、`single`、`force-trigger` 與 Natural/Timeout-force `single-wait`。
+- Cleanup 要求 Stop 並檢查 Native Command Status，不獨立讀 Running/Stopped，也不還原原狀態。
 
 量測檢查在已顯示 CH1 上執行 Core `measurement_items` 每項，要求有效有限值與 Unit。
 
@@ -2080,11 +2119,12 @@ Hardware-free Preflight 與自動測試不是實機驗證；需在準備好的�
 # Retain detailed artifacts
 .\scripts\live-workflow-check.ps1 -Target tektronix-tds2024b -Connection usb -Resource $env:SCOPES_TOOL_RESOURCE -DebugArtifacts
 ```
-Runner 執行 Hardware-free Preflight、驗證偵測 Model，再等待 Enter 才執行 Acquisition Action。
-準備可見、穩定 CH1 Probe Comp Waveform 與可靠既有 Trigger。
-TBS1052B/TDS2024B 按 Enter 前另確認 Trigger View OFF、Display YT 而非 XY，且不在 Scan Mode；AUTO Trigger 使用快於 100 ms/div 的 Timebase 避免 Scan。
-涵蓋 `measure-sweep`、`measure-log`、`measure-until`（Match 與預期 Timeout）、`capture-batch`、`capture-until`、`capture-monitor`、`triggered-measure-loop`、`triggered-capture-series`、`sequence`。
-Sweep Item 依 Core Capability，所以 TDS2024B 省略 `vrms`，保留其餘 Case。
+
+- Runner 執行 Hardware-free Preflight、驗證偵測 Model，再等待 Enter 才執行 Acquisition Action。
+- 準備可見、穩定 CH1 Probe Comp Waveform 與可靠既有 Trigger。
+- TBS1052B/TDS2024B 按 Enter 前另確認 Trigger View OFF、Display YT 而非 XY，且不在 Scan Mode；AUTO Trigger 使用快於 100 ms/div 的 Timebase 避免 Scan。
+- 涵蓋 `measure-sweep`、`measure-log`、`measure-until`（Match 與預期 Timeout）、`capture-batch`、`capture-until`、`capture-monitor`、`triggered-measure-loop`、`triggered-capture-series`、`sequence`。
+- Sweep Item 依 Core Capability，所以 TDS2024B 省略 `vrms`，保留其餘 Case。
 
 Keysight 還原原 Running/Stopped 並驗證 Readback。
 
@@ -2194,18 +2234,19 @@ Serial Search/Trigger 只驗證 UART Configure/Query Readback，不 Run/Single/F
 
 ### 獨立 Auto Scale / AutoSet 實機驗證
 
-`scripts/live-autoscale-check.ps1` 要求一個精確註冊 Target、明確 VISA Resource，且有操作人員在儀器旁。
-USB 驗證接受 `keysight-dsox2004a`、`keysight-dsox3024a`、`keysight-dsox4024a`、`keysight-dsox4034a`、`tektronix-tbs2074`、`tektronix-tds2024b`、`tektronix-tbs1052b`。
-各註冊 Target 的驗證可選 USB/TCPIP 與相符 Resource。預設 System VISA；`-Backend "@py"` 選 PyVISA-py。
+- `scripts/live-autoscale-check.ps1` 要求一個精確註冊 Target、明確 VISA Resource，且有操作人員在儀器旁。
+- USB 驗證接受 `keysight-dsox2004a`、`keysight-dsox3024a`、`keysight-dsox4024a`、`keysight-dsox4034a`、`tektronix-tbs2074`、`tektronix-tds2024b`、`tektronix-tbs1052b`。
+- 各註冊 Target 的驗證可選 USB/TCPIP 與相符 Resource。預設 System VISA；`-Backend "@py"` 選 PyVISA-py。
 
 ```powershell
 .\scripts\live-autoscale-check.ps1 -Target keysight-dsox4034a -Connection usb -Resource $env:SCOPES_TOOL_RESOURCE
 .\scripts\live-autoscale-check.ps1 -Target tektronix-tbs2074 -Connection usb -Resource $env:SCOPES_TOOL_RESOURCE -Backend "@py"
 ```
-Runner 在硬體存取前解析 Resource Syntax，檢查 Simulated Identity 與 Dry-run/Simulate Basic Auto。
-接著驗證 Physical Identity 並顯示 Model-specific 英文警語。只有空白 Enter 確認；其他輸入在 Clear Status、Snapshot Query、Auto 前取消。
-準備合適穩定 CH1 Signal、匹配 Probe Attenuation，並移除所有輸入的未知／敏感 DUT Signal。
-Auto 可能誤認低頻、微弱、窄脈衝或不穩定訊號，並改變 Channel Display、Vertical、Horizontal、Trigger、Acquisition 及其他依 Model 而定的前面板狀態。
+
+- Runner 在硬體存取前解析 Resource Syntax，檢查 Simulated Identity 與 Dry-run/Simulate Basic Auto。
+- 接著驗證 Physical Identity 並顯示 Model-specific 英文警語。只有空白 Enter 確認；其他輸入在 Clear Status、Snapshot Query、Auto 前取消。
+- 準備合適穩定 CH1 Signal、匹配 Probe Attenuation，並移除所有輸入的未知／敏感 DUT Signal。
+- Auto 可能誤認低頻、微弱、窄脈衝或不穩定訊號，並改變 Channel Display、Vertical、Horizontal、Trigger、Acquisition 及其他依 Model 而定的前面板狀態。
 
 Keysight 用公開 `autoscale --source-channel 1`。
 
@@ -2226,6 +2267,6 @@ Edge Source/Slope 與 Analog Channel Level。
 - DSO-X 4034A Auto 可能讓 Save To 留在 `Please Select`；需要時重選 USB Destination。 直接在前面板 Auto Scale 也可能如此，不代表
   Scopes Tool SAVE 失敗。
 
-Console Result 包含實際 Auto Command、Fallback、Restore Result、限制與 PASS/FAIL/N/A 總數。
-獨立隱私保護報告存於 `.tmp_tests/live_autoscale_check/run_*/shareable/`；預設只保留 `report.json`、`summary.md`，`-DebugArtifacts` 另留 Private Raw 與詳細 Shareable Artifact。
-Private Artifact 必須保密。Hardware-free Check 不提供實機證據；即使整體通過，N/A CH1 仍不證明 Source Selection。
+- Console Result 包含實際 Auto Command、Fallback、Restore Result、限制與 PASS/FAIL/N/A 總數。
+- 獨立隱私保護報告存於 `.tmp_tests/live_autoscale_check/run_*/shareable/`；預設只保留 `report.json`、`summary.md`，`-DebugArtifacts` 另留 Private Raw 與詳細 Shareable Artifact。
+- Private Artifact 必須保密。Hardware-free Check 不提供實機證據；即使整體通過，N/A CH1 仍不證明 Source Selection。

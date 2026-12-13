@@ -184,30 +184,17 @@ The Command workbench exposes:
   `channel-probe-skew`
 - Display: `display-label`, `display-clear`, `display-persistence`,
   `display-intensity`
-- Measurement: Single Measurement combines `measure` with the persistent
-  `measure-window` setting. Single Measurement uses the canonical `channel`
-  field and canonical measurement item names; `phase` and `delay` also require
-  `reference_channel`. Multiple Measurements runs selected measurements across
-  model-projected analog channels and optional channel pairs, with Dry-run
-  using the existing Core planner. Front Panel Measurements combines
-  `measure-install`, `measure-results`, `measure-show`, and `measure-clear` for
-  installing one measurement at a time and managing the instrument's displayed
-  measurements and measurement markers. The same workspace also offers an
-  explicit action that opens the instrument Measurement page (`measure-menu`). A successful install refreshes the
-  displayed results when batch result queries are supported; installation
-  remains available on models without that query capability.
-  On capability-supported 3000X and 4000X models, the same workspace also
-  exposes Advanced Measurement Statistics with Results Mode fixed to All:
-  independent instrument statistics display, Infinite or 2..2000 maximum
-  count, relative standard deviation, reset, explicit Read statistics, and the
-  instrument-accumulated statistics table. Reading statistics is read-only, and Apply is
-  available after a successful readback. It does not poll automatically or
-  compute statistics in the browser. The 2000X profile does not expose this
-  section.
-  Measurement markers are always on for 2000X/3000X models; 4000X models
-  support showing or hiding them. The `measure-source`
-  backend helper remains available to existing API clients but is not shown in
-  the normal workbench.
+- Measurement:
+  - Single Measurement combines `measure` with the persistent `measure-window` setting. Single Measurement uses the canonical `channel` field and canonical measurement item names; `phase` and `delay` also require `reference_channel`.
+  - Multiple Measurements runs selected measurements across model-projected analog channels and optional channel pairs, with Dry-run using the existing Core planner.
+  - Front Panel Measurements combines `measure-install`, `measure-results`, `measure-show`, and `measure-clear` for installing one measurement at a time and managing the instrument's displayed measurements and measurement markers.
+  - The same workspace also offers an explicit action that opens the instrument Measurement page (`measure-menu`).
+  - A successful install refreshes the displayed results when batch result queries are supported; installation remains available on models without that query capability.
+  - On capability-supported 3000X and 4000X models, the same workspace also exposes Advanced Measurement Statistics with Results Mode fixed to All: independent instrument statistics display, Infinite or 2..2000 maximum count, relative standard deviation, reset, explicit Read statistics, and the instrument-accumulated statistics table.
+  - Reading statistics is read-only, and Apply is available after a successful readback. It does not poll automatically or compute statistics in the browser.
+  - The 2000X profile does not expose this section.
+  - Measurement markers are always on for 2000X/3000X models; 4000X models support showing or hiding them.
+  - The `measure-source` backend helper remains available to existing API clients but is not shown in the normal workbench.
 - Capture: `screenshot`, `capture`
 - Reference: a Reference waveform workspace over `reference-save`,
   `reference-clear`, and `reference-query`, a separate Reference waveform

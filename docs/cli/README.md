@@ -41,17 +41,20 @@ availability depends on the operation and model. Agents and automation should us
 real hardware access. JSON payloads include `schema_version: 2` and
 `timestamp_utc`.
 
-Scopes Worker uses Common schema `3` with `v3-only` compatibility and
-`multi_job` / `startup` execution. Manifest and ordinary CLI JSON retain schema
-`2`. The Manifest declares `common.async_jobs` version 1 and the optional
-`common.streaming` version 1. Ordinary Workers adopt only Async Jobs and
-retain their existing behavior. `scopes-tool worker --streaming --simulate
---model keysight-dsox4024a --format jsonl` enables a one-time deferred
-read-only numeric Measure Stream via the existing `POST /command`, followed
-by continuous multi-channel `sample` JSONL events; the command and payload
-are described in the [Worker contract](../contracts/scopes-worker-contract.md).
-Finite cycles or indefinite measurement until `POST /stop` are supported.
-There is no v2 fallback or Common job cancellation.
+- Scopes Worker uses Common schema `3` with `v3-only` compatibility and
+  `multi_job` / `startup` execution. Manifest and ordinary CLI JSON retain schema
+  `2`.
+- The Manifest declares `common.async_jobs` version 1 and the optional
+  `common.streaming` version 1.
+- Ordinary Workers adopt only Async Jobs and
+  retain their existing behavior.
+- `scopes-tool worker --streaming --simulate
+  --model keysight-dsox4024a --format jsonl` enables a one-time deferred
+  read-only numeric Measure Stream via the existing `POST /command`, followed
+  by continuous multi-channel `sample` JSONL events; the command and payload
+  are described in the [Worker contract](../contracts/scopes-worker-contract.md).
+- Finite cycles or indefinite measurement until `POST /stop` are supported.
+- There is no v2 fallback or Common job cancellation.
 
 Shared machine contracts remain at root:
 
@@ -809,15 +812,17 @@ directory:
 .\.venv\Scripts\scopes-tool.exe acquisition-check --resource "$env:SCOPES_TOOL_RESOURCE" --json --log-scpi
 ```
 
-`acquisition-check` evaluates the validation sequence
-`query -> normal -> average count 16 -> query -> high_resolution -> peak ->
-final query`; capability-unsupported modes are recorded as skipped rather than
-sent to the instrument. It writes `report.json` and `scpi.log` under
-`data/hardware_acquisition/YYYY-MM-DD-HH-mm-ss` unless `--output-dir` is
-supplied. Use `--average-count N` to override the default count of 16. The
-workflow intentionally leaves the instrument in `peak` acquisition mode after a
-successful run so the command sequence stays explicit and avoids a hidden
-restore write.
+- `acquisition-check` evaluates the validation sequence
+  `query -> normal -> average count 16 -> query -> high_resolution -> peak ->
+  final query`; capability-unsupported modes are recorded as skipped rather than
+  sent to the instrument.
+- It writes `report.json` and `scpi.log` under
+  `data/hardware_acquisition/YYYY-MM-DD-HH-mm-ss` unless `--output-dir` is
+  supplied.
+- Use `--average-count N` to override the default count of 16.
+- The workflow intentionally leaves the instrument in `peak` acquisition mode after a
+  successful run so the command sequence stays explicit and avoids a hidden
+  restore write.
 
 ### Analog channels and labels
 
@@ -990,19 +995,23 @@ Set, clear, or query display annotations:
 .\.venv\Scripts\scopes-tool.exe annotation --resource "$env:SCOPES_TOOL_RESOURCE" --model keysight-dsox4024a --slot 2 --text "Run note" --x 10 --y 20 --log-scpi
 ```
 
-`annotation --query` cannot be combined with setters. Non-query annotation
-commands require at least one setter/action. `--clear` sends an empty annotation
-text string and cannot be combined with `--text`. 2000X/3000X annotation uses
-the unindexed `:DISPlay:ANNotation` commands and does not send or query X/Y
-position; JSON query results still include `x: null` and `y: null`. 4000X uses
-indexed `:DISPlay:ANNotation<n>` slots from 1 through 10 and validates both `--x`
-(0 through 800) and `--y` (0 through 480) before sending any `:X1Position`/`:Y1Position`
-SCPI, ensuring an invalid y parameter fails fast without writing x. Annotation
-background values are `opaque`,
-`inverted`, and `transparent`; annotation color values are `ch1`, `ch2`,
-`ch3`, `ch4`, `dig`, `math`, `ref`, `marker`, `white`, and `red`.
-Annotation text accepts printable ASCII text up to 254 characters and must not
-contain double quotes or control characters.
+- `annotation --query` cannot be combined with setters. Non-query annotation
+  commands require at least one setter/action.
+- `--clear` sends an empty annotation
+  text string and cannot be combined with `--text`.
+- 2000X/3000X annotation uses
+  the unindexed `:DISPlay:ANNotation` commands and does not send or query X/Y
+  position; JSON query results still include `x: null` and `y: null`.
+- 4000X uses
+  indexed `:DISPlay:ANNotation<n>` slots from 1 through 10 and validates both `--x`
+  (0 through 800) and `--y` (0 through 480) before sending any `:X1Position`/`:Y1Position`
+  SCPI, ensuring an invalid y parameter fails fast without writing x.
+- Annotation background values are `opaque`,
+  `inverted`, and `transparent`; annotation color values are `ch1`, `ch2`,
+  `ch3`, `ch4`, `dig`, `math`, `ref`, `marker`, `white`, and `red`.
+- Annotation text accepts printable ASCII text up to 254 characters and must not
+  contain double quotes or control characters.
+
 Annotation value forms are distinct:
 
 - CLI input aliases: `white`, `marker`, and `transparent`.
@@ -3245,10 +3254,12 @@ original Edge source, slope, and analog channel levels when the original mode is
   needed. This can also occur when Auto Scale is run directly from the front panel and does not mean the
   Scopes Tool SAVE function failed.
 
-Console results include actual Auto commands, fallback, restore results,
-limitations, and PASS/FAIL/N/A totals. Independent privacy-protected reports are
-written under `.tmp_tests/live_autoscale_check/run_*/shareable/`. Default retention
-keeps only `report.json` and `summary.md`; `-DebugArtifacts` also retains private
-raw evidence and detailed shareable artifacts. Keep private artifacts private.
-A hardware-free check provides no real-instrument evidence; N/A CH1 results do
-not prove source selection even when the overall run passes.
+- Console results include actual Auto commands, fallback, restore results,
+  limitations, and PASS/FAIL/N/A totals.
+- Independent privacy-protected reports are
+  written under `.tmp_tests/live_autoscale_check/run_*/shareable/`.
+- Default retention
+  keeps only `report.json` and `summary.md`; `-DebugArtifacts` also retains private
+  raw evidence and detailed shareable artifacts. Keep private artifacts private.
+- A hardware-free check provides no real-instrument evidence; N/A CH1 results do
+  not prove source selection even when the overall run passes.
