@@ -133,10 +133,11 @@ Backend、Transport 及儀器已安裝選配。個別命令的參數請使用
 </tr>
 <tr>
 <td>實機</td>
-<td>單次 Live 命令需要明確提供 <code>--resource</code> 或 <code>SCOPES_TOOL_RESOURCE</code>。 <code>--model</code> 不可取代偵測到的 Live 身分；模擬及規劃時則選擇已註冊的標準 Model ID。</td>
+<td>單次 Live 命令需要明確提供 <code>--resource</code> 或 <code>SCOPES_TOOL_RESOURCE</code>。 <code>--model</code> 不可取代偵測到的 Live 身分。</td>
 </tr>
 </tbody>
 </table>
+<p>模擬及規劃時，<code>--model</code> 選擇已註冊的標準 Model ID。</p>
 <p>先在無硬體環境操作：</p>
 <pre><code class="language-powershell">.\scopes-tool.exe identify --simulate --json
 .\scopes-tool.exe capabilities --model tektronix-tbs2074 --json

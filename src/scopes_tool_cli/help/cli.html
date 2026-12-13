@@ -133,10 +133,11 @@ and its shared <code>_internal</code> directory together; do not copy only the e
 </tr>
 <tr>
 <td>Live</td>
-<td>A one-shot Live command requires your explicit <code>--resource</code> or <code>SCOPES_TOOL_RESOURCE</code>. <code>--model</code> cannot replace detected Live identity. In simulation and planning, it selects a registered canonical model ID.</td>
+<td>A one-shot Live command requires your explicit <code>--resource</code> or <code>SCOPES_TOOL_RESOURCE</code>. <code>--model</code> cannot replace detected Live identity.</td>
 </tr>
 </tbody>
 </table>
+<p>In simulation and planning, <code>--model</code> selects a registered canonical model ID.</p>
 <p>Start without hardware:</p>
 <pre><code class="language-powershell">.\scopes-tool.exe identify --simulate --json
 .\scopes-tool.exe capabilities --model tektronix-tbs2074 --json
