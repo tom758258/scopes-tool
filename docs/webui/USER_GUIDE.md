@@ -215,9 +215,12 @@ Doctor checks pre-existing status before its read-only snapshot and performs a f
 | Help fails to load | Keep the local server/Desktop running and verify the extracted installation is complete. |
 | Shutdown remains incomplete | Wait for VISA I/O and cleanup, then retry closing; review the warning. |
 
-WebUI is localhost-only and provides no remote access or authentication,
-multi-instrument sessions, WebSockets, general waveform streaming, or
-automatic Live Data polling. FFT and Advanced Math use metadata-driven forms;
-there are no dedicated editors for every Core feature. Use CLI or documented
-integration APIs for operations intentionally omitted from the UI. Before
-sharing logs or saved files, remove private resource addresses and serial numbers.
+- WebUI is localhost-only and provides no remote access or authentication,
+  multi-instrument sessions, WebSockets, general waveform streaming, or
+  automatic Live Data polling.
+- FFT and Advanced Math use metadata-driven forms;
+  there are no dedicated editors for every Core feature.
+- Use CLI or documented
+  integration APIs for operations intentionally omitted from the UI.
+- Before
+  sharing logs or saved files, remove private resource addresses and serial numbers.

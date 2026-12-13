@@ -457,11 +457,15 @@ Raw waveform points mode remains disabled.
 - Serial decode capability represents command-family availability, not the presence of an instrument
   license.
 
-Serial aggregate responses remain raw. Serial protocol configuration provides
-only basic UART, I2C, SPI, and CAN source/decode settings. Serial Lister adds
-global display/reference controls and host-side raw CSV export through
-`:LISTer:DATA?`; it does not support protocol-specific CSV
-parsing, or instrument-side `:SAVE:LISTer`. Serial Search provides
-protocol-specific UART, I2C, SPI, and CAN search controls after the matching
-Serial bus has been configured. Lister display selection `bus2` is unavailable
-on 2000X and available on 3000X/4000X; `all` remains valid on 2000X.
+- Serial aggregate responses remain raw.
+- Serial protocol configuration provides
+  only basic UART, I2C, SPI, and CAN source/decode settings.
+- Serial Lister adds
+  global display/reference controls and host-side raw CSV export through
+  `:LISTer:DATA?`; it does not support protocol-specific CSV
+  parsing, or instrument-side `:SAVE:LISTer`.
+- Serial Search provides
+  protocol-specific UART, I2C, SPI, and CAN search controls after the matching
+  Serial bus has been configured.
+- Lister display selection `bus2` is unavailable
+  on 2000X and available on 3000X/4000X; `all` remains valid on 2000X.

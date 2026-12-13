@@ -303,14 +303,15 @@ Dry-run 與模擬器輸出不代表 Live 支援。
 ### 擷取
 
 2000X、3000X、4000X Profile 支援 `normal`、`peak`、`average`、`high_resolution`。
-平均次數為包含 2 與 65536 的所有整數，依各系列 Programmer's Guide 的
-`:ACQuire:COUNt` 與 `:ACQuire:TYPE`：
-[2000 X-Series](https://www.keysight.com/ca/en/assets/9018-06893/programming-guides/9018-06893.pdf)、
-[3000 X-Series](https://www.keysight.com/us/en/assets/9018-06894/programming-guides/9018-06894.pdf)、
-[4000 X-Series](https://www.keysight.com/us/en/assets/9023-40025/miscellaneous/4k_X-Series_prog_guide.pdf)。
-不含已棄用的 1。這些是可程式化次數，不只前面板的 2 次方選項。
-既有 `average_counts` Tuple 與 JSON Array 列出完整範圍。
-Profile 描述型號支援；Segmented Acquisition 等組合仍由目前擷取設定與儀器錯誤決定。
+
+- 平均次數為包含 2 與 65536 的所有整數，依各系列 Programmer's Guide 的
+  `:ACQuire:COUNt` 與 `:ACQuire:TYPE`：
+  [2000 X-Series](https://www.keysight.com/ca/en/assets/9018-06893/programming-guides/9018-06893.pdf)、
+  [3000 X-Series](https://www.keysight.com/us/en/assets/9018-06894/programming-guides/9018-06894.pdf)、
+  [4000 X-Series](https://www.keysight.com/us/en/assets/9023-40025/miscellaneous/4k_X-Series_prog_guide.pdf)。
+- 不含已棄用的 1。這些是可程式化次數，不只前面板的 2 次方選項。
+- 既有 `average_counts` Tuple 與 JSON Array 列出完整範圍。
+- Profile 描述型號支援；Segmented Acquisition 等組合仍由目前擷取設定與儀器錯誤決定。
 
 <a id="instrument-side-math-matrix"></a>
 
@@ -397,8 +398,9 @@ Raw Waveform Points Mode 維持停用。
 - Segmented Capture 不連續擷取、不還原狀態、不停用 Segmented Mode、 不強制觸發、不合併 CSV，也不做儀器端 Save/Export。 Serial Decode
   能力代表命令族可用，不代表已安裝授權。
 
-Serial 彙總回應保留 Raw。協定設定僅提供基本 UART/I2C/SPI/CAN Source/Decode。
-Serial Lister 新增全域 Display/Reference 控制，透過 `:LISTer:DATA?` 匯出電腦端 Raw CSV；
-不解析協定專屬 CSV，也不支援儀器端 `:SAVE:LISTer`。
-Serial Search 在設定相符 Bus 後提供 UART/I2C/SPI/CAN 專屬搜尋控制。
-Lister `bus2` 在 2000X 不可用，3000X/4000X 可用；2000X 的 `all` 仍有效。
+- Serial 彙總回應保留 Raw。
+- 協定設定僅提供基本 UART/I2C/SPI/CAN Source/Decode。
+- Serial Lister 新增全域 Display/Reference 控制，透過 `:LISTer:DATA?` 匯出電腦端 Raw CSV；
+  不解析協定專屬 CSV，也不支援儀器端 `:SAVE:LISTer`。
+- Serial Search 在設定相符 Bus 後提供 UART/I2C/SPI/CAN 專屬搜尋控制。
+- Lister `bus2` 在 2000X 不可用，3000X/4000X 可用；2000X 的 `all` 仍有效。
