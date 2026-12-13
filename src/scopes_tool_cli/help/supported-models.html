@@ -1291,17 +1291,25 @@ selected Serial bus must be configured with the matching Serial command first.</
   documented command-family path but does not claim that the option is installed.</li>
 <li>Segmented capture does not perform continuous acquisition, restore state, disable segmented mode, force
   a trigger, merge CSVs, or perform instrument-side save/export.</li>
-<li>Serial decode capability represents command-family availability, not the presence of an instrument
-  license.</li>
+<li>
+<p>Serial decode capability represents command-family availability, not the presence of an instrument
+  license.</p>
+</li>
+<li>
+<p>Serial aggregate responses remain raw.</p>
+</li>
+<li>Serial protocol configuration provides
+  only basic UART, I2C, SPI, and CAN source/decode settings.</li>
+<li>Serial Lister adds
+  global display/reference controls and host-side raw CSV export through
+  <code>:LISTer:DATA?</code>; it does not support protocol-specific CSV
+  parsing, or instrument-side <code>:SAVE:LISTer</code>.</li>
+<li>Serial Search provides
+  protocol-specific UART, I2C, SPI, and CAN search controls after the matching
+  Serial bus has been configured.</li>
+<li>Lister display selection <code>bus2</code> is unavailable
+  on 2000X and available on 3000X/4000X; <code>all</code> remains valid on 2000X.</li>
 </ul>
-<p>Serial aggregate responses remain raw. Serial protocol configuration provides
-only basic UART, I2C, SPI, and CAN source/decode settings. Serial Lister adds
-global display/reference controls and host-side raw CSV export through
-<code>:LISTer:DATA?</code>; it does not support protocol-specific CSV
-parsing, or instrument-side <code>:SAVE:LISTer</code>. Serial Search provides
-protocol-specific UART, I2C, SPI, and CAN search controls after the matching
-Serial bus has been configured. Lister display selection <code>bus2</code> is unavailable
-on 2000X and available on 3000X/4000X; <code>all</code> remains valid on 2000X.</p>
   </main>
 
   <script>
