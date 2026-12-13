@@ -103,10 +103,11 @@
 Desktop 啟動 <code>Scopes Tool.exe</code>；瀏覽器 Launcher 啟動
 <code>scopes-tool-webui-launcher.exe</code>。已安裝的 Python 應用程式提供
 <code>scopes-tool-webui-launcher</code> 命令。</p>
-<p>瀏覽器 Launcher 啟動 Localhost Server，確認服務身分與就緒後開啟瀏覽器。
-未明確指定連接埠時，從 8025 開始最多嘗試 100 個連接埠；必要時可在 Launcher
-手動輸入。明確指定且已占用的連接埠會直接失敗，不自動改用其他連接埠。
-直接執行 <code>scopes-tool-webui</code> 的 Server 預設為 <code>127.0.0.1:8025</code>，不提供 Launcher 視窗。</p>
+<p>瀏覽器 Launcher 啟動 Localhost Server，確認服務身分與就緒後開啟瀏覽器。</p>
+<ul>
+<li>未明確指定連接埠時，從 8025 開始最多嘗試 100 個連接埠；必要時可在 Launcher 手動輸入。 明確指定且已占用的連接埠會直接失敗，不自動改用其他連接埠。</li>
+<li>直接執行 <code>scopes-tool-webui</code> 的 Server 預設為 <code>127.0.0.1:8025</code>，不提供 Launcher 視窗。</li>
+</ul>
 <p>關閉 Launcher 才會停止其 Server；只關閉瀏覽器分頁不會停止服務。
 關閉 Desktop 視窗會要求 Host 關閉；兩者都會等待工作與 Session 清理。
 若顯示 <strong>Shutdown incomplete</strong> 或清理警告，請保留應用程式，待操作完成後重試關閉。
@@ -184,11 +185,12 @@ Tektronix 波形擷取使用已顯示通道、BYTE，最多要求 1000 點，不
 有限次數、觸發逾時、保留上限與儲存選項。
 Capture Monitor 顯示有界限的滾動波形視窗及整個 Session 統計；連續擷取屬於獨立記錄，
 中間可能有空隙，並非連續即時波形串流。支援的流程可停用儲存；獨立擷取一定產生檔案。</p>
-<p>Generic Sequence 與 CLI 使用相同 Core 驗證。七個動作為 <code>wait</code>、<code>single</code>、
-<code>wait-trigger</code>、<code>measure</code>、<code>capture</code>、<code>screenshot</code>、<code>cleanup</code>，並受型號能力限制。
-設定 1–255 個步驟、1–255 次迴圈、最多 65,025 次步驟執行，每個迴圈最多
-10 個 capture/screenshot 步驟合計。在本地編輯後以 Run 提交為一個工作。
-無效文件會在執行前回報驗證錯誤。Sequence 不接受任意 SCPI Macro。</p>
+<p>Generic Sequence 與 CLI 使用相同 Core 驗證。</p>
+<ul>
+<li>七個動作為 <code>wait</code>、<code>single</code>、 <code>wait-trigger</code>、<code>measure</code>、<code>capture</code>、<code>screenshot</code>、<code>cleanup</code>，並受型號能力限制。</li>
+<li>設定 1–255 個步驟、1–255 次迴圈、最多 65,025 次步驟執行，每個迴圈最多 10 個 capture/screenshot 步驟合計。 在本地編輯後以 Run 提交為一個工作。
+  無效文件會在執行前回報驗證錯誤。 Sequence 不接受任意 SCPI Macro。</li>
+</ul>
 <h2 id="工作結果與停止">工作、結果與停止</h2>
 <p>Result History 顯示進度及 <code>queued</code>、<code>running</code>、<code>completed</code>、<code>failed</code>、<code>cancelled</code>。
 Workspace Result 顯示該命令及執行情境最近的成功結果，後續失敗不會清除它。
