@@ -72,13 +72,12 @@ Product Live 支援精確取決於偵測到的實體型號、VISA Transport 與 
 
 ## 能力摘要
 
-Tektronix Profile 僅允許下方型號支援章節記載的既有操作子集。三者皆支援 BYTE 波形擷取、
-型號專屬單來源量測、通道電壓 Offset、原生狀態工作流程、依能力限制的擷取檢查與清理，
-以及型號專屬 Sequence 子集。TBS2074 支援原生黑底 PNG 截圖、Smoke 流程及儀器端
-Setup／Reference／檔案儲存；TDS2024B 支援明確 BMP 截圖，TBS1052B 支援透過
-USBTMC 的明確 JPEG 截圖。TDS2024B 與 TBS1052B 不提供 Setup、Reference Memory
-或儀器端儲存公開操作。三者均不支援正規化的 `check-error`。
-Tek 工作流程狀態與 Keysight 正規化 System Error Queue 分開。
+Tektronix Profile 僅允許下方型號支援章節記載的既有操作子集。
+
+- 三者皆支援 BYTE 波形擷取、 型號專屬單來源量測、通道電壓 Offset、原生狀態工作流程、依能力限制的擷取檢查與清理， 以及型號專屬 Sequence 子集。
+- TBS2074 支援原生黑底 PNG 截圖、Smoke 流程及儀器端 Setup／Reference／檔案儲存；TDS2024B 支援明確 BMP 截圖，TBS1052B 支援透過 USBTMC 的明確
+  JPEG 截圖。 TDS2024B 與 TBS1052B 不提供 Setup、Reference Memory 或儀器端儲存公開操作。 三者均不支援正規化的 `check-error`。 Tek
+  工作流程狀態與 Keysight 正規化 System Error Queue 分開。
 
 模擬不能證明實機支援；這些型號也不提供訊號 Preset 或 System Error Queue 注入。
 
@@ -99,12 +98,14 @@ Driver 方法、模擬器回應、Capability Flag 或 WebUI 顯示設定均不�
 - **UNSUPPORTED**：無法提供必要語義或結果。必要回讀絕不以回傳 Setter 參數、
   虛構值或空字串冒充硬體狀態。
 
-公開驗證與手冊硬體限制均適用。支援的動作仍可能回報儀器錯誤、無可用波形、缺少儲存或逾時。
-TBS2074 的權威手冊為 Tektronix
-[TBS2000 Series Programmer Manual, 077-1149-02 Rev A](https://download.tek.com/manual/TBS2000-Series-Programmer-Manual-077-1149-02-Rev-A.pdf)；
-TDS2024B 與 TBS1052B 則為
-[TBS1000/B/EDU, TDS2000/B/C and related Series Programmer Manual, 077-0444-03 Rev B](https://download.tek.com/manual/TBS1000-B-EDU-TDS2000-B-C-TDS1000-B-C-EDU-TDS200-TPS2000-B-Programmer-077044403_RevB.pdf)。
-僅針對舊 TDS200 型號或 TDS2MM 模組記載的條件不適用於這些註冊型號。
+公開驗證與手冊硬體限制均適用。
+
+- 支援的動作仍可能回報儀器錯誤、無可用波形、缺少儲存或逾時。
+- TBS2074 的權威手冊為 Tektronix
+  [TBS2000 Series Programmer Manual, 077-1149-02 Rev A](https://download.tek.com/manual/TBS2000-Series-Programmer-Manual-077-1149-02-Rev-A.pdf)；
+  TDS2024B 與 TBS1052B 則為
+  [TBS1000/B/EDU, TDS2000/B/C and related Series Programmer Manual, 077-0444-03 Rev B](https://download.tek.com/manual/TBS1000-B-EDU-TDS2000-B-C-TDS1000-B-C-EDU-TDS200-TPS2000-B-Programmer-077044403_RevB.pdf)。
+- 僅針對舊 TDS200 型號或 TDS2MM 模組記載的條件不適用於這些註冊型號。
 
 Raw 欄位保留契約所需操作的實際儀器回應，回讀必須描述正在查詢的設定，而非相關設定。
 未識別或超出子集的儀器狀態不會正規化為支援值。
@@ -112,11 +113,12 @@ Raw 欄位保留契約所需操作的實際儀器回應，回讀必須描述正�
 產物編碼、檔名與 Adapter 行為仍屬既有公開契約。
 
 除非標示彙總、工作流程或主機功能，下表涵蓋原子動作及其既有 Query／Set 形式。
-僅呈現用途的編輯器繼承其組成操作：`acquisition-control`、`channel-scale-range`、
-`external-trigger-range-level`、`front-panel-measurements`、`reference-waveform`、
-`reference-labels`、`system-information`、`diagnostics`、`serial-decode`、
-`serial-trigger`、`serial-lister`。編輯器可顯示不可用欄位，但不啟用不支援動作；
-Adapter Alias 不會新增硬體功能。
+
+- 僅呈現用途的編輯器繼承其組成操作：`acquisition-control`、`channel-scale-range`、
+  `external-trigger-range-level`、`front-panel-measurements`、`reference-waveform`、
+  `reference-labels`、`system-information`、`diagnostics`、`serial-decode`、
+  `serial-trigger`、`serial-lister`。
+- 編輯器可顯示不可用欄位，但不啟用不支援動作； Adapter Alias 不會新增硬體功能。
 
 <a id="acquisition-timebase-and-channels"></a>
 
@@ -241,10 +243,10 @@ TDS2024B BMP 與 TBS1052B JPEG 擷取讀到 VISA End-of-message，驗證原生�
 暫時 10 秒逾時、Hardcopy Format、Port 及要求的 Ink-saver／背景設定即使失敗也還原。
 明確 Landscape/Portrait 與 Ink-saver 控制僅對應手冊 B1 控制，不虛構 Palette。
 
-TBS2074 PNG 擷取使用符合 TBS2000 8.3 規則的儀器暫存檔名，讀到 VISA End-of-message，
-在 `finally` 還原圖片格式與暫時 10 秒逾時，並嘗試刪除暫存檔。不改工作目錄或擷取狀態。
-16-bit 傳輸中填補的 8-bit 資料，以及較大的原生 Record Length，均不授權 WORD 擷取或
-要求 5000/10000 點擷取。
+TBS2074 PNG 擷取使用符合 TBS2000 8.3 規則的儀器暫存檔名，讀到 VISA End-of-message， 在 `finally` 還原圖片格式與暫時 10 秒逾時，並嘗試刪除暫存檔。
+
+- 不改工作目錄或擷取狀態。
+- 16-bit 傳輸中填補的 8-bit 資料，以及較大的原生 Record Length，均不授權 WORD 擷取或 要求 5000/10000 點擷取。
 
 <a id="system-diagnostics-workflows-and-host-functions"></a>
 
@@ -301,14 +303,15 @@ Dry-run 與模擬器輸出不代表 Live 支援。
 ### 擷取
 
 2000X、3000X、4000X Profile 支援 `normal`、`peak`、`average`、`high_resolution`。
-平均次數為包含 2 與 65536 的所有整數，依各系列 Programmer's Guide 的
-`:ACQuire:COUNt` 與 `:ACQuire:TYPE`：
-[2000 X-Series](https://www.keysight.com/ca/en/assets/9018-06893/programming-guides/9018-06893.pdf)、
-[3000 X-Series](https://www.keysight.com/us/en/assets/9018-06894/programming-guides/9018-06894.pdf)、
-[4000 X-Series](https://www.keysight.com/us/en/assets/9023-40025/miscellaneous/4k_X-Series_prog_guide.pdf)。
-不含已棄用的 1。這些是可程式化次數，不只前面板的 2 次方選項。
-既有 `average_counts` Tuple 與 JSON Array 列出完整範圍。
-Profile 描述型號支援；Segmented Acquisition 等組合仍由目前擷取設定與儀器錯誤決定。
+
+- 平均次數為包含 2 與 65536 的所有整數，依各系列 Programmer's Guide 的
+  `:ACQuire:COUNt` 與 `:ACQuire:TYPE`：
+  [2000 X-Series](https://www.keysight.com/ca/en/assets/9018-06893/programming-guides/9018-06893.pdf)、
+  [3000 X-Series](https://www.keysight.com/us/en/assets/9018-06894/programming-guides/9018-06894.pdf)、
+  [4000 X-Series](https://www.keysight.com/us/en/assets/9023-40025/miscellaneous/4k_X-Series_prog_guide.pdf)。
+- 不含已棄用的 1。這些是可程式化次數，不只前面板的 2 次方選項。
+- 既有 `average_counts` Tuple 與 JSON Array 列出完整範圍。
+- Profile 描述型號支援；Segmented Acquisition 等組合仍由目前擷取設定與儀器錯誤決定。
 
 <a id="instrument-side-math-matrix"></a>
 
@@ -387,16 +390,17 @@ Serial Search 提供 UART/I2C/SPI/CAN 專屬搜尋控制；2000X 支援 Bus 1，
 - 4000X Annotation 支援索引槽位 1–10 與 X/Y 位置。
 - 4000X 支援受限制的 `delay` 配對量測；2000X/3000X 因 Delay Query 依賴量測定義狀態，不公開此 Helper。
 
-Raw Waveform Points Mode 維持停用。已註冊 2000X/3000X/4000X Profile 可查詢 Segmented Memory、
-明確設定模式／次數，並執行有限次單通道 `segmented-capture`。
-手冊次數範圍：2000X 為 2–250，3000X/4000X 為 2–1000，實際最大值可能因記憶體深度更低。
-Segmented Memory 可能需要 SGM 選配／授權；Capability Flag 允許此手冊命令族路徑，
-不表示選配已安裝。Segmented Capture 不連續擷取、不還原狀態、不停用 Segmented Mode、
-不強制觸發、不合併 CSV，也不做儀器端 Save/Export。
-Serial Decode 能力代表命令族可用，不代表已安裝授權。
+Raw Waveform Points Mode 維持停用。
 
-Serial 彙總回應保留 Raw。協定設定僅提供基本 UART/I2C/SPI/CAN Source/Decode。
-Serial Lister 新增全域 Display/Reference 控制，透過 `:LISTer:DATA?` 匯出電腦端 Raw CSV；
-不解析協定專屬 CSV，也不支援儀器端 `:SAVE:LISTer`。
-Serial Search 在設定相符 Bus 後提供 UART/I2C/SPI/CAN 專屬搜尋控制。
-Lister `bus2` 在 2000X 不可用，3000X/4000X 可用；2000X 的 `all` 仍有效。
+- 已註冊 2000X/3000X/4000X Profile 可查詢 Segmented Memory、 明確設定模式／次數，並執行有限次單通道 `segmented-capture`。
+  手冊次數範圍：2000X 為 2–250，3000X/4000X 為 2–1000，實際最大值可能因記憶體深度更低。
+- Segmented Memory 可能需要 SGM 選配／授權；Capability Flag 允許此手冊命令族路徑， 不表示選配已安裝。
+- Segmented Capture 不連續擷取、不還原狀態、不停用 Segmented Mode、 不強制觸發、不合併 CSV，也不做儀器端 Save/Export。 Serial Decode
+  能力代表命令族可用，不代表已安裝授權。
+
+- Serial 彙總回應保留 Raw。
+- 協定設定僅提供基本 UART/I2C/SPI/CAN Source/Decode。
+- Serial Lister 新增全域 Display/Reference 控制，透過 `:LISTer:DATA?` 匯出電腦端 Raw CSV；
+  不解析協定專屬 CSV，也不支援儀器端 `:SAVE:LISTer`。
+- Serial Search 在設定相符 Bus 後提供 UART/I2C/SPI/CAN 專屬搜尋控制。
+- Lister `bus2` 在 2000X 不可用，3000X/4000X 可用；2000X 的 `all` 仍有效。

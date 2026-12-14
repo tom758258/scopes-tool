@@ -34,21 +34,21 @@ and its shared `_internal` directory together; do not copy only the executable.
 ```
 
 For a Python installation, replace `.\scopes-tool.exe` with `scopes-tool`.
-`user-guide` defaults to English and opens bundled local HTML in the system
-browser. It needs neither Internet access nor a running WebUI, and opens no
-instrument session. Missing Help or a browser launch failure reports an error
-on stderr and returns exit code `1`. Invalid arguments return `2`.
-Help follows the system color scheme when opened from the CLI.
+
+- `user-guide` defaults to English and opens bundled local HTML in the system browser. It needs neither
+  Internet access nor a running WebUI, and opens no instrument session.
+- Missing Help or a browser launch failure reports an error on stderr and returns exit code `1`. Invalid
+  arguments return `2`. Help follows the system color scheme when opened from the CLI.
 
 ## Choose an execution mode
 
-- `--simulate` executes against the Core simulator without hardware. Commands
-  that save artifacts still write simulated files on the computer.
-- `--dry-run` validates and plans supported operations without opening an
-  instrument session or creating output files. Availability is command-specific.
-- A one-shot Live command requires your explicit `--resource` or
-  `SCOPES_TOOL_RESOURCE`. `--model` cannot replace detected Live identity.
-  In simulation and planning, it selects a registered canonical model ID.
+| Mode | Usage and behavior |
+| --- | --- |
+| Simulate | `--simulate` executes against the Core simulator without hardware. Commands that save artifacts still write simulated files on the computer. |
+| Dry-run | `--dry-run` validates and plans supported operations without opening an instrument session or creating output files. Availability is command-specific. |
+| Live | A one-shot Live command requires your explicit `--resource` or `SCOPES_TOOL_RESOURCE`. `--model` cannot replace detected Live identity. |
+
+In simulation and planning, `--model` selects a registered canonical model ID.
 
 Start without hardware:
 
@@ -117,17 +117,20 @@ Use explicit queries before changing settings. For example:
 .\scopes-tool.exe trigger-edge --query --simulate --json
 ```
 
-Run, Stop, Single, Force Trigger, Autoscale, setup recall, output controls,
-and configuration setters can change front-panel state. Autoscale can change
-channels, timebase, trigger, and displayed analysis. Only request these actions
-when their effects are acceptable. No reset, preset, autoscale, setup recall,
-or return-to-local action runs automatically as ordinary cleanup.
+Run, Stop, Single, Force Trigger, Autoscale, setup recall, output controls, and configuration setters can
+change front-panel state.
+
+- Autoscale can change channels, timebase, trigger, and displayed analysis. Only request these actions
+  when their effects are acceptable.
+- No reset, preset, autoscale, setup recall, or return-to-local action runs automatically as ordinary
+  cleanup.
 
 `single` arms acquisition; `single-wait` adds bounded trigger waiting.
-`capture` transfers the current waveform unless trigger waiting is explicitly
-requested. A trigger timeout does not force a trigger unless the corresponding
-force-on-timeout option was explicitly selected. Do not assume an acquisition
-will be returned to its original run state by every command.
+
+- `capture` transfers the current waveform unless trigger waiting is explicitly requested.
+- A trigger timeout does not force a trigger unless the corresponding force-on-timeout option was
+  explicitly selected.
+- Do not assume an acquisition will be returned to its original run state by every command.
 
 ## Measurements, captures, and files
 
@@ -136,30 +139,33 @@ will be returned to its original run state by every command.
 configuration. Invalid measurement sentinels and instrument errors must be
 checked; a numeric-looking raw value is not sufficient evidence of validity.
 
-`capture` saves host CSV and metadata, with optional plots. Tektronix capture
-uses BYTE, displayed analog channels, and at most 1000 requested points; `all`
-includes hidden channels and can fail rather than enabling them. Tektronix
-screenshot formats are model-specific: TBS2074 PNG on black background,
-TDS2024B BMP, and TBS1052B JPEG over USBTMC. Consult Supported Models before
-selecting a format or optional feature.
+`capture` saves host CSV and metadata, with optional plots.
+
+- Tektronix capture uses BYTE, displayed analog channels, and at most 1000 requested points; `all`
+  includes hidden channels and can fail rather than enabling them.
+- Tektronix screenshot formats are model-specific: TBS2074 PNG on black background, TDS2024B BMP, and
+  TBS1052B JPEG over USBTMC.
+- Consult Supported Models before selecting a format or optional feature.
 
 `screenshot` and `capture` retrieve files to the computer. `save-image`,
 `save-waveform`, and `setup-save` target instrument-side storage, not the PC.
 Reference memory, DVM, WGEN, Math, FFT, Serial, Search, and segmented memory
 remain limited by the model and any required installed option.
 
-Finite workflows include `measure-log`, `measure-until`, `capture-batch`,
-`capture-until`, `capture-monitor`, `triggered-measure-loop`,
-`triggered-capture-series`, `segmented-capture`, and `sequence` where supported.
-Choose finite counts, timeouts, and output destinations. Some workflows offer
-`--no-save`; standalone `capture` always produces artifacts.
+Finite workflows include `measure-log`, `measure-until`, `capture-batch`, `capture-until`,
+`capture-monitor`, `triggered-measure-loop`, `triggered-capture-series`, `segmented-capture`, and
+`sequence` where supported.
 
-Generic Sequence supports `wait`, `single`, `wait-trigger`, `measure`,
-`capture`, `screenshot`, and `cleanup`, subject to model capabilities.
-Limits are 1–255 steps, 1–255 loops, 65,025 total step executions, and at most
-10 combined capture/screenshot steps per loop. It does not accept arbitrary
-SCPI. Cancellation is cooperative and blocking VISA I/O may delay completion;
-cancellation does not automatically run Safe Cleanup.
+- Choose finite counts, timeouts, and output destinations.
+- Some workflows offer `--no-save`; standalone `capture` always produces artifacts.
+
+Generic Sequence supports `wait`, `single`, `wait-trigger`, `measure`, `capture`, `screenshot`, and
+`cleanup`, subject to model capabilities.
+
+- Limits are 1–255 steps, 1–255 loops, 65,025 total step executions, and at most 10 combined
+  capture/screenshot steps per loop. It does not accept arbitrary SCPI.
+- Cancellation is cooperative and blocking VISA I/O may delay completion; cancellation does not
+  automatically run Safe Cleanup.
 
 ## Worker operation
 
@@ -179,21 +185,22 @@ In another terminal:
 .\scopes-tool.exe stop --port 8765 --json
 ```
 
-Live Workers require both `--live --resource <RESOURCE>` and the correct
-expected canonical `--model`. Mode, model, and resource are fixed at startup.
-An accepted command is queued, not completed: observe `job_finished` or the
-terminal `last_job`. Output-producing Worker jobs require explicit destinations.
-Stop cancels queued work and requests cooperative cancellation of active work;
-wait for cleanup and the final summary before treating shutdown as complete.
-Do not expose Worker or WebUI ports to untrusted networks.
+Live Workers require both `--live --resource <RESOURCE>` and the correct expected canonical `--model`.
 
-For optional read-only numeric Measure Streaming, start a separate Worker with
-`--streaming` (for example,
-`scopes-tool worker --simulate --model keysight-dsox4024a --streaming --format jsonl`).
-After any setup jobs finish, send the one-time `measure-stream-start` control via
-`POST /command`. It supports finite cycles or unlimited cycles until `POST /stop`;
-it does not stream waveforms, persist samples, or support restart/pause/resume.
-This opt-in mode is distinct from ordinary queued Async Jobs.
+- Mode, model, and resource are fixed at startup.
+- An accepted command is queued, not completed: observe `job_finished` or the terminal `last_job`.
+  Output-producing Worker jobs require explicit destinations.
+- Stop cancels queued work and requests cooperative cancellation of active work; wait for cleanup and the
+  final summary before treating shutdown as complete. Do not expose Worker or WebUI ports to untrusted
+  networks.
+
+For optional read-only numeric Measure Streaming, start a separate Worker with `--streaming` (for
+example, `scopes-tool worker --simulate --model keysight-dsox4024a --streaming --format jsonl`).
+
+- After any setup jobs finish, send the one-time `measure-stream-start` control via `POST /command`. It
+  supports finite cycles or unlimited cycles until `POST /stop`; it does not stream waveforms, persist
+  samples, or support restart/pause/resume.
+- This opt-in mode is distinct from ordinary queued Async Jobs.
 
 ## Errors and troubleshooting
 
@@ -207,13 +214,15 @@ This opt-in mode is distinct from ordinary queued Async Jobs.
 | Help does not open | Read stderr, open the reported HTML manually, or repair the installation if files are missing. |
 | Stop takes time | VISA I/O is not forcibly interrupted; allow operation-specific timeouts and session cleanup to finish. |
 
-Use `--json` for commands that support it. Machine stdout contains structured
-JSON/JSONL only; `--log-scpi` writes diagnostics to stderr. Check process return
-code, `ok`, and command-specific status. One-shot instrument errors generally
-return `1`; parser usage errors return `2`, and identity mismatch in one-shot
-JSON returns `3`. Worker clients use `2` for validation and `3` for runtime,
-connection, and admission failures. Do not infer job success from admission.
-`user-guide` is a local text-mode utility and does not accept `--json`.
+Use `--json` for commands that support it.
+
+- Machine stdout contains structured JSON/JSONL only; `--log-scpi` writes diagnostics to stderr. Check
+  process return code, `ok`, and command-specific status.
+- One-shot instrument errors generally return `1`; parser usage errors return `2`, and identity mismatch
+  in one-shot JSON returns `3`.
+- Worker clients use `2` for validation and `3` for runtime, connection, and admission failures. Do not
+  infer job success from admission.
+- `user-guide` is a local text-mode utility and does not accept `--json`.
 
 `doctor` reads status before its snapshot and can consume an error entry;
 `smoke` performs measurements, capture, screenshot, and status checks and may

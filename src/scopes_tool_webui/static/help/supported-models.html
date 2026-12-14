@@ -199,30 +199,33 @@ The following connections are Product-open for supported Core operations:</p>
 </tr>
 </tbody>
 </table>
-<p>USB through <code>@py</code> is not Product-open for any model. Only the approved
-model/transport/backend pairs above are Product-open; GPIB, ASRL, Bluetooth
-(<code>@bt</code>), and explicit custom VISA backends are not Product-open. The default
-or <code>system_visa</code> selector explicitly loads and verifies an installed IVI VISA
-runtime and does not fall back to <code>@py</code>. An explicit <code>@ivi</code> selector is
-classified as custom; use the default System VISA selector instead.</p>
+<p>USB through <code>@py</code> is not Product-open for any model.</p>
+<ul>
+<li>Only the approved model/transport/backend pairs above are Product-open; GPIB, ASRL, Bluetooth (<code>@bt</code>),
+  and explicit custom VISA backends are not Product-open.</li>
+<li>The default or <code>system_visa</code> selector explicitly loads and verifies an installed IVI VISA runtime and
+  does not fall back to <code>@py</code>.</li>
+<li>An explicit <code>@ivi</code> selector is classified as custom; use the default System VISA selector instead.</li>
+</ul>
 <p>Capabilities, parameter limits, installed options, and native instrument status
 continue to determine which operations are available inside an approved
 connection. An open connection does not automatically enable an option-dependent
 or otherwise unsupported command. Simulation and dry-run do not open real
 VISA sessions.</p>
 <h2 id="capability-summary">Capability Summary</h2>
-<p>The Tektronix profiles admit only the existing operation subsets documented
-in the Tektronix model-support section below. All three support BYTE waveform
-capture, model-specific single-source measurements, voltage channel offsets,
-native-status workflows,
-capability-driven acquisition checks and cleanup, and a model-specific sequence
-subset. TBS2074 supports native PNG screenshots with black background and the
-Smoke workflow and instrument-side setup/reference/file storage;
-TDS2024B supports explicit BMP screenshots and TBS1052B supports explicit JPEG
-screenshots over USBTMC. Setup, reference memory, and instrument-side storage
-are not public operations on TDS2024B or TBS1052B. Normalized <code>check-error</code> is
-unsupported on all three. Tek workflow status remains separate from the
-normalized Keysight system-error queue.</p>
+<p>The Tektronix profiles admit only the existing operation subsets documented in the Tektronix
+model-support section below.</p>
+<ul>
+<li>All three support BYTE waveform capture, model-specific single-source measurements, voltage channel
+  offsets, native-status workflows, capability-driven acquisition checks and cleanup, and a
+  model-specific sequence subset.</li>
+<li>TBS2074 supports native PNG screenshots with black background and the Smoke workflow and
+  instrument-side setup/reference/file storage; TDS2024B supports explicit BMP screenshots and TBS1052B
+  supports explicit JPEG screenshots over USBTMC.</li>
+<li>Setup, reference memory, and instrument-side storage are not public operations on TDS2024B or TBS1052B.
+  Normalized <code>check-error</code> is unsupported on all three.</li>
+<li>Tek workflow status remains separate from the normalized Keysight system-error queue.</li>
+</ul>
 <p>Simulation does not establish live hardware support. Signal presets and
 system-error queue injection remain unavailable for these models.</p>
 <h2 id="tektronix-model-support">Tektronix Model Support</h2>
@@ -245,28 +248,35 @@ hardware support.</p>
   mandatory readback is never replaced by an echoed setter argument, invented
   value, or empty string presented as hardware state.</li>
 </ul>
-<p>Public validation and documented hardware limits both apply. Supported actions
-can still report instrument errors, unavailable waveforms, missing storage, or
-timeouts. The manual authorities are the Tektronix
-<a href="https://download.tek.com/manual/TBS2000-Series-Programmer-Manual-077-1149-02-Rev-A.pdf">TBS2000 Series Programmer Manual, 077-1149-02 Rev A</a>
-for TBS2074 and
-<a href="https://download.tek.com/manual/TBS1000-B-EDU-TDS2000-B-C-TDS1000-B-C-EDU-TDS200-TPS2000-B-Programmer-077044403_RevB.pdf">TBS1000/B/EDU, TDS2000/B/C and related Series Programmer Manual, 077-0444-03 Rev B</a>
-for TDS2024B and TBS1052B. Conditions documented only for older TDS200 models
-or TDS2MM modules do not apply to these registered models.</p>
-<p>Raw fields retain the actual instrument response from the operation required by
-the contract, and readback must describe the setting being queried rather than
-a related setting. Unrecognized or out-of-subset instrument state is not
-normalized into a supported value. An admitted option subset applies only to
-existing public surfaces that already accept and execute it. Artifact encoding,
-filename, and adapter behavior remain part of the existing public contract.</p>
-<p>Unless marked aggregate, workflow, or host, the rows below cover the atomic
-action and its existing query/set forms. Presentation-only editors inherit their
-constituent operations: <code>acquisition-control</code>, <code>channel-scale-range</code>,
-<code>external-trigger-range-level</code>, <code>front-panel-measurements</code>,
-<code>reference-waveform</code>, <code>reference-labels</code>, <code>system-information</code>,
-<code>diagnostics</code>, <code>serial-decode</code>, <code>serial-trigger</code>, and <code>serial-lister</code>.
-An editor may show unavailable fields without enabling unsupported actions;
-adapter aliases do not create additional hardware features.</p>
+<p>Public validation and documented hardware limits both apply.</p>
+<ul>
+<li>Supported actions can still report instrument errors, unavailable waveforms, missing storage, or
+  timeouts.</li>
+<li>The manual authorities are the Tektronix
+  <a href="https://download.tek.com/manual/TBS2000-Series-Programmer-Manual-077-1149-02-Rev-A.pdf">TBS2000 Series Programmer Manual, 077-1149-02 Rev A</a>
+  for TBS2074 and
+  <a href="https://download.tek.com/manual/TBS1000-B-EDU-TDS2000-B-C-TDS1000-B-C-EDU-TDS200-TPS2000-B-Programmer-077044403_RevB.pdf">TBS1000/B/EDU, TDS2000/B/C and related Series Programmer Manual, 077-0444-03 Rev B</a>
+  for TDS2024B and TBS1052B.</li>
+<li>Conditions documented only for older TDS200 models or TDS2MM modules do not apply to these registered
+  models.</li>
+</ul>
+<p>Raw fields retain the actual instrument response from the operation required by the contract, and
+readback must describe the setting being queried rather than a related setting.</p>
+<ul>
+<li>Unrecognized or out-of-subset instrument state is not normalized into a supported value.</li>
+<li>An admitted option subset applies only to existing public surfaces that already accept and execute it.</li>
+<li>Artifact encoding, filename, and adapter behavior remain part of the existing public contract.</li>
+</ul>
+<p>Unless marked aggregate, workflow, or host, the rows below cover the atomic action and its existing
+query/set forms.</p>
+<ul>
+<li>Presentation-only editors inherit their constituent operations: <code>acquisition-control</code>,
+  <code>channel-scale-range</code>, <code>external-trigger-range-level</code>, <code>front-panel-measurements</code>,
+  <code>reference-waveform</code>, <code>reference-labels</code>, <code>system-information</code>, <code>diagnostics</code>, <code>serial-decode</code>,
+  <code>serial-trigger</code>, and <code>serial-lister</code>.</li>
+<li>An editor may show unavailable fields without enabling unsupported actions; adapter aliases do not
+  create additional hardware features.</li>
+</ul>
 <h3 id="acquisition-timebase-and-channels">Acquisition, timebase, and channels</h3>
 <table>
 <thead>
@@ -866,20 +876,24 @@ installation does not enable native result dumps or a global measurement source.
 </tr>
 </tbody>
 </table>
-<p>TDS2024B BMP and TBS1052B JPEG capture read through VISA end-of-message,
-validate the native format, and preserve <code>.bmp</code> / <code>.jpeg</code> artifact semantics.
-JPEG capture requires both start and end markers; it uses the rear USB Device
-port without a USB flash drive. Temporary
-10-second timeout, hardcopy format, port, and requested ink-saver/background
-settings are
-restored even after failure. Explicit landscape/portrait and ink-saver controls
-map only to documented B1 controls; no palette is invented.</p>
-<p>TBS2074 PNG capture uses an instrument temporary filename that obeys TBS2000
-8.3 rules, reads the native file through VISA end-of-message, restores image
-format and the temporary 10-second timeout in <code>finally</code>, and attempts temporary
-file deletion. It does not change working directory or acquisition state.
-Neither padded 8-bit data in 16-bit transfers nor larger native record lengths
-authorize WORD capture or requested 5000/10000-point capture.</p>
+<p>TDS2024B BMP and TBS1052B JPEG capture read through VISA end-of-message, validate the native format, and
+preserve <code>.bmp</code> / <code>.jpeg</code> artifact semantics.</p>
+<ul>
+<li>JPEG capture requires both start and end markers; it uses the rear USB Device port without a USB flash
+  drive.</li>
+<li>Temporary 10-second timeout, hardcopy format, port, and requested ink-saver/background settings are
+  restored even after failure.</li>
+<li>Explicit landscape/portrait and ink-saver controls map only to documented B1 controls; no palette is
+  invented.</li>
+</ul>
+<p>TBS2074 PNG capture uses an instrument temporary filename that obeys TBS2000 8.3 rules, reads the native
+file through VISA end-of-message, restores image format and the temporary 10-second timeout in <code>finally</code>,
+and attempts temporary file deletion.</p>
+<ul>
+<li>It does not change working directory or acquisition state.</li>
+<li>Neither padded 8-bit data in 16-bit transfers nor larger native record lengths authorize WORD capture
+  or requested 5000/10000-point capture.</li>
+</ul>
 <h3 id="system-diagnostics-workflows-and-host-functions">System, diagnostics, workflows, and host functions</h3>
 <table>
 <thead>
@@ -1059,18 +1073,20 @@ settings/results exist.</p>
 </table>
 <h2 id="keysight-infiniivision-model-support">Keysight InfiniiVision Model Support</h2>
 <h3 id="acquisition">Acquisition</h3>
-<p>The 2000X, 3000X, and 4000X profiles support <code>normal</code>, <code>peak</code>, <code>average</code>, and
-<code>high_resolution</code>. Average counts are all integers from 2 through 65536,
-inclusive, as specified by each series' Programmer's Guide under
-<code>:ACQuire:COUNt</code> and <code>:ACQuire:TYPE</code>:
-<a href="https://www.keysight.com/ca/en/assets/9018-06893/programming-guides/9018-06893.pdf">2000 X-Series</a>,
-<a href="https://www.keysight.com/us/en/assets/9018-06894/programming-guides/9018-06894.pdf">3000 X-Series</a>,
-and <a href="https://www.keysight.com/us/en/assets/9023-40025/miscellaneous/4k_X-Series_prog_guide.pdf">4000 X-Series</a>.
-The deprecated count of 1 is excluded. These are programmed count values,
-not just the powers-of-two choices on the front panel. The existing
-<code>average_counts</code> tuple and JSON array enumerate the entire supported range.
-The profiles describe model support; current acquisition configuration and
-instrument errors still govern combinations such as segmented acquisition.</p>
+<p>The 2000X, 3000X, and 4000X profiles support <code>normal</code>, <code>peak</code>, <code>average</code>, and <code>high_resolution</code>.</p>
+<ul>
+<li>Average counts are all integers from 2 through 65536, inclusive, as specified by each series'
+  Programmer's Guide under <code>:ACQuire:COUNt</code> and <code>:ACQuire:TYPE</code>:
+  <a href="https://www.keysight.com/ca/en/assets/9018-06893/programming-guides/9018-06893.pdf">2000 X-Series</a>,
+  <a href="https://www.keysight.com/us/en/assets/9018-06894/programming-guides/9018-06894.pdf">3000 X-Series</a>,
+  and
+  <a href="https://www.keysight.com/us/en/assets/9023-40025/miscellaneous/4k_X-Series_prog_guide.pdf">4000 X-Series</a>.</li>
+<li>The deprecated count of 1 is excluded. These are programmed count values, not just the powers-of-two
+  choices on the front panel.</li>
+<li>The existing <code>average_counts</code> tuple and JSON array enumerate the entire supported range.</li>
+<li>The profiles describe model support; current acquisition configuration and instrument errors still
+  govern combinations such as segmented acquisition.</li>
+</ul>
 <h3 id="instrument-side-math-matrix">Instrument-Side Math Matrix</h3>
 <p>Math support is instrument-side only. Canonical operation and source names
 remain independent of raw SCPI readbacks.</p>
@@ -1140,11 +1156,14 @@ remain independent of raw SCPI readbacks.</p>
 </tr>
 </tbody>
 </table>
-<p>Display, vertical configuration, query, and the applicable clear behavior use
-the same function-slot dialect. The 2000X/3000X profiles reject Math-function
-cascade sources. The 4000X profile rejects composite/GOFT sources and rejects
-self-reference or forward-reference before backend access. The existing
-<code>fft</code> CLI and Worker command remains compatible across all profiles.</p>
+<p>Display, vertical configuration, query, and the applicable clear behavior use the same function-slot
+dialect.</p>
+<ul>
+<li>The 2000X/3000X profiles reject Math-function cascade sources.</li>
+<li>The 4000X profile rejects composite/GOFT sources and rejects self-reference or forward-reference before
+  backend access.</li>
+<li>The existing <code>fft</code> CLI and Worker command remains compatible across all profiles.</li>
+</ul>
 <p>Bus timing and bus state are not supported because the required MSO/digital-
 channel foundation is not available. They are absent from enabled capability
 operations, CLI choices, Worker commands, Core builders, and simulator behavior.</p>
@@ -1262,26 +1281,35 @@ selected Serial bus must be configured with the matching Serial command first.</
   not expose that helper because their delay query depends on measurement
   definition state.</li>
 </ul>
-<p>Raw waveform points mode remains disabled. Segmented memory query, explicit
-mode/count configuration, and the finite single-channel <code>segmented-capture</code>
-workflow are available for the registered 2000X, 3000X, and 4000X profiles.
-The documented count ranges are 2-250 on 2000X and 2-1000 on 3000X/4000X,
-while the actual maximum may be lower for the selected memory depth.
-Segmented-memory availability may depend on an SGM option or license; the
-capability flag permits this documented command-family path but does not claim
-that the option is installed. Segmented capture does not perform continuous
-acquisition, restore state, disable segmented mode, force a trigger, merge CSVs,
-or perform instrument-side save/export. Serial
-decode capability represents command-family availability, not the presence of
-an instrument license.</p>
-<p>Serial aggregate responses remain raw. Serial protocol configuration provides
-only basic UART, I2C, SPI, and CAN source/decode settings. Serial Lister adds
-global display/reference controls and host-side raw CSV export through
-<code>:LISTer:DATA?</code>; it does not support protocol-specific CSV
-parsing, or instrument-side <code>:SAVE:LISTer</code>. Serial Search provides
-protocol-specific UART, I2C, SPI, and CAN search controls after the matching
-Serial bus has been configured. Lister display selection <code>bus2</code> is unavailable
-on 2000X and available on 3000X/4000X; <code>all</code> remains valid on 2000X.</p>
+<p>Raw waveform points mode remains disabled.</p>
+<ul>
+<li>Segmented memory query, explicit mode/count configuration, and the finite single-channel
+  <code>segmented-capture</code> workflow are available for the registered 2000X, 3000X, and 4000X profiles.</li>
+<li>The documented count ranges are 2-250 on 2000X and 2-1000 on 3000X/4000X, while the actual maximum may
+  be lower for the selected memory depth.</li>
+<li>Segmented-memory availability may depend on an SGM option or license; the capability flag permits this
+  documented command-family path but does not claim that the option is installed.</li>
+<li>Segmented capture does not perform continuous acquisition, restore state, disable segmented mode, force
+  a trigger, merge CSVs, or perform instrument-side save/export.</li>
+<li>
+<p>Serial decode capability represents command-family availability, not the presence of an instrument
+  license.</p>
+</li>
+<li>
+<p>Serial aggregate responses remain raw.</p>
+</li>
+<li>Serial protocol configuration provides
+  only basic UART, I2C, SPI, and CAN source/decode settings.</li>
+<li>Serial Lister adds
+  global display/reference controls and host-side raw CSV export through
+  <code>:LISTer:DATA?</code>; it does not support protocol-specific CSV
+  parsing, or instrument-side <code>:SAVE:LISTer</code>.</li>
+<li>Serial Search provides
+  protocol-specific UART, I2C, SPI, and CAN search controls after the matching
+  Serial bus has been configured.</li>
+<li>Lister display selection <code>bus2</code> is unavailable
+  on 2000X and available on 3000X/4000X; <code>all</code> remains valid on 2000X.</li>
+</ul>
   </main>
 
   <script>

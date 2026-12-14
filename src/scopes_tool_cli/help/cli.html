@@ -107,22 +107,37 @@ and its shared <code>_internal</code> directory together; do not copy only the e
 .\scopes-tool.exe user-guide --lang en
 .\scopes-tool.exe user-guide --lang zh-TW
 </code></pre>
-<p>For a Python installation, replace <code>.\scopes-tool.exe</code> with <code>scopes-tool</code>.
-<code>user-guide</code> defaults to English and opens bundled local HTML in the system
-browser. It needs neither Internet access nor a running WebUI, and opens no
-instrument session. Missing Help or a browser launch failure reports an error
-on stderr and returns exit code <code>1</code>. Invalid arguments return <code>2</code>.
-Help follows the system color scheme when opened from the CLI.</p>
-<h2 id="choose-an-execution-mode">Choose an execution mode</h2>
+<p>For a Python installation, replace <code>.\scopes-tool.exe</code> with <code>scopes-tool</code>.</p>
 <ul>
-<li><code>--simulate</code> executes against the Core simulator without hardware. Commands
-  that save artifacts still write simulated files on the computer.</li>
-<li><code>--dry-run</code> validates and plans supported operations without opening an
-  instrument session or creating output files. Availability is command-specific.</li>
-<li>A one-shot Live command requires your explicit <code>--resource</code> or
-  <code>SCOPES_TOOL_RESOURCE</code>. <code>--model</code> cannot replace detected Live identity.
-  In simulation and planning, it selects a registered canonical model ID.</li>
+<li><code>user-guide</code> defaults to English and opens bundled local HTML in the system browser. It needs neither
+  Internet access nor a running WebUI, and opens no instrument session.</li>
+<li>Missing Help or a browser launch failure reports an error on stderr and returns exit code <code>1</code>. Invalid
+  arguments return <code>2</code>. Help follows the system color scheme when opened from the CLI.</li>
 </ul>
+<h2 id="choose-an-execution-mode">Choose an execution mode</h2>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Usage and behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Simulate</td>
+<td><code>--simulate</code> executes against the Core simulator without hardware. Commands that save artifacts still write simulated files on the computer.</td>
+</tr>
+<tr>
+<td>Dry-run</td>
+<td><code>--dry-run</code> validates and plans supported operations without opening an instrument session or creating output files. Availability is command-specific.</td>
+</tr>
+<tr>
+<td>Live</td>
+<td>A one-shot Live command requires your explicit <code>--resource</code> or <code>SCOPES_TOOL_RESOURCE</code>. <code>--model</code> cannot replace detected Live identity.</td>
+</tr>
+</tbody>
+</table>
+<p>In simulation and planning, <code>--model</code> selects a registered canonical model ID.</p>
 <p>Start without hardware:</p>
 <pre><code class="language-powershell">.\scopes-tool.exe identify --simulate --json
 .\scopes-tool.exe capabilities --model tektronix-tbs2074 --json
@@ -177,42 +192,53 @@ Unknown or mismatched models fail closed.</p>
 .\scopes-tool.exe timebase-scale --query --simulate --json
 .\scopes-tool.exe trigger-edge --query --simulate --json
 </code></pre>
-<p>Run, Stop, Single, Force Trigger, Autoscale, setup recall, output controls,
-and configuration setters can change front-panel state. Autoscale can change
-channels, timebase, trigger, and displayed analysis. Only request these actions
-when their effects are acceptable. No reset, preset, autoscale, setup recall,
-or return-to-local action runs automatically as ordinary cleanup.</p>
-<p><code>single</code> arms acquisition; <code>single-wait</code> adds bounded trigger waiting.
-<code>capture</code> transfers the current waveform unless trigger waiting is explicitly
-requested. A trigger timeout does not force a trigger unless the corresponding
-force-on-timeout option was explicitly selected. Do not assume an acquisition
-will be returned to its original run state by every command.</p>
+<p>Run, Stop, Single, Force Trigger, Autoscale, setup recall, output controls, and configuration setters can
+change front-panel state.</p>
+<ul>
+<li>Autoscale can change channels, timebase, trigger, and displayed analysis. Only request these actions
+  when their effects are acceptable.</li>
+<li>No reset, preset, autoscale, setup recall, or return-to-local action runs automatically as ordinary
+  cleanup.</li>
+</ul>
+<p><code>single</code> arms acquisition; <code>single-wait</code> adds bounded trigger waiting.</p>
+<ul>
+<li><code>capture</code> transfers the current waveform unless trigger waiting is explicitly requested.</li>
+<li>A trigger timeout does not force a trigger unless the corresponding force-on-timeout option was
+  explicitly selected.</li>
+<li>Do not assume an acquisition will be returned to its original run state by every command.</li>
+</ul>
 <h2 id="measurements-captures-and-files">Measurements, captures, and files</h2>
 <p><code>measure</code> and <code>measure-sweep</code> read supported measurements. <code>measure-install</code>,
 <code>measure-clear</code>, and <code>measure-stats</code> can change front-panel measurement
 configuration. Invalid measurement sentinels and instrument errors must be
 checked; a numeric-looking raw value is not sufficient evidence of validity.</p>
-<p><code>capture</code> saves host CSV and metadata, with optional plots. Tektronix capture
-uses BYTE, displayed analog channels, and at most 1000 requested points; <code>all</code>
-includes hidden channels and can fail rather than enabling them. Tektronix
-screenshot formats are model-specific: TBS2074 PNG on black background,
-TDS2024B BMP, and TBS1052B JPEG over USBTMC. Consult Supported Models before
-selecting a format or optional feature.</p>
+<p><code>capture</code> saves host CSV and metadata, with optional plots.</p>
+<ul>
+<li>Tektronix capture uses BYTE, displayed analog channels, and at most 1000 requested points; <code>all</code>
+  includes hidden channels and can fail rather than enabling them.</li>
+<li>Tektronix screenshot formats are model-specific: TBS2074 PNG on black background, TDS2024B BMP, and
+  TBS1052B JPEG over USBTMC.</li>
+<li>Consult Supported Models before selecting a format or optional feature.</li>
+</ul>
 <p><code>screenshot</code> and <code>capture</code> retrieve files to the computer. <code>save-image</code>,
 <code>save-waveform</code>, and <code>setup-save</code> target instrument-side storage, not the PC.
 Reference memory, DVM, WGEN, Math, FFT, Serial, Search, and segmented memory
 remain limited by the model and any required installed option.</p>
-<p>Finite workflows include <code>measure-log</code>, <code>measure-until</code>, <code>capture-batch</code>,
-<code>capture-until</code>, <code>capture-monitor</code>, <code>triggered-measure-loop</code>,
-<code>triggered-capture-series</code>, <code>segmented-capture</code>, and <code>sequence</code> where supported.
-Choose finite counts, timeouts, and output destinations. Some workflows offer
-<code>--no-save</code>; standalone <code>capture</code> always produces artifacts.</p>
-<p>Generic Sequence supports <code>wait</code>, <code>single</code>, <code>wait-trigger</code>, <code>measure</code>,
-<code>capture</code>, <code>screenshot</code>, and <code>cleanup</code>, subject to model capabilities.
-Limits are 1–255 steps, 1–255 loops, 65,025 total step executions, and at most
-10 combined capture/screenshot steps per loop. It does not accept arbitrary
-SCPI. Cancellation is cooperative and blocking VISA I/O may delay completion;
-cancellation does not automatically run Safe Cleanup.</p>
+<p>Finite workflows include <code>measure-log</code>, <code>measure-until</code>, <code>capture-batch</code>, <code>capture-until</code>,
+<code>capture-monitor</code>, <code>triggered-measure-loop</code>, <code>triggered-capture-series</code>, <code>segmented-capture</code>, and
+<code>sequence</code> where supported.</p>
+<ul>
+<li>Choose finite counts, timeouts, and output destinations.</li>
+<li>Some workflows offer <code>--no-save</code>; standalone <code>capture</code> always produces artifacts.</li>
+</ul>
+<p>Generic Sequence supports <code>wait</code>, <code>single</code>, <code>wait-trigger</code>, <code>measure</code>, <code>capture</code>, <code>screenshot</code>, and
+<code>cleanup</code>, subject to model capabilities.</p>
+<ul>
+<li>Limits are 1–255 steps, 1–255 loops, 65,025 total step executions, and at most 10 combined
+  capture/screenshot steps per loop. It does not accept arbitrary SCPI.</li>
+<li>Cancellation is cooperative and blocking VISA I/O may delay completion; cancellation does not
+  automatically run Safe Cleanup.</li>
+</ul>
 <h2 id="worker-operation">Worker operation</h2>
 <p>The Worker provides a local queued command service for automation. It is
 separate from the browser WebUI. Start a simulator Worker in one terminal:</p>
@@ -224,20 +250,23 @@ separate from the browser WebUI. Start a simulator Worker in one terminal:</p>
 .\scopes-tool.exe status --port 8765 --json
 .\scopes-tool.exe stop --port 8765 --json
 </code></pre>
-<p>Live Workers require both <code>--live --resource &lt;RESOURCE&gt;</code> and the correct
-expected canonical <code>--model</code>. Mode, model, and resource are fixed at startup.
-An accepted command is queued, not completed: observe <code>job_finished</code> or the
-terminal <code>last_job</code>. Output-producing Worker jobs require explicit destinations.
-Stop cancels queued work and requests cooperative cancellation of active work;
-wait for cleanup and the final summary before treating shutdown as complete.
-Do not expose Worker or WebUI ports to untrusted networks.</p>
-<p>For optional read-only numeric Measure Streaming, start a separate Worker with
-<code>--streaming</code> (for example,
-<code>scopes-tool worker --simulate --model keysight-dsox4024a --streaming --format jsonl</code>).
-After any setup jobs finish, send the one-time <code>measure-stream-start</code> control via
-<code>POST /command</code>. It supports finite cycles or unlimited cycles until <code>POST /stop</code>;
-it does not stream waveforms, persist samples, or support restart/pause/resume.
-This opt-in mode is distinct from ordinary queued Async Jobs.</p>
+<p>Live Workers require both <code>--live --resource &lt;RESOURCE&gt;</code> and the correct expected canonical <code>--model</code>.</p>
+<ul>
+<li>Mode, model, and resource are fixed at startup.</li>
+<li>An accepted command is queued, not completed: observe <code>job_finished</code> or the terminal <code>last_job</code>.
+  Output-producing Worker jobs require explicit destinations.</li>
+<li>Stop cancels queued work and requests cooperative cancellation of active work; wait for cleanup and the
+  final summary before treating shutdown as complete. Do not expose Worker or WebUI ports to untrusted
+  networks.</li>
+</ul>
+<p>For optional read-only numeric Measure Streaming, start a separate Worker with <code>--streaming</code> (for
+example, <code>scopes-tool worker --simulate --model keysight-dsox4024a --streaming --format jsonl</code>).</p>
+<ul>
+<li>After any setup jobs finish, send the one-time <code>measure-stream-start</code> control via <code>POST /command</code>. It
+  supports finite cycles or unlimited cycles until <code>POST /stop</code>; it does not stream waveforms, persist
+  samples, or support restart/pause/resume.</li>
+<li>This opt-in mode is distinct from ordinary queued Async Jobs.</li>
+</ul>
 <h2 id="errors-and-troubleshooting">Errors and troubleshooting</h2>
 <table>
 <thead>
@@ -277,13 +306,16 @@ This opt-in mode is distinct from ordinary queued Async Jobs.</p>
 </tr>
 </tbody>
 </table>
-<p>Use <code>--json</code> for commands that support it. Machine stdout contains structured
-JSON/JSONL only; <code>--log-scpi</code> writes diagnostics to stderr. Check process return
-code, <code>ok</code>, and command-specific status. One-shot instrument errors generally
-return <code>1</code>; parser usage errors return <code>2</code>, and identity mismatch in one-shot
-JSON returns <code>3</code>. Worker clients use <code>2</code> for validation and <code>3</code> for runtime,
-connection, and admission failures. Do not infer job success from admission.
-<code>user-guide</code> is a local text-mode utility and does not accept <code>--json</code>.</p>
+<p>Use <code>--json</code> for commands that support it.</p>
+<ul>
+<li>Machine stdout contains structured JSON/JSONL only; <code>--log-scpi</code> writes diagnostics to stderr. Check
+  process return code, <code>ok</code>, and command-specific status.</li>
+<li>One-shot instrument errors generally return <code>1</code>; parser usage errors return <code>2</code>, and identity mismatch
+  in one-shot JSON returns <code>3</code>.</li>
+<li>Worker clients use <code>2</code> for validation and <code>3</code> for runtime, connection, and admission failures. Do not
+  infer job success from admission.</li>
+<li><code>user-guide</code> is a local text-mode utility and does not accept <code>--json</code>.</li>
+</ul>
 <p><code>doctor</code> reads status before its snapshot and can consume an error entry;
 <code>smoke</code> performs measurements, capture, screenshot, and status checks and may
 write artifacts. Error-queue reads consume entries. Use diagnostics explicitly

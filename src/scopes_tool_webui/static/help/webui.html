@@ -104,35 +104,43 @@ open PowerShell in the extracted release folder and run
 the single shared <code>_internal</code> directory. Start <code>Scopes Tool.exe</code> for Desktop,
 or <code>scopes-tool-webui-launcher.exe</code> for the browser Launcher. An already
 installed Python application provides <code>scopes-tool-webui-launcher</code>.</p>
-<p>The browser Launcher starts a localhost server and opens the browser after its
-identity and readiness checks succeed. It begins at port 8025 and tries up to
-100 ports when no port was explicitly selected. If necessary, enter a manual
-port in the Launcher. An explicitly selected occupied port fails without an
-automatic fallback. The direct <code>scopes-tool-webui</code> server defaults to
-<code>127.0.0.1:8025</code>; it does not provide the Launcher window.</p>
-<p>Close the Launcher to stop its server; closing a browser tab alone does not
-stop it. Close the Desktop window to request Host shutdown. Both wait for
-active work and session cleanup. If <strong>Shutdown incomplete</strong> or a cleanup
-warning appears, leave the application available and retry closing after the
-operation finishes. Blocking VISA I/O is not forcibly interrupted. Shutdown
-does not implicitly run Safe Cleanup.</p>
+<p>The browser Launcher starts a localhost server and opens the browser after its identity and readiness
+checks succeed.</p>
+<ul>
+<li>It begins at port 8025 and tries up to 100 ports when no port was explicitly selected. If necessary,
+  enter a manual port in the Launcher.</li>
+<li>An explicitly selected occupied port fails without an automatic fallback.</li>
+<li>The direct <code>scopes-tool-webui</code> server defaults to <code>127.0.0.1:8025</code>; it does not provide the Launcher
+  window.</li>
+</ul>
+<p>Close the Launcher to stop its server; closing a browser tab alone does not stop it.</p>
+<ul>
+<li>Close the Desktop window to request Host shutdown. Both wait for active work and session cleanup.</li>
+<li>If <strong>Shutdown incomplete</strong> or a cleanup warning appears, leave the application available and retry
+  closing after the operation finishes. Blocking VISA I/O is not forcibly interrupted. Shutdown does not
+  implicitly run Safe Cleanup.</li>
+</ul>
 <h2 id="language-theme-and-offline-help">Language, theme, and offline Help</h2>
 <p>Use the page header to choose English or 繁體中文 and cycle System, Light,
 and Dark themes. Language is remembered in browser local storage; theme uses
 the existing local cookie. The Launcher itself is English-only. Command IDs,
 model IDs, SCPI, VISA resources, JSON keys, and raw diagnostics stay unchanged.</p>
-<p><strong>Help</strong> opens the bundled guide in the current interface language and passes
-the current theme preference. Browser WebUI opens a new tab. Desktop opens
-the same local WebUI Help in the system default browser; keep the Desktop
-running while reading it. No separate Desktop Help bundle exists. Help needs
-no Internet connection, but WebUI-served pages need the local server to remain
-running.</p>
+<p><strong>Help</strong> opens the bundled guide in the current interface language and passes the current theme
+preference.</p>
+<ul>
+<li>Browser WebUI opens a new tab.</li>
+<li>Desktop opens the same local WebUI Help in the system default browser; keep the Desktop running while
+  reading it. No separate Desktop Help bundle exists.</li>
+<li>Help needs no Internet connection, but WebUI-served pages need the local server to remain running.</li>
+</ul>
 <h2 id="select-a-mode-and-device">Select a mode and device</h2>
-<p>Start with <strong>Simulate</strong> to practice without hardware. Choose a registered
-planning model; the Core simulator supplies its identity and capabilities.
-Simulated outputs are still files when saving is enabled. <strong>Dry-run</strong> only
-plans commands that have Core planners; many settings and workflows are
-unavailable in this mode and no instrument session is opened.</p>
+<p>Start with <strong>Simulate</strong> to practice without hardware.</p>
+<ul>
+<li>Choose a registered planning model; the Core simulator supplies its identity and capabilities.
+  Simulated outputs are still files when saving is enabled.</li>
+<li><strong>Dry-run</strong> only plans commands that have Core planners; many settings and workflows are unavailable in
+  this mode and no instrument session is opened.</li>
+</ul>
 <p>For <strong>Live</strong>:</p>
 <ol>
 <li>Check probes, input ratings, DUT, acquisition, and trigger conditions.</li>
@@ -167,79 +175,99 @@ Live Data does not continuously poll or stream waveforms.</p>
 <p>Select commands through the Command Browser; filter or show Advanced commands
 when needed. Unsupported commands remain disabled with an explanation.
 Selecting a command or navigating an editor does not perform instrument I/O.</p>
-<p>For settings, use <strong>Read current settings</strong>, edit the desired fields, then
-<strong>Apply</strong>. Review the returned readback. Unapplied edits are retained instead
-of being overwritten by later reads. Ordinary information and diagnostic
-commands use explicit Read or Run actions. Only one foreground operation can
-run at a time, including device-management actions.</p>
-<p>Basic Controls offers Run, Stop, Single, Force Trigger, and black/white
-screenshot shortcuts. Acquisition Control also offers Single + Wait with a
-5-second default timeout and optional force-on-timeout, off by default.
-Autoscale, acquisition control, setup and output settings can change instrument
-state; review the effects before applying. Autoscale may change channels,
-timebase, trigger, cursors, Math, measurements, and reference display. It has
-no automatic rollback. Setup Recall and arbitrary SCPI are not exposed in the
-Command Browser.</p>
-<p>Channel, timebase, trigger, measurements, reference memory, cursor, annotation,
-WGEN, DEMO, Serial, Search, and segmented-memory workspaces appear according
-to Core capability metadata. Readback availability does not imply every setter
-or option is supported. A profile does not prove an optional hardware license
-is installed. For TBS2074 Time Offset, Horizontal Delay Mode must already be
-ON; the tool does not change that mode automatically. TBS2074 cursor source
-selection can reset acquisition. Follow the model-specific limits in Supported
-Models.</p>
+<p>For settings, use <strong>Read current settings</strong>, edit the desired fields, then <strong>Apply</strong>.</p>
+<ul>
+<li>Review the returned readback.</li>
+<li>Unapplied edits are retained instead of being overwritten by later reads.</li>
+<li>Ordinary information and diagnostic commands use explicit Read or Run actions.</li>
+<li>Only one foreground operation can run at a time, including device-management actions.</li>
+</ul>
+<p>Basic Controls offers Run, Stop, Single, Force Trigger, and black/white screenshot shortcuts.</p>
+<ul>
+<li>Acquisition Control also offers Single + Wait with a 5-second default timeout and optional
+  force-on-timeout, off by default.</li>
+<li>Autoscale, acquisition control, setup and output settings can change instrument state; review the
+  effects before applying.</li>
+<li>Autoscale may change channels, timebase, trigger, cursors, Math, measurements, and reference display.
+  It has no automatic rollback.</li>
+<li>Setup Recall and arbitrary SCPI are not exposed in the Command Browser.</li>
+</ul>
+<p>Channel, timebase, trigger, measurements, reference memory, cursor, annotation, WGEN, DEMO, Serial,
+Search, and segmented-memory workspaces appear according to Core capability metadata.</p>
+<ul>
+<li>Readback availability does not imply every setter or option is supported.</li>
+<li>A profile does not prove an optional hardware license is installed.</li>
+<li>For TBS2074 Time Offset, Horizontal Delay Mode must already be ON; the tool does not change that mode
+  automatically. TBS2074 cursor source selection can reset acquisition. Follow the model-specific limits
+  in Supported Models.</li>
+</ul>
 <h2 id="output-folders-and-saved-data">Output folders and saved data</h2>
 <p>Set the shared <strong>PC output folder</strong> in Basic Controls. Blank means <code>data</code>.
 <strong>Select Folder</strong> uses the Windows folder picker; cancelling leaves the value
 unchanged. <strong>Open Folder</strong> creates the effective directory if needed and opens
 it through the Windows shell. The setting is browser-session state and is
 captured with each submitted job.</p>
-<p>Screenshot and waveform capture write host files under this root. Workflows
-use their own subdirectories. Serial Lister Export requires a filename and
-will not overwrite an existing file. Output failures are reported instead of
-silently using another folder. Jobs without host artifacts do not create or
-validate the folder; Dry-run only plans paths.</p>
-<p>Save Image, Save Waveform, and Save Setup use instrument-side storage. They
-do not create PC downloads and do not inherit the PC output folder. Image and
-waveform saves need explicit per-save filenames; setup saves use a slot or
-instrument-side file. TDS2024B and TBS1052B do not expose setup, reference
-memory, or instrument-side storage. TBS2074 supports native black PNG
-screenshots; TDS2024B BMP and TBS1052B JPEG have their own limits. Waveform
-capture on Tektronix uses displayed channels, BYTE, and at most 1000 requested
-points. It does not enable hidden channels automatically.</p>
+<p>Screenshot and waveform capture write host files under this root.</p>
+<ul>
+<li>Workflows use their own subdirectories.</li>
+<li>Serial Lister Export requires a filename and will not overwrite an existing file.</li>
+<li>Output failures are reported instead of silently using another folder.</li>
+<li>Jobs without host artifacts do not create or validate the folder; Dry-run only plans paths.</li>
+</ul>
+<p>Save Image, Save Waveform, and Save Setup use instrument-side storage.</p>
+<ul>
+<li>They do not create PC downloads and do not inherit the PC output folder.</li>
+<li>Image and waveform saves need explicit per-save filenames; setup saves use a slot or instrument-side
+  file.</li>
+<li>TDS2024B and TBS1052B do not expose setup, reference memory, or instrument-side storage.</li>
+<li>TBS2074 supports native black PNG screenshots; TDS2024B BMP and TBS1052B JPEG have their own limits.</li>
+<li>Waveform capture on Tektronix uses displayed channels, BYTE, and at most 1000 requested points. It does
+  not enable hidden channels automatically.</li>
+</ul>
 <h2 id="workflows-and-generic-sequence">Workflows and Generic Sequence</h2>
-<p>Choose finite counts, trigger timeouts, retention limits, and save options for
-measurement logging, condition monitoring, periodic capture, triggered
-measurement/capture, and segmented capture where supported. Capture Monitor
-displays a bounded rolling waveform window and all-session statistics;
-successive acquisitions are separate records and may have gaps. It is not
-continuous real-time waveform streaming. Saving can be disabled for supported
-workflows; standalone capture always produces files.</p>
-<p>Generic Sequence uses the same Core validation as CLI. Its seven actions are
-<code>wait</code>, <code>single</code>, <code>wait-trigger</code>, <code>measure</code>, <code>capture</code>, <code>screenshot</code>, and
-<code>cleanup</code>; model capabilities can restrict them. Set 1–255 steps and 1–255
-loops, at most 65,025 step executions, and at most 10 combined capture/screenshot
-steps per loop. Edit locally, then submit Run as one job. Validation reports
-invalid documents before execution. Sequence is not an arbitrary SCPI macro.</p>
+<p>Choose finite counts, trigger timeouts, retention limits, and save options for measurement logging,
+condition monitoring, periodic capture, triggered measurement/capture, and segmented capture where
+supported.</p>
+<ul>
+<li>Capture Monitor displays a bounded rolling waveform window and all-session statistics; successive
+  acquisitions are separate records and may have gaps. It is not continuous real-time waveform streaming.</li>
+<li>Saving can be disabled for supported workflows; standalone capture always produces files.</li>
+</ul>
+<p>Generic Sequence uses the same Core validation as CLI.</p>
+<ul>
+<li>Its seven actions are <code>wait</code>, <code>single</code>, <code>wait-trigger</code>, <code>measure</code>, <code>capture</code>, <code>screenshot</code>, and
+  <code>cleanup</code>; model capabilities can restrict them.</li>
+<li>Set 1–255 steps and 1–255 loops, at most 65,025 step executions, and at most 10 combined
+  capture/screenshot steps per loop. Edit locally, then submit Run as one job. Validation reports invalid
+  documents before execution.</li>
+<li>Sequence is not an arbitrary SCPI macro.</li>
+</ul>
 <h2 id="jobs-results-and-stopping">Jobs, results, and stopping</h2>
-<p>Result History shows job progress and the states <code>queued</code>, <code>running</code>,
-<code>completed</code>, <code>failed</code>, and <code>cancelled</code>. Workspace Result shows the most recent
-successful result for the exact command and execution context. A later failure
-does not erase it. Use Result Detail for complete structured payloads and raw
-diagnostics; use Open Folder to view files. The UI does not add artifact
-download links.</p>
-<p>Cancel removes queued jobs immediately. Running jobs accept a cooperative
-stop request and remain running until Core execution and cleanup finish.
-Completed work can remain in artifacts; cancellation does not automatically
-restore every setting or run Safe Cleanup. Do not mistake a stop request for
-a completed shutdown. Segmented Capture keeps the actual Core terminal result,
-including a completion that occurs before a late cancellation request.</p>
-<p>Doctor checks pre-existing status before its read-only snapshot and performs
-a final status check. Reading status may consume an error entry. Smoke performs
-measurements, waveform and screenshot transfers, and final status checks.
-Its WebUI <strong>Save diagnostic artifacts</strong> option is off by default; enabling it
-uses the shared PC output root. Run these diagnostics explicitly after
-considering their effects.</p>
+<p>Result History shows job progress and the states <code>queued</code>, <code>running</code>, <code>completed</code>, <code>failed</code>, and
+<code>cancelled</code>.</p>
+<ul>
+<li>Workspace Result shows the most recent successful result for the exact command and execution context. A
+  later failure does not erase it.</li>
+<li>Use Result Detail for complete structured payloads and raw diagnostics; use Open Folder to view files.
+  The UI does not add artifact download links.</li>
+</ul>
+<p>Cancel removes queued jobs immediately.</p>
+<ul>
+<li>Running jobs accept a cooperative stop request and remain running until Core execution and cleanup
+  finish.</li>
+<li>Completed work can remain in artifacts; cancellation does not automatically restore every setting or
+  run Safe Cleanup. Do not mistake a stop request for a completed shutdown.</li>
+<li>Segmented Capture keeps the actual Core terminal result, including a completion that occurs before a
+  late cancellation request.</li>
+</ul>
+<p>Doctor checks pre-existing status before its read-only snapshot and performs a final status check.</p>
+<ul>
+<li>Reading status may consume an error entry.</li>
+<li>Smoke performs measurements, waveform and screenshot transfers, and final status checks.</li>
+<li>Its WebUI <strong>Save diagnostic artifacts</strong> option is off by default; enabling it uses the shared PC output
+  root.</li>
+<li>Run these diagnostics explicitly after considering their effects.</li>
+</ul>
 <h2 id="troubleshooting-and-limits">Troubleshooting and limits</h2>
 <table>
 <thead>
@@ -279,12 +307,17 @@ considering their effects.</p>
 </tr>
 </tbody>
 </table>
-<p>WebUI is localhost-only and provides no remote access or authentication,
-multi-instrument sessions, WebSockets, general waveform streaming, or
-automatic Live Data polling. FFT and Advanced Math use metadata-driven forms;
-there are no dedicated editors for every Core feature. Use CLI or documented
-integration APIs for operations intentionally omitted from the UI. Before
-sharing logs or saved files, remove private resource addresses and serial numbers.</p>
+<ul>
+<li>WebUI is localhost-only and provides no remote access or authentication,
+  multi-instrument sessions, WebSockets, general waveform streaming, or
+  automatic Live Data polling.</li>
+<li>FFT and Advanced Math use metadata-driven forms;
+  there are no dedicated editors for every Core feature.</li>
+<li>Use CLI or documented
+  integration APIs for operations intentionally omitted from the UI.</li>
+<li>Before
+  sharing logs or saved files, remove private resource addresses and serial numbers.</li>
+</ul>
   </main>
 
   <script>
