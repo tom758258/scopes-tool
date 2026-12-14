@@ -66,6 +66,14 @@
 They use Core's model, capability, and safety rules. Check
 <a href="supported-models.html">Supported Models</a> for the exact supported
 model/backend/transport combinations and optional feature limits.</p>
+<h2 id="what-the-graphical-interface-can-do">What the graphical interface can do</h2>
+<p>Use the WebUI or Desktop to inspect oscilloscope settings, control acquisition
+and triggering, configure channels and measurements, retrieve screenshots and
+waveforms to the PC, save to instrument storage, and run supported logging,
+capture, or sequence workflows. Optional functions such as serial decoding,
+segmented memory, and waveform generation depend on the connected model and
+installed options. Both interfaces run locally on the instrument-connected PC;
+neither is a cloud or remote-control service.</p>
 <h2 id="choose-your-interface">Choose Your Interface</h2>
 <p>The Windows release includes three user-facing executables. They share the same
 Core; Browser WebUI and Desktop use the same graphical interface.</p>
@@ -120,6 +128,53 @@ checks succeed.</p>
   closing after the operation finishes. Blocking VISA I/O is not forcibly interrupted. Shutdown does not
   implicitly run Safe Cleanup.</li>
 </ul>
+<h2 id="screen-overview">Screen overview</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>What you use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Page header</td>
+<td>Change language or theme and open Help.</td>
+</tr>
+<tr>
+<td>Device / Resource</td>
+<td>Select the VISA resource, scan for devices, and inspect the detected model. Use Settings (gear) to select the execution mode and backend or planning model.</td>
+</tr>
+<tr>
+<td>Supported devices</td>
+<td>Inspect the currently supported connections. Its backend tabs filter the list; they do not change the active VISA backend.</td>
+</tr>
+<tr>
+<td>Live Data</td>
+<td>Read a snapshot of channels, horizontal settings, trigger, and acquisition.</td>
+</tr>
+<tr>
+<td>Basic Controls</td>
+<td>Run, Stop, Single, Force Trigger, screenshot shortcuts, and the shared PC output folder.</td>
+</tr>
+<tr>
+<td>Commands</td>
+<td>Use Show more commands to open the Command Browser and workspace. Choose a category, group (where provided), and command; edit parameters in the selected workspace.</td>
+</tr>
+<tr>
+<td>Workspace Result</td>
+<td>Review the latest successful result for the selected command and execution context.</td>
+</tr>
+<tr>
+<td>Result / Result History</td>
+<td>Follow submitted jobs, progress, and completion or failure.</td>
+</tr>
+<tr>
+<td>Result Detail</td>
+<td>Inspect full results and raw diagnostic information for the selected job.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="language-theme-and-offline-help">Language, theme, and offline Help</h2>
 <p>Use the page header to choose English or 繁體中文 and cycle System, Light,
 and Dark themes. Language is remembered in browser local storage; theme uses
@@ -164,6 +219,11 @@ not authorize other operations.</p>
 previous context's values must not be used as the current instrument state.
 An initial Live Data snapshot can run after a supported device is selected;
 Live Data does not continuously poll or stream waveforms.</p>
+<p>The initial mode is Live. Scan Device is unavailable in Simulate and Dry-run;
+choose a planning model in Settings instead. Changing the VISA backend clears
+the displayed scan results and identification; confirm the resource and its
+identity again before running a Live command. The Supported devices list is
+informational, not permission to run every command on that instrument.</p>
 <h2 id="first-simulated-run">First simulated run</h2>
 <ol>
 <li>Open the Desktop app or browser Launcher and select <strong>Simulate</strong> in Device / Resource.</li>
@@ -171,36 +231,257 @@ Live Data does not continuously poll or stream waveforms.</p>
 <li>In Command Browser, select an available read-only measurement and use its <strong>Read</strong> or <strong>Run</strong> action.</li>
 <li>Check <strong>Workspace Result</strong> for the result and <strong>Result History</strong> for completion. If you later save a capture, set <strong>PC output folder</strong> and use <strong>Open Folder</strong> to find it.</li>
 </ol>
+<h2 id="first-live-operation">First live operation</h2>
+<p>Follow the Live connection steps above. Before operating the instrument, make
+sure no other CLI, WebUI, Desktop, or external application is controlling the
+same physical oscilloscope. Verify the detected model and connection, then use
+Read live data to inspect the existing setup. Open Show more commands and
+select a supported read-only measurement, choose a displayed channel with a
+valid acquired signal, and read the result. Check Result History for success.
+Only change settings or start an acquisition when the probe, DUT, and trigger
+conditions are safe. Autoscale is not required to establish communication.</p>
+<h2 id="live-data">Live Data</h2>
+<p>Live Data shows a read-only snapshot, not a continuously refreshed trace.
+Channel cards summarize the available channel state; Horizontal shows scale
+and position, Trigger shows available type, source, level, slope and sweep,
+and Acquisition separates memory mode from processing type (such as normal,
+average or peak).</p>
+<p>Use <strong>Read live data</strong> after changing settings or when you need a fresh
+snapshot. A supported Live resource or simulated model can trigger one initial
+read. Live requires confirmed identity; Dry-run has no snapshot. Live State
+shows the local time of the last successful read. A failed refresh can leave
+the previous successful snapshot and time visible, so check the status before
+using those values. Changing the device or mode clears the snapshot. If
+segmented memory is no longer needed, return to realtime mode explicitly.</p>
 <h2 id="commands-and-settings">Commands and settings</h2>
-<p>Select commands through the Command Browser; filter or show Advanced commands
-when needed. Unsupported commands remain disabled with an explanation.
-Selecting a command or navigating an editor does not perform instrument I/O.</p>
-<p>For settings, use <strong>Read current settings</strong>, edit the desired fields, then <strong>Apply</strong>.</p>
+<p>Click <strong>Show more commands</strong>. Choose a category, then a group if present and
+a command. The filter searches the current category only. Selecting a command
+or changing a selector for display does not perform instrument I/O. Commands
+not offered in the current mode may be absent; unsupported commands or
+controls can be disabled with a reason. A supported connection or a readable
+setting does not guarantee every setter or optional function is available.</p>
+<p>For settings, use <strong>Read current settings</strong> (or the workspace's Read action),
+edit the desired fields, then <strong>Apply</strong> and review the readback. Unapplied
+edits are not overwritten by a later read of the same setting; some workspaces
+discard edits when you switch commands or selectors. Information uses Read;
+actions and workflows use Run or the specific action button. Only one
+foreground operation, including device management, can run at a time.</p>
+<h3 id="basic-controls-and-acquisition">Basic Controls and Acquisition</h3>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Run</td>
+<td>Start continuous acquisition on the instrument.</td>
+</tr>
+<tr>
+<td>Stop</td>
+<td>Stop instrument acquisition; not the same as cancelling a WebUI job.</td>
+</tr>
+<tr>
+<td>Single</td>
+<td>Arm one acquisition; does not guarantee that a trigger has occurred.</td>
+</tr>
+<tr>
+<td>Force Trigger</td>
+<td>Force an armed acquisition to trigger; does not wait for acquisition completion.</td>
+</tr>
+<tr>
+<td>Screenshot (Black Background / White Background)</td>
+<td>Retrieve an image to the PC where the selected background is supported.</td>
+</tr>
+<tr>
+<td>Single + Wait (Acquisition Control)</td>
+<td>Arm and wait for completion within a finite timeout (default 5 s). Force-on-timeout is optional and off by default; Advanced contains the polling interval.</td>
+</tr>
+</tbody>
+</table>
+<p>Acquisition Settings lets you read and apply supported acquisition processing
+types and averaging counts. The allowed choices vary by model. Autoscale
+automatically adjusts the instrument to the signal; Keysight models may offer
+source/channel and acquisition options, while the registered Tektronix models
+offer only the basic action. Autoscale can change channels, timebase, trigger,
+cursors, Math, measurements and reference display and has no automatic
+rollback. Review its effects before using it.</p>
+<h3 id="system-information-and-diagnostics">System Information and diagnostics</h3>
+<p>In System, open System Information and Read to inspect device identity and
+available acquisition information, including sample rate, acquisition points
+or record length where supported. These values are read-only, not controls
+for changing acquisition memory or sample rate. Diagnostic actions are
+explained in Jobs, results, and stopping below.</p>
+<h3 id="channel-and-timebase">Channel and Timebase</h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Channel display</td>
+<td>Enable or hide a selected analog channel. Enable channels needed for capture.</td>
+</tr>
+<tr>
+<td>Vertical Scale / Range</td>
+<td>Set voltage per division or full acquisition range where supported.</td>
+</tr>
+<tr>
+<td>Vertical Offset</td>
+<td>Adjust the channel's vertical voltage offset. Read first to use the division shortcuts based on the current scale.</td>
+</tr>
+<tr>
+<td>Coupling, Probe, Bandwidth limit</td>
+<td>Choose AC/DC coupling, probe attenuation and bandwidth limiting as supported. Match the actual probe and signal.</td>
+</tr>
+<tr>
+<td>Impedance, Invert, Units, Vernier, Probe skew, Label</td>
+<td>Adjust additional supported channel settings; confirm safe input impedance before applying.</td>
+</tr>
+<tr>
+<td>Channel summary</td>
+<td>Read the available settings for a selected channel.</td>
+</tr>
+<tr>
+<td>Timebase scale</td>
+<td>Adjust seconds per division.</td>
+</tr>
+<tr>
+<td>Time Offset</td>
+<td>Shift horizontal position; read first to use division shortcuts based on current time/div.</td>
+</tr>
+<tr>
+<td>Timebase reference</td>
+<td>Select Left, Center or Right where available.</td>
+</tr>
+</tbody>
+</table>
+<p>Choose the channel or timebase command, read the existing values, edit only
+the intended fields, Apply, then check the readback. TBS2074 Time Offset
+requires Horizontal Delay Mode already ON; Scopes Tool does not switch it
+automatically. Tektronix does not expose the normalized full-range or
+timebase-reference settings. Use Supported Models for exact limits.</p>
+<h3 id="trigger-and-display">Trigger and Display</h3>
+<p>Trigger commands are grouped by purpose, including edge, pulse width/glitch,
+runt, transition, delay, setup/hold, edge burst, TV, pattern/OR and external
+trigger where supported. Choose the actual trigger type separately from
+editing its settings. Selecting a command does not change the active type.
+Use Read trigger settings, edit the relevant source, level, slope, timing or
+condition fields, then Apply that command. Sweep, coupling, reject and
+holdoff have separate settings. There is no Apply All; switching commands or
+groups discards unapplied Trigger edits without confirmation.</p>
+<p>Display controls adjust supported label visibility, waveform persistence
+(Minimum, Infinite or Timed where available), waveform intensity, or clear
+the display. Read settings before Apply; clear is an explicit action. Not
+every display setting is offered on every model.</p>
+<h3 id="measurement">Measurement</h3>
+<table>
+<thead>
+<tr>
+<th>Workspace</th>
+<th>Purpose and operation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Single Measurement</td>
+<td>Choose a channel and measurement item; Phase or Delay also needs a reference channel where supported. Select the measurement window where offered, then read the measurement.</td>
+</tr>
+<tr>
+<td>Multiple Measurements</td>
+<td>Select channels and measurement items. Add source/reference pairs for supported pair measurements, then Run to obtain the combined results.</td>
+</tr>
+<tr>
+<td>Front Panel Measurements</td>
+<td>Install one measurement at a time on the oscilloscope; read results, manage marker display or clear installed measurements where supported. Open Instrument Measurement Page explicitly when available.</td>
+</tr>
+<tr>
+<td>Advanced Measurement Statistics</td>
+<td>On supported 3000X/4000X models, read the settings, configure statistics display, Infinite or a maximum count of 2–2000, or relative standard deviation where offered. Apply, then use Read Statistics to read accumulated instrument statistics; Reset clears the accumulated statistics.</td>
+</tr>
+</tbody>
+</table>
+<p>Use an acquired signal on the intended channel and check the returned value
+and units. The statistics are calculated by the instrument, not by the
+browser, and are not polled automatically. 2000X does not offer advanced
+statistics. Registered Tektronix models support a model-specific subset of
+single-source measurements and front-panel installation, not the same
+pair-measurement, result-query or advanced-statistics controls as Keysight.
+Exact items and limits are listed in Supported Models.</p>
+<h3 id="cursor-fft-math-and-reference">Cursor, FFT / MATH and Reference</h3>
 <ul>
-<li>Review the returned readback.</li>
-<li>Unapplied edits are retained instead of being overwritten by later reads.</li>
-<li>Ordinary information and diagnostic commands use explicit Read or Run actions.</li>
-<li>Only one foreground operation can run at a time, including device-management actions.</li>
+<li>Cursor: read cursor state, choose a supported source and enter X1/X2 time
+  or Y1/Y2 voltage positions as needed, then apply the manual configuration.
+  Readback shows available positions and deltas; Turn off cursors is a separate
+  action. TBS2074 offers a function selector and selecting a cursor source
+  can reset acquisition. Older registered Tektronix models support single-axis
+  subsets.</li>
+<li>FFT / MATH: select the function and supported source(s) and read current
+  settings before applying. FFT settings include frequency center/span and
+  window where available; 4000X offers additional controls. Math can provide
+  display, vertical settings, arithmetic operators, transforms, filters,
+  visualization or composite sources according to model. When reading a
+  different Math family, the result may report the currently active operation
+  instead of settings for the selected family. These use ordinary parameter
+  forms, not a separate waveform analysis application.</li>
+<li>Reference waveform: select a supported reference slot and source, then use
+  Save and Display to save, display and read back the reference. Read Reference
+  State inspects the selected slot; Clear is separate. Reference Waveform Display
+  controls visibility of slots 1 and 2 where supported. Reference labels edits
+  the selected label; its label-visibility setting is global to the instrument,
+  not just that reference. TDS2024B and TBS1052B do not expose Reference Memory.</li>
 </ul>
-<p>Basic Controls offers Run, Stop, Single, Force Trigger, and black/white screenshot shortcuts.</p>
+<h3 id="annotation-dvm-wgen-and-demo-signals">Annotation, DVM, WGEN and Demo Signals</h3>
 <ul>
-<li>Acquisition Control also offers Single + Wait with a 5-second default timeout and optional
-  force-on-timeout, off by default.</li>
-<li>Autoscale, acquisition control, setup and output settings can change instrument state; review the
-  effects before applying.</li>
-<li>Autoscale may change channels, timebase, trigger, cursors, Math, measurements, and reference display.
-  It has no automatic rollback.</li>
-<li>Setup Recall and arbitrary SCPI are not exposed in the Command Browser.</li>
+<li>Annotation: read the current annotation, edit text, color, background and
+  supported slot/position fields, then apply. Editing does not turn the
+  annotation on; use the explicit on/off controls. Clear removes text.</li>
+<li>DVM: select the supported source and measurement mode, set auto range or
+  enable where available, then read the DVM value. The feature can require
+  an installed option.</li>
+<li>WGEN: read generator settings, select the desired function, frequency,
+  amplitude, offset or load as supported, and Apply the individual setting.
+  Setting a value does not turn the output on.</li>
+<li>Demo Signals: read DEMO settings, select supported function or phase, and
+  apply the individual setting. Setting a value does not enable the output.</li>
 </ul>
-<p>Channel, timebase, trigger, measurements, reference memory, cursor, annotation, WGEN, DEMO, Serial,
-Search, and segmented-memory workspaces appear according to Core capability metadata.</p>
-<ul>
-<li>Readback availability does not imply every setter or option is supported.</li>
-<li>A profile does not prove an optional hardware license is installed.</li>
-<li>For TBS2074 Time Offset, Horizontal Delay Mode must already be ON; the tool does not change that mode
-  automatically. TBS2074 cursor source selection can reset acquisition. Follow the model-specific limits
-  in Supported Models.</li>
-</ul>
+<p>Use the explicit output action for WGEN or DEMO only after checking the DUT,
+wiring, load and signal levels. These functions are not available on every
+model and a planning profile does not establish that an option is installed.</p>
+<h3 id="serial-and-search">Serial and Search</h3>
+<p>For serial analysis where supported, choose the Bus in Serial Decode, read
+the current settings, select the intended protocol and configure its display
+and protocol-specific fields. Apply decode settings writes the changed
+settings and reads back the result. Supported configuration protocols include
+UART, I2C, SPI and CAN according to the model. A recognized but unsupported
+protocol may be displayed without an editable configuration.</p>
+<p>Serial Trigger uses the bus's current decode protocol; configure the trigger
+criteria for that protocol rather than choosing another protocol in the
+trigger workspace. Serial Lister reads the display/reference state and
+exports decoded data as CSV. Enable the intended decode display as needed;
+reading the Lister does not enable it. Enter a filename for export under the
+shared PC output folder. Switching Serial buses or the pending Decode
+protocol asks before discarding relevant unapplied edits.</p>
+<p>Search offers state, mode, count, event navigation where supported, and
+serial search criteria. Read the selected command before editing; count is
+read-only. For serial search, select the protocol command and Bus, then
+Read serial settings, edit criteria and Apply. This does not separately
+enable search or change decode mode. Switching Search commands or Bus
+discards unapplied edits; navigation alone does not query the instrument.</p>
+<h3 id="segmented-memory">Segmented Memory</h3>
+<p>Read the current segmented-memory state. Where supported, set the segment
+count and Enter or Apply to select segmented mode. Select a segment to inspect
+its state and available time tag. Segmented capture uses the configured
+segment count in Live/Simulate, and starts and waits for its own acquisition.
+Choose channels, points and format and start the capture. Dry-run instead
+uses a planning count. Use Exit to return from segmented memory when finished;
+do not assume capture or cancellation automatically exits the mode.</p>
+<p>Setup Recall and arbitrary SCPI are not exposed in the Command Browser.</p>
 <h2 id="output-folders-and-saved-data">Output folders and saved data</h2>
 <p>Set the shared <strong>PC output folder</strong> in Basic Controls. Blank means <code>data</code>.
 <strong>Select Folder</strong> uses the Windows folder picker; cancelling leaves the value
@@ -224,24 +505,132 @@ captured with each submitted job.</p>
 <li>Waveform capture on Tektronix uses displayed channels, BYTE, and at most 1000 requested points. It does
   not enable hidden channels automatically.</li>
 </ul>
+<h3 id="retrieve-a-screenshot-or-waveform">Retrieve a screenshot or waveform</h3>
+<p>Choose a screenshot shortcut in Basic Controls or the Screenshot command in
+Capture and use the supported background/format. For Waveform Capture, first
+enable the intended channels and complete a valid acquisition on the
+instrument. Select the channels, requested points and supported transfer
+format, then Run. Standalone waveform capture reads existing acquired data;
+it does not start a new triggered acquisition or enable hidden channels.
+Review the actual versus requested points and file count in the result,
+then use Open Folder to inspect the PC files.</p>
+<h3 id="save-to-instrument-storage">Save to instrument storage</h3>
+<p>In Save / Export select Save Image, Save Waveform or Save Setup. Read the
+available save settings, apply only needed settings, enter the explicit
+destination and review the preview before saving. Image and waveform use
+an instrument-side path and separate filename; extensions are not added
+automatically. TBS2074 waveform saving also requires a source channel.
+Setup uses a supported instrument slot or file and does not inherit the
+image/waveform path. The Save Setup workspace saves only, not recalls.</p>
 <h2 id="workflows-and-generic-sequence">Workflows and Generic Sequence</h2>
-<p>Choose finite counts, trigger timeouts, retention limits, and save options for measurement logging,
-condition monitoring, periodic capture, triggered measurement/capture, and segmented capture where
-supported.</p>
-<ul>
-<li>Capture Monitor displays a bounded rolling waveform window and all-session statistics; successive
-  acquisitions are separate records and may have gaps. It is not continuous real-time waveform streaming.</li>
-<li>Saving can be disabled for supported workflows; standalone capture always produces files.</li>
-</ul>
-<p>Generic Sequence uses the same Core validation as CLI.</p>
-<ul>
-<li>Its seven actions are <code>wait</code>, <code>single</code>, <code>wait-trigger</code>, <code>measure</code>, <code>capture</code>, <code>screenshot</code>, and
-  <code>cleanup</code>; model capabilities can restrict them.</li>
-<li>Set 1–255 steps and 1–255 loops, at most 65,025 step executions, and at most 10 combined
-  capture/screenshot steps per loop. Edit locally, then submit Run as one job. Validation reports invalid
-  documents before execution.</li>
-<li>Sequence is not an arbitrary SCPI macro.</li>
-</ul>
+<p>Open Workflow in the Command Browser. Select the task, then configure the
+supported channels, measurements, counts, intervals, conditions, trigger
+timeouts and saving options shown for that task. Start with small finite
+counts when checking a new setup.</p>
+<table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th>When to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Measurement log</td>
+<td>Record repeated measurements at the configured interval; choose supported channels and items or channel pairs.</td>
+</tr>
+<tr>
+<td>Measure until</td>
+<td>Monitor a measurement condition using the configured threshold, match requirement and time limit.</td>
+</tr>
+<tr>
+<td>Periodic Capture</td>
+<td>Read waveform data repeatedly at the configured interval for a finite count.</td>
+</tr>
+<tr>
+<td>Capture until</td>
+<td>Evaluate a selected channel's waveform metric against an operator and threshold. Choose the capture channels, condition channel, points, format, 1–255 matches, timeout and interval. A match saves the same multi-channel acquisition that was evaluated when saving is enabled, not a new capture.</td>
+</tr>
+<tr>
+<td>Capture monitor</td>
+<td>View repeated waveform records and session statistics in a bounded rolling window.</td>
+</tr>
+<tr>
+<td>Triggered measurement loop</td>
+<td>Repeatedly wait for trigger and measure using the selected measurement items and trigger/run limits.</td>
+</tr>
+<tr>
+<td>Triggered capture series</td>
+<td>Start and wait for successive triggered acquisitions and retrieve their waveforms.</td>
+</tr>
+</tbody>
+</table>
+<p>Periodic Capture, Capture until and Capture monitor read already acquired
+waveforms; enable the selected channels and acquire valid data first.
+Triggered capture series and Segmented capture start and wait for their own
+acquisition. Dry-run only offers workflows with a planner; for example,
+Periodic Capture and Measurement log are Live/Simulate only. Use
+<strong>Save results to files</strong> where offered; standalone capture always saves.</p>
+<h3 id="capture-monitor">Capture monitor</h3>
+<p>Select channels, points, format, a finite capture count, relative interval
+and retention points. Saving is on by default; turn it off for an on-screen
+run without workflow files. Run and follow the capture count, retention
+summary, chart and channel statistics. The retention limit applies per
+channel: oldest complete capture records are discarded when necessary.
+Statistics cover all observed samples; the chart and saved CSV cover only
+retained history. The horizontal plot uses a global sample index, not one
+continuous acquisition time axis; successive records may have gaps. Hover
+over the chart to inspect retained samples. This is not continuous real-time
+waveform streaming.</p>
+<h3 id="generic-sequence">Generic Sequence</h3>
+<p>Under Workflow / Automation select Sequence. Add steps in order, set their
+parameters and the loop count. Load or save a reusable .sequence.json/JSON
+document; the sequence editor validates the document before execution.</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wait</td>
+<td>Wait for the configured duration.</td>
+</tr>
+<tr>
+<td>single</td>
+<td>Start a single acquisition.</td>
+</tr>
+<tr>
+<td>wait-trigger</td>
+<td>Wait for a trigger within the configured limit.</td>
+</tr>
+<tr>
+<td>measure</td>
+<td>Read a supported measurement.</td>
+</tr>
+<tr>
+<td>capture</td>
+<td>Retrieve already acquired waveform data.</td>
+</tr>
+<tr>
+<td>screenshot</td>
+<td>Save an instrument screen image to the PC.</td>
+</tr>
+<tr>
+<td>cleanup</td>
+<td>Request the supported cleanup action explicitly; review its effects.</td>
+</tr>
+</tbody>
+</table>
+<p>Sequence allows 1–255 steps, 1–255 loops, at most 65,025 step executions and
+at most 10 combined capture/screenshot steps per loop. The action choices
+depend on model capability. Save results to files is enabled by default;
+it cannot be disabled when capture or screenshot steps are present. Run
+submits the whole sequence as one job; review step progress and Result Detail.
+Use Dry-run to validate a plan without hardware. Sequence cannot execute
+arbitrary SCPI or automatically roll back all settings.</p>
 <h2 id="jobs-results-and-stopping">Jobs, results, and stopping</h2>
 <p>Result History shows job progress and the states <code>queued</code>, <code>running</code>, <code>completed</code>, <code>failed</code>, and
 <code>cancelled</code>.</p>
