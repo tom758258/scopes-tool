@@ -1577,7 +1577,8 @@ Capability Guard：2000X 只 `serial1`；3000X 為 `edge`、`glitch`、`runt`、
 | 面積 | `area`（3000X/4000X） |
 | 邊緣與脈衝計數 | `positive_edges`、`negative_edges`、`positive_pulses`、`negative_pulses` |
 | 指定位置的數值與時間 | `y_at_x`、`time_at_edge`、`time_at_value` |
-| 雙通道量測 | `phase`、`delay`（安全子集，僅 4000X） |
+| 雙通道量測 | `phase` |
+| 雙通道量測 | `delay`（安全子集，僅 4000X） |
 
 - `y_at_x` 要求 `--time`；`time_at_value` 要求 `--level`；`time_at_edge` 與 `time_at_value` 接受
   `--slope positive|negative` 及 `--occurrence N`，預設為 positive、第 1 次。

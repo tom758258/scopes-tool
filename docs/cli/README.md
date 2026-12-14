@@ -2235,7 +2235,8 @@ The measurement command accepts only the following canonical item names:
 | Area | `area` (3000X/4000X) |
 | Edge and pulse counts | `positive_edges`, `negative_edges`, `positive_pulses`, `negative_pulses` |
 | Value and time at a point | `y_at_x`, `time_at_edge`, `time_at_value` |
-| Two-channel measurements | `phase`, `delay` (safe subset, 4000X only) |
+| Two-channel measurements | `phase` |
+| Two-channel measurements | `delay` (safe subset, 4000X only) |
 
 - `y_at_x` requires `--time`; `time_at_value` requires `--level`; `time_at_edge` and `time_at_value`
   accept `--slope positive|negative` and `--occurrence N`, defaulting to positive occurrence 1.
