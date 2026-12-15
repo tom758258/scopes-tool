@@ -324,10 +324,12 @@ def test_live_data_snapshot_updated_at_lifecycle() -> None:
         assert.equal(elements.liveRunState.hidden, true);
         '''
     )
+    # The full locale catalogs exceed OS command-line argument limits.
     completed = subprocess.run(
-        ["node", "--input-type=module", "--eval", script],
+        ["node", "--input-type=module", "-"],
+        input=script,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=False,
     )
     assert completed.returncode == 0, completed.stderr or completed.stdout
