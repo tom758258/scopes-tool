@@ -26,6 +26,7 @@ from scopes_tool_core import (
     run_doctor,
     run_smoke,
 )
+from scopes_tool_core.capabilities import operation_supported
 from scopes_tool_core.discovery import discover_visa_resources
 from scopes_tool_core.operation_types import _OperationError
 from scopes_tool_core.simulator_backend import SimulatorInstrumentState
@@ -166,7 +167,24 @@ def execute_command(
         if mode == "live" and command != "identify":
             scope.post_webui_operation_status(command)
         if mode == "simulate" and simulator_state_reporter is not None:
-            simulator_state_reporter(scope.backend.export_instrument_state())
+            state = scope.backend.export_instrument_state()
+            simulator_state_reporter(state)
+            # Save instrument state before supplemental reads. The simulated
+            # session is discarded, so these reads cannot alter retained state.
+            if execution.get("exit_code") == 0:
+                run_state = state.values.get("run_state")
+                if command == "live-data-snapshot":
+                    execution["result"]["live_data"]["run_state"] = run_state
+                elif command not in {"identify", "system-information-snapshot"} and (
+                    scope.capabilities is not None
+                    and operation_supported(scope.capabilities, "live-data-snapshot")
+                ):
+                    try:
+                        summary = query_instrument_summary(scope)
+                        summary["run_state"] = run_state
+                        execution["simulation_summary"] = {"snapshot": _jsonable(summary)}
+                    except Exception as exc:
+                        execution["simulation_summary"] = {"error": str(exc)}
         return execution
     finally:
         try:

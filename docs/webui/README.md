@@ -608,8 +608,16 @@ Trigger, and Acquisition cards.
 - Selecting a live resource after identification, or selecting a simulator model that supports the
   snapshot, automatically reads live data once; the manual button remains available for retries on
   supported models.
-- Live requires a selected resource with confirmed identity, Simulate uses the Core simulator, and
-  Dry-run reports the summary as unavailable.
+- Live requires a selected resource with confirmed identity. In Simulate, the same panel is named
+  Simulation Data and reads the Core simulator; Dry-run reports the summary as unavailable.
+- Entering Simulate or selecting a supported simulated model reads the summary once. After successful
+  simulated instrument operations (except identity and system-information reads), WebUI attaches a
+  supplemental `simulation_summary` to the existing execution result using the same simulated session.
+  The retained instrument state is captured before the supplemental read. The original command result,
+  artifacts, and Job outcome are unchanged by a supplemental read failure.
+- Simulation Data includes the simulator's current run state (running, stopped, or single).
+  No new Live queries or background polling are introduced. Failed or cancelled simulated operations,
+  or failed supplemental reads, leave the previous snapshot marked as potentially stale.
 
 `acquisition.mode` is realtime, segmented, equivalent_time or unknown, derived from an explicit fixed
 Core profile or a matching query.

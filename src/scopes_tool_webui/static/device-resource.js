@@ -76,7 +76,10 @@ export class DeviceResource {
       elements.settings.focus();
     });
     elements.deviceCollapse.addEventListener("click", () => this.toggleBody());
-    elements.mode.forEach((input) => input.addEventListener("change", () => this.changed()));
+    elements.mode.forEach((input) => input.addEventListener("change", () => {
+      this.changed();
+      if (this.context().mode === "simulate") this.onModelChange(this.context());
+    }));
     elements.model.addEventListener("change", () => {
       this.changed();
       this.onModelChange(this.context());
