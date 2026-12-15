@@ -118,8 +118,8 @@ Desktop 啟動 <code>Scopes Tool.exe</code>；瀏覽器 Launcher 啟動
 <p>關閉 Launcher 才會停止其 Server；只關閉瀏覽器分頁不會停止服務。</p>
 </li>
 <li>關閉 Desktop 視窗會要求 Host 關閉；兩者都會等待工作與 Session 清理。</li>
-<li>若顯示 <strong>Shutdown incomplete</strong> 或清理警告，請保留應用程式，待操作完成後重試關閉。</li>
-<li>阻塞中的 VISA I/O 不會被強制中斷，關閉時也不會隱含執行 Safe Cleanup。</li>
+<li>若顯示 <strong>關閉未完成（Shutdown incomplete）</strong> 或清理警告，請保留應用程式，待操作完成後重試關閉。</li>
+<li>阻塞中的 VISA I/O 不會被強制中斷，關閉時也不會隱含執行安全清理（Safe Cleanup）。</li>
 </ul>
 <h2 id="畫面總覽">畫面總覽</h2>
 <table>
@@ -136,7 +136,7 @@ Desktop 啟動 <code>Scopes Tool.exe</code>；瀏覽器 Launcher 啟動
 </tr>
 <tr>
 <td>裝置 / 資源（Device / Resource）</td>
-<td>選擇 VISA 資源、掃描裝置及查看偵測型號；在設定齒輪選擇執行模式、VISA 後端或規劃型號。</td>
+<td>選擇 VISA 資源、掃描裝置及查看偵測型號；在設定（Settings）齒輪選擇執行模式（Execution mode）、VISA 後端（VISA backend）或規劃型號（Planning model）。</td>
 </tr>
 <tr>
 <td>支援裝置（Supported devices）</td>
@@ -148,18 +148,18 @@ Desktop 啟動 <code>Scopes Tool.exe</code>；瀏覽器 Launcher 啟動
 </tr>
 <tr>
 <td>基本控制（Basic Controls）</td>
-<td>執行、停止、單次擷取、強制觸發、截圖捷徑及共用電腦端輸出資料夾。</td>
+<td>連續擷取（Run）、停止擷取（Stop）、單次擷取（Single）、強制觸發（Force Trigger）、截圖（Screenshot）捷徑及共用 PC 輸出資料夾（PC output folder）。</td>
 </tr>
 <tr>
 <td>指令（Commands）</td>
-<td>點擊「顯示更多指令」（Show more commands），開啟指令瀏覽器及工作區；選擇分類、群組（若有）與指令，再編輯該工作區的參數。</td>
+<td>點擊「顯示更多指令（Show more commands）」，開啟指令瀏覽器及工作區；選擇分類、群組（若有）與指令，再編輯該工作區的參數。</td>
 </tr>
 <tr>
 <td>工作區結果（Workspace Result）</td>
 <td>查看所選指令及目前執行情境最近一次成功的結果。</td>
 </tr>
 <tr>
-<td>結果／工作歷史（Result / Result History）</td>
+<td>結果（Result）／結果歷程（Result History）</td>
 <td>查看已提交工作、進度、完成或失敗狀態。</td>
 </tr>
 <tr>
@@ -168,37 +168,39 @@ Desktop 啟動 <code>Scopes Tool.exe</code>；瀏覽器 Launcher 啟動
 </tr>
 </tbody>
 </table>
-<h2 id="語言主題與離線-help">語言、主題與離線 Help</h2>
-<p>使用頁首切換 English／繁體中文，以及 System／Light／Dark 主題。</p>
+<div id="語言主題與離線-help"></div>
+
+<h2 id="語言主題與離線說明help">語言、主題與離線說明（Help）</h2>
+<p>使用頁首切換 English／繁體中文，以及系統（System）／淺色（Light）／深色（Dark）主題。</p>
 <ul>
 <li>語言偏好儲存在瀏覽器 Local Storage，主題使用既有本地 Cookie。</li>
 <li>Launcher 本身僅提供英文。</li>
 <li>Command ID、Model ID、SCPI、VISA Resource、JSON Key
   與原始診斷保持原文。</li>
 </ul>
-<p><strong>Help</strong> 依目前介面語言開啟已封裝的指南，並傳遞目前主題偏好。</p>
+<p><strong>說明（Help）</strong> 依目前介面語言開啟已封裝的指南，並傳遞目前主題偏好。</p>
 <ul>
-<li>瀏覽器 WebUI 開啟新分頁；Desktop 使用系統預設瀏覽器開啟相同的本地 WebUI Help，
+<li>瀏覽器 WebUI 開啟新分頁；Desktop 使用系統預設瀏覽器開啟相同的本地 WebUI 說明，
   閱讀時請保持 Desktop 執行。</li>
-<li>沒有獨立的 Desktop Help Bundle。</li>
-<li>Help 不需要網際網路，但由 WebUI 提供的頁面需要本地 Server 持續執行。</li>
+<li>沒有獨立的 Desktop 說明套件。</li>
+<li>說明不需要網際網路，但由 WebUI 提供的頁面需要本地 Server 持續執行。</li>
 </ul>
 <h2 id="選擇模式與裝置">選擇模式與裝置</h2>
 <ul>
-<li>先使用 <strong>Simulate</strong> 在無硬體環境練習。選擇已註冊的規劃型號，Core 模擬器會提供
+<li>先使用 <strong>模擬（Simulate）</strong> 在無硬體環境練習。選擇已註冊的規劃型號，Core 模擬器會提供
   其身分及能力；啟用儲存時，模擬輸出仍會寫入檔案。</li>
-<li><strong>Dry-run</strong> 只規劃已有 Core Planner 的命令，許多設定及流程在此模式不可用，
+<li><strong>規劃（Dry-run）</strong> 只規劃已有 Core Planner 的命令，許多設定及流程在此模式不可用，
   也不會開啟儀器 Session。</li>
 </ul>
-<p>使用 <strong>Live</strong> 時：</p>
+<p>使用 <strong>實機（Live）</strong> 時：</p>
 <ol>
 <li>確認探棒、輸入額定值、DUT、擷取及觸發條件。</li>
-<li>在 Device / Resource 設定選擇 System VISA 或 PyVISA-py。
+<li>在裝置 / 資源（Device / Resource）設定選擇 System VISA 或 PyVISA-py。
    System VISA 需要另外安裝 Keysight IO Libraries 或 NI-VISA，絕不自動改用 <code>@py</code>。</li>
-<li>輸入確切 VISA Resource，或明確執行搜尋。搜尋使用 Live-only Discovery，
-   可能開啟列出的 Resource 並查詢 <code>*IDN?</code>。不要猜測儀器位址或將範例佔位符當成裝置。</li>
-<li>選擇目標 Resource 並等待識別。偵測到的 <code>*IDN?</code> 型號具權威性，規劃型號不可覆蓋。</li>
-<li>使用 Supported Devices 與命令可用性說明，確認連線已開放 Product Live 後再操作。</li>
+<li>輸入確切 VISA 資源（VISA Resource），或明確執行掃描裝置（Scan Device）。搜尋使用 Live-only Discovery，
+   可能開啟列出的資源並查詢 <code>*IDN?</code>。不要猜測儀器位址或將範例佔位符當成裝置。</li>
+<li>選擇目標資源並等待識別。偵測到的 <code>*IDN?</code> 型號具權威性，規劃型號不可覆蓋。</li>
+<li>使用支援裝置（Supported devices）與命令可用性說明，確認連線已開放 Product Live 後再操作。</li>
 </ol>
 <ul>
 <li>七個註冊型號皆開放 System VISA USB。</li>
@@ -210,49 +212,51 @@ Desktop 啟動 <code>Scopes Tool.exe</code>；瀏覽器 Launcher 啟動
 <p>識別與搜尋是診斷，不代表授權其他操作。</p>
 </li>
 <li>
-<p>變更模式、Resource 或規劃型號會改變結果情境，不可將前一情境的數值當成目前儀器狀態。</p>
+<p>變更模式、資源或規劃型號會改變結果情境，不可將前一情境的數值當成目前儀器狀態。</p>
 </li>
-<li>選擇支援的裝置後可能自動讀取一次 Live Data Snapshot；Live Data 不會持續輪詢或串流波形。</li>
+<li>選擇支援的裝置後可能自動讀取一次即時資料快照；即時資料不會持續輪詢或串流波形。</li>
 </ul>
-<p>初始模式為 Live。Simulate 與 Dry-run 不提供 Scan Device，請改在設定中選擇規劃型號。
-切換 VISA 後端會清除畫面上的掃描結果及識別資訊；執行 Live 指令前請重新確認資源及
+<p>初始模式為實機（Live）。模擬（Simulate）與規劃（Dry-run）不提供掃描裝置（Scan Device），請改在設定（Settings）中選擇規劃型號（Planning model）。
+切換 VISA 後端會清除畫面上的掃描結果及識別資訊；執行實機指令前請重新確認資源及
 其身分。支援裝置清單僅供查閱，不代表該儀器的所有指令均已開放。</p>
 <h2 id="第一次模擬操作">第一次模擬操作</h2>
 <ol>
-<li>啟動 Desktop 或瀏覽器 Launcher，並在 Device / Resource 選擇 <strong>Simulate</strong>。</li>
-<li>選擇已註冊的規劃型號。這項無硬體練習不需要使用 Scan Device。</li>
-<li>在 Command Browser 選擇可用的唯讀量測，依畫面提供的 <strong>Read</strong> 或 <strong>Run</strong> 動作執行。</li>
-<li>到 <strong>Workspace Result</strong> 查看結果，並在 <strong>Result History</strong> 確認工作已完成。日後若要儲存擷取，先設定 <strong>PC output folder</strong>，再用 <strong>Open Folder</strong> 查看。</li>
+<li>啟動 Desktop 或瀏覽器 Launcher，並在裝置 / 資源（Device / Resource）選擇 <strong>模擬（Simulate）</strong>。</li>
+<li>選擇已註冊的規劃型號。這項無硬體練習不需要使用掃描裝置（Scan Device）。</li>
+<li>在指令瀏覽器（Command Browser）選擇可用的唯讀量測，依畫面提供的 <strong>讀取（Read）</strong> 或 <strong>執行（Run）</strong> 動作執行。</li>
+<li>到 <strong>工作區結果（Workspace Result）</strong> 查看結果，並在 <strong>結果歷程（Result History）</strong> 確認工作已完成。日後若要儲存擷取，先設定 <strong>PC 輸出資料夾（PC output folder）</strong>，再用 <strong>開啟資料夾（Open Folder）</strong> 查看。</li>
 </ol>
 <h2 id="第一次實機操作">第一次實機操作</h2>
-<p>依照上述 Live 連線步驟操作。先確認沒有其他 CLI、WebUI、Desktop 或外部程式同時控制
-同一台實體示波器。確認偵測型號及連線後，使用「讀取即時資料」（Read live data）檢視
-目前設定。點擊「顯示更多指令」，選擇支援的唯讀量測，選擇已顯示且有有效擷取訊號的
-通道，再讀取結果。到工作歷史確認執行成功。只有在探棒、DUT 與觸發條件安全時才
-變更設定或啟動擷取；建立通訊不需要先執行 Autoscale。</p>
+<p>依照上述實機連線步驟操作。先確認沒有其他 CLI、WebUI、Desktop 或外部程式同時控制
+同一台實體示波器。確認偵測型號及連線後，使用「讀取即時資料（Read live data）」檢視
+目前設定。點擊「顯示更多指令（Show more commands）」，選擇支援的唯讀量測，選擇已顯示且有有效擷取訊號的
+通道，再讀取結果。到結果歷程確認執行成功。只有在探棒、DUT 與觸發條件安全時才
+變更設定或啟動擷取；建立通訊不需要先執行自動調整（Autoscale）。</p>
 <h2 id="即時資料live-data">即時資料（Live Data）</h2>
-<p>Live 模式的即時資料與 Simulate 模式的模擬資料提供唯讀狀態快照，不是持續更新的波形。
+<p>實機（Live）模式的即時資料（Live Data）與模擬（Simulate）模式的模擬資料（Simulation Data）提供唯讀狀態快照，不是持續更新的波形。
 通道卡片摘要顯示可取得的通道狀態；
-Horizontal 顯示水平刻度與位置；Trigger 顯示可取得的類型、來源、準位、斜率及 Sweep；
-Acquisition 分別顯示記憶體模式及處理類型（例如一般、平均或峰值）。</p>
-<p>Live 模式變更設定後或需要最新狀態時，請點擊 <strong>讀取即時資料</strong>。選擇支援的實機資源時
-可能自動讀取一次；Live 需要已確認身分。</p>
-<p>進入 Simulate 或選擇支援的模擬型號時，會讀取一次快照。模擬儀器操作成功後會更新模擬資料，
-包含模擬器目前的連續擷取、停止擷取或單次擷取狀態。可使用 <strong>讀取模擬資料</strong> 手動更新。
-模擬資料不是實機回讀。Dry-run 不提供快照，也不變更儀器狀態。</p>
+水平（Horizontal）顯示水平刻度與位置；觸發（Trigger）顯示可取得的類型、來源、準位、斜率及掃描（Sweep）；
+擷取（Acquisition）分別顯示記憶體擷取模式（Memory mode）及擷取類型（Acquisition type）（例如一般、平均或峰值）。</p>
+<p>實機模式變更設定後或需要最新狀態時，請點擊 <strong>讀取即時資料（Read live data）</strong>。選擇支援的實機資源時
+可能自動讀取一次；實機模式需要已確認身分。</p>
+<p>進入模擬模式或選擇支援的模擬型號時，會讀取一次快照。模擬儀器操作成功後會更新模擬資料，
+包含模擬器目前的連續擷取、停止擷取或單次擷取狀態。可使用 <strong>讀取模擬資料（Read simulation data）</strong> 手動更新。
+模擬資料不是實機回讀。規劃模式不提供快照，也不變更儀器狀態。</p>
 <p>實機狀態或模擬狀態顯示最近一次成功快照的本地時間。更新失敗或模擬操作失敗／取消時，
 可能仍顯示前次數值與時間並附警告，使用前請檢查狀態。變更裝置或模式會清除快照。
-不再需要分段記憶體時，請明確切回 realtime 模式。</p>
+不再需要分段記憶體時，請明確切回即時（Realtime）模式。</p>
 <h2 id="指令與設定">指令與設定</h2>
-<p>點擊 <strong>顯示更多指令</strong>（Show more commands）。選擇分類、群組（若有）及指令。
+<p>點擊 <strong>顯示更多指令（Show more commands）</strong>。選擇分類、群組（若有）及指令。
 篩選只搜尋目前分類。選擇指令或變更僅供顯示的選項不會執行儀器 I/O。
 目前模式未提供的指令可能不顯示；不支援的指令或控制項可能停用並顯示原因。
 支援連線或可讀取某設定，不代表所有寫入設定或選用功能均可用。</p>
-<p>設定操作請先 <strong>讀取目前設定</strong>（Read current settings，或工作區的 Read 動作），
-修改所需欄位後 <strong>Apply</strong>，並檢查回讀。重讀相同設定不會覆蓋未套用的編輯；
-部分工作區切換指令或選項時會捨棄編輯。資訊使用 Read，動作及工作流程使用 Run
+<p>設定操作請先 <strong>讀取目前設定（Read current settings）</strong>（或工作區的讀取（Read）動作），
+修改所需欄位後 <strong>套用（Apply）</strong>，並檢查回讀。重讀相同設定不會覆蓋未套用的編輯；
+部分工作區切換指令或選項時會捨棄編輯。資訊使用讀取（Read），動作及工作流程使用執行（Run）
 或專用動作按鈕。同一時間只能執行一個前景操作，裝置管理也受此限制。</p>
-<h3 id="基本控制與擷取acquisition">基本控制與擷取（Acquisition）</h3>
+<div id="基本控制與擷取acquisition"></div>
+
+<h3 id="基本控制basic-controls與擷取acquisition">基本控制（Basic Controls）與擷取（Acquisition）</h3>
 <table>
 <thead>
 <tr>
@@ -262,40 +266,44 @@ Acquisition 分別顯示記憶體模式及處理類型（例如一般、平均�
 </thead>
 <tbody>
 <tr>
-<td>Run</td>
+<td>連續擷取（Run）</td>
 <td>啟動儀器連續擷取。</td>
 </tr>
 <tr>
-<td>Stop</td>
+<td>停止擷取（Stop）</td>
 <td>停止儀器擷取；不同於取消 WebUI 工作。</td>
 </tr>
 <tr>
-<td>Single</td>
+<td>單次擷取（Single）</td>
 <td>啟動單次擷取並等待觸發，但不保證已觸發。</td>
 </tr>
 <tr>
-<td>Force Trigger</td>
+<td>強制觸發（Force Trigger）</td>
 <td>強制已準備擷取的儀器觸發；不等待擷取完成。</td>
 </tr>
 <tr>
-<td>Screenshot（黑底／白底）</td>
+<td>螢幕截圖（黑色背景）（Screenshot (Black Background)）／螢幕截圖（白色背景）（Screenshot (White Background)）</td>
 <td>在支援所選背景時將截圖取回電腦。</td>
 </tr>
 <tr>
-<td>Single + Wait（擷取控制）</td>
-<td>啟動單次擷取並在有限逾時內等待完成（預設 5 秒）。逾時強制觸發為選用項目且預設關閉；Advanced 包含輪詢間隔。</td>
+<td>單次擷取並等待（Single + Wait）— 擷取控制（Acquisition Control）</td>
+<td>啟動單次擷取並在有限逾時內等待完成（預設 5 秒）。逾時時強制觸發（Force trigger on timeout）為選用項目且預設關閉；進階（Advanced）包含輪詢間隔（毫秒）（Poll interval (ms)）。</td>
 </tr>
 </tbody>
 </table>
-<p>擷取設定可讀取及套用支援的擷取處理類型與平均次數，選項依型號而異。
+<p>擷取設定（Acquisition Settings）可讀取及套用支援的擷取類型（Acquisition type）與平均次數（Average count），選項依型號而異。
 自動調整（Autoscale）依訊號調整儀器；Keysight 型號可能提供來源／通道及擷取選項，
-目前註冊的 Tektronix 型號只提供基本動作。Autoscale 可能改變通道、時基、觸發、游標、
+目前註冊的 Tektronix 型號只提供基本動作。自動調整可能改變通道、時基、觸發、游標、
 Math、量測及參考波形顯示，且不會自動還原；使用前請確認影響。</p>
-<h3 id="系統資訊與診斷">系統資訊與診斷</h3>
-<p>在「系統」（System）選擇「系統資訊」（System Information）並讀取，以查看儀器身分及
+<div id="系統資訊與診斷"></div>
+
+<h3 id="系統資訊system-information與診斷diagnostics">系統資訊（System Information）與診斷（Diagnostics）</h3>
+<p>在「系統（System）」選擇「系統資訊（System Information）」並讀取（Read），以查看儀器身分及
 可取得的擷取資訊，例如取樣率、擷取點數或記錄長度。這些數值為唯讀，
 不是變更擷取記憶體或取樣率的控制項。診斷動作請見下方「工作、結果與停止」。</p>
-<h3 id="通道與時間軸channeltimebase">通道與時間軸（Channel／Timebase）</h3>
+<div id="通道與時間軸channeltimebase"></div>
+
+<h3 id="通道channel與時間軸timebase">通道（Channel）與時間軸（Timebase）</h3>
 <table>
 <thead>
 <tr>
@@ -313,46 +321,47 @@ Math、量測及參考波形顯示，且不會自動還原；使用前請確認�
 <td>設定每格電壓或支援的全幅擷取範圍。</td>
 </tr>
 <tr>
-<td>垂直偏移（Vertical Offset）</td>
+<td>垂直偏移（Channel Offset）</td>
 <td>調整通道電壓偏移；先讀取可使用依目前刻度計算的格數快填。</td>
 </tr>
 <tr>
-<td>Coupling、Probe、Bandwidth limit</td>
+<td>輸入耦合（Channel coupling）、探棒衰減比（Channel probe ratio）、頻寬限制（Channel bandwidth limit）</td>
 <td>選擇支援的 AC/DC 耦合、探棒衰減及頻寬限制；請與實際探棒及訊號相符。</td>
 </tr>
 <tr>
-<td>Impedance、Invert、Units、Vernier、Probe skew、Label</td>
+<td>輸入阻抗（Channel impedance）、波形反相（Channel invert）、通道單位（Channel units）、刻度微調（Channel vernier）、探棒時間校正（Channel probe skew）、通道標籤（Channel label）</td>
 <td>調整支援的其他通道設定；套用阻抗前請確認輸入安全。</td>
 </tr>
 <tr>
-<td>通道摘要（Channel summary）</td>
+<td>讀取通道資訊（Read Channel Information）</td>
 <td>讀取所選通道的可用設定。</td>
 </tr>
 <tr>
-<td>時基刻度（Timebase scale）</td>
+<td>每格時間（Timebase scale）</td>
 <td>調整每格秒數。</td>
 </tr>
 <tr>
-<td>時間偏移（Time Offset）</td>
+<td>時間偏移（Timebase position）</td>
 <td>移動水平位置；先讀取可使用依目前 time/div 計算的格數快填。</td>
 </tr>
 <tr>
-<td>時基參考（Timebase reference）</td>
-<td>在支援時選擇 Left、Center 或 Right。</td>
+<td>時間軸參考位置（Timebase reference）</td>
+<td>在支援時選擇左側（Left）、中央（Center）或右側（Right）。</td>
 </tr>
 </tbody>
 </table>
-<p>選擇通道或時間軸指令，讀取現值，只修改所需欄位，Apply 後確認回讀。
-TBS2074 的時間偏移要求 Horizontal Delay Mode 已為 ON，工具不會自動切換。
+<p>選擇通道或時間軸指令，讀取現值，只修改所需欄位，套用（Apply）後確認回讀。
+TBS2074 的時間偏移要求水平延遲模式（Horizontal Delay Mode）已為 ON，工具不會自動切換。
 Tektronix 不提供正規化的全幅範圍或時基參考設定；精確限制請參閱支援型號。</p>
-<h3 id="觸發與顯示triggerdisplay">觸發與顯示（Trigger／Display）</h3>
-<p>觸發指令依用途分組，包括支援的邊緣、脈衝寬度／Glitch、Runt、Transition、Delay、
-Setup/Hold、Edge burst、TV、Pattern/OR 與外部觸發。實際觸發類型需另行選擇；
-選擇指令不會改變目前觸發類型。讀取觸發設定，編輯相關來源、準位、斜率、時序或
-條件欄位，再 Apply 該指令。Sweep、Coupling、Reject、Holdoff 為各自的設定。
-沒有 Apply All；切換 Trigger 指令或群組會直接捨棄未套用的編輯，不另行確認。</p>
-<p>顯示控制可調整支援的標籤顯示、波形持續顯示（適用時為 Minimum、Infinite 或 Timed）、
-波形亮度，或清除顯示。先讀取設定再 Apply；清除是獨立動作。
+<div id="觸發與顯示triggerdisplay"></div>
+
+<h3 id="觸發trigger與顯示display">觸發（Trigger）與顯示（Display）</h3>
+<p>觸發指令依用途分組，包括支援的邊緣（Edge）、脈波寬度（Pulse width）、最窄脈波（Runt）、上升/下降時間（Transition）、邊緣後邊緣（Delay）、設定和保持（Setup / Hold）、第 N 邊緣突波（Edge burst）、視訊（TV）、類型 / 碼型 / OR（Type / Pattern / OR）、外部（External）觸發。脈波寬度群組包含脈波寬度觸發（Glitch / pulse-width trigger）。實際觸發類型需另行選擇；
+選擇指令不會改變目前觸發類型。讀取觸發設定（Read trigger settings），編輯相關來源、準位、斜率、時序或
+條件欄位，再套用（Apply）該指令。觸發掃描（Trigger sweep）、邊緣觸發耦合（Edge trigger coupling）、邊緣觸發抑制（Edge trigger reject）、觸發保持時間（Trigger holdoff）為各自的設定。
+沒有全部套用（Apply All）；切換觸發指令或群組會直接捨棄未套用的編輯，不另行確認。</p>
+<p>顯示控制可調整支援的標籤顯示（Label visibility）、波形保留（Display persistence），適用時可選最小值（Minimum）、無限（Infinite）或計時（Timed）、
+波形顯示強度（Display intensity），或清除顯示。先讀取設定再套用；清除波形顯示（Clear display）是獨立動作。
 並非所有型號都提供相同的顯示設定。</p>
 <h3 id="量測measurement">量測（Measurement）</h3>
 <table>
@@ -365,19 +374,19 @@ Setup/Hold、Edge burst、TV、Pattern/OR 與外部觸發。實際觸發類型�
 <tbody>
 <tr>
 <td>單項量測（Single Measurement）</td>
-<td>選擇通道及量測項目；支援 Phase 或 Delay 時另需參考通道。有量測視窗選項時可選擇，再讀取量測。</td>
+<td>選擇通道（Channel）及量測項目（Measurement item）；支援相位（Phase）或延遲（Delay）時另需參考通道（Reference channel）。有量測範圍（Measurement range）選項時可選擇，再讀取量測。</td>
 </tr>
 <tr>
 <td>多項量測（Multiple Measurements）</td>
-<td>選擇通道與量測項目；支援雙來源量測時新增來源／參考通道配對，再 Run 取得整合結果。</td>
+<td>選擇通道（Channels）與量測項目（Measurement items）；支援雙來源量測時新增來源／參考通道配對，再執行（Run）取得整合結果。</td>
 </tr>
 <tr>
 <td>前面板量測（Front Panel Measurements）</td>
-<td>每次在示波器安裝一個量測；依支援範圍讀取結果、管理量測標記或清除已安裝量測。可用時明確開啟儀器量測頁面。</td>
+<td>每次在示波器安裝一個量測；依支援範圍讀取量測資訊（Read measurements）、顯示量測標記（Show measurement markers）、隱藏量測標記（Hide measurement markers）或清除量測（Clear measurements）。可用時明確開啟儀器量測頁面（Open Instrument Measurement Page）。</td>
 </tr>
 <tr>
 <td>進階量測統計（Advanced Measurement Statistics）</td>
-<td>支援的 3000X／4000X 可讀取設定、設定統計顯示、Infinite 或最大次數 2–2000、相對標準差等可用選項。Apply 後使用 Read Statistics 讀取儀器累積統計；Reset 清除累積統計。</td>
+<td>支援的 3000X／4000X 可讀取設定、設定儀器統計顯示（Instrument Statistics Display）、無限（Infinite）或最大計數（Maximum Count） 2–2000、相對標準差（Relative Std Dev）等可用選項。套用（Apply）後使用讀取統計資料（Read statistics）讀取儀器累積統計；重設統計（Reset Statistics）清除累積統計。</td>
 </tr>
 </tbody>
 </table>
@@ -385,90 +394,99 @@ Setup/Hold、Edge burst、TV、Pattern/OR 與外部觸發。實際觸發類型�
 也不會自動輪詢。2000X 不提供進階統計。目前註冊的 Tektronix 型號支援各自的
 單來源量測子集及前面板量測安裝，不提供與 Keysight 相同的雙來源量測、結果查詢或
 進階統計控制。精確項目及限制請參閱支援型號。</p>
-<h3 id="游標fft-math-與參考波形">游標、FFT / MATH 與參考波形</h3>
+<div id="游標fft-math-與參考波形"></div>
+
+<h3 id="游標cursorfft-math-與參考波形reference">游標（Cursor）、FFT / MATH 與參考波形（Reference）</h3>
 <ul>
-<li>游標（Cursor）：讀取游標狀態，選擇支援的來源並依需要輸入 X1/X2 時間或 Y1/Y2
-  電壓位置，再套用手動設定。回讀顯示可取得的位置與差值；關閉游標是獨立動作。
+<li>游標（Cursor）：讀取游標狀態（Cursor state），選擇支援的來源並依需要輸入 X1/X2 時間或 Y1/Y2
+  電壓位置，再按套用（Apply）送出手動設定。回讀顯示可取得的位置與差值；關閉游標（Turn off cursors）是獨立動作。
   TBS2074 提供功能選擇器，選擇游標來源可能重設擷取。較舊的註冊 Tektronix 型號支援單軸子集。</li>
 <li>FFT / MATH：選擇功能及支援的來源，先讀取現有設定再套用。FFT 依支援範圍提供
-  頻率中心／跨度及視窗，4000X 提供更多控制。Math 依型號提供顯示、垂直設定、
+  中心頻率（Hz）（Center frequency (Hz)）、頻率跨度（Hz）（Frequency span (Hz)）及視窗（Window），4000X 提供更多控制。Math 依型號提供顯示、垂直設定、
   算術運算、轉換、濾波、視覺化或組合來源。讀取不同 Math 類別時，可能回報目前
   啟用的運算，而非所選類別的設定。這些使用一般參數表單，不是獨立的波形分析應用程式。</li>
-<li>參考波形（Reference waveform）：選擇支援的參考槽位與來源，使用 Save and Display
-  儲存、顯示及回讀參考波形。Read Reference State 查看所選槽位，Clear 為獨立動作。
-  Reference Waveform Display 在支援時控制槽位 1、2 的顯示。參考標籤（Reference labels）
+<li>參考波形（Reference waveform）：選擇支援的參考槽位與來源，使用儲存並顯示（Save and display）
+  儲存、顯示及回讀參考波形。讀取參考波形狀態（Read reference state）查看所選槽位，清除（Clear）為獨立動作。
+  參考波形顯示（Reference waveform display）在支援時控制槽位 1、2 的顯示。參考標籤（Reference labels）
   編輯所選標籤，其標籤顯示設定是儀器全域設定，而非單一參考波形。
   TDS2024B 與 TBS1052B 不提供參考記憶體。</li>
 </ul>
-<h3 id="註解dvmwgen-與示範訊號">註解、DVM、WGEN 與示範訊號</h3>
+<div id="註解dvmwgen-與示範訊號"></div>
+
+<h3 id="註解annotationdvmwgen-與示範訊號demo-signals">註解（Annotation）、DVM、WGEN 與示範訊號（Demo Signals）</h3>
 <ul>
-<li>註解（Annotation）：讀取目前註解，編輯文字、顏色、背景及支援的槽位／位置後套用。
-  編輯不會開啟註解；請使用明確的開啟／關閉控制。Clear 清除文字。</li>
-<li>DVM：選擇支援的來源及量測模式，依可用功能設定自動量程或啟用，再讀取 DVM 數值。
+<li>註解（Annotation）：選擇註解狀態（Annotation state），使用讀取註解設定（Read annotation settings）查看現值。
+  選擇設定註解（Set annotation），編輯文字、顏色、背景及支援的槽位／位置後套用（Apply）。
+  編輯不會開啟註解；請使用開啟註解（Turn on annotation）或關閉註解（Turn off annotation）。清除註解文字（Clear annotation text）可清除文字。</li>
+<li>DVM：選擇支援的來源及量測模式，依可用功能設定 DVM 自動量程（DVM auto range）或啟用 DVM（DVM enable），再讀取 DVM 目前讀值（DVM current reading）。
   此功能可能需要已安裝的選配。</li>
-<li>WGEN：讀取產生器設定，依支援範圍選擇功能、頻率、振幅、偏移或負載並個別 Apply。
+<li>WGEN：選擇波形產生器狀態（Waveform generator state），使用讀取波形產生器設定（Read generator settings），依支援範圍選擇產生器波形（Generator function）、產生器頻率（Generator frequency）、產生器振幅（Generator amplitude）、產生器偏移（Generator offset）、產生器負載（Generator load）並個別套用（Apply）。
   設定數值不會開啟輸出。</li>
-<li>示範訊號（Demo Signals）：讀取 DEMO 設定，選擇支援的功能或相位後個別套用。
+<li>示範訊號（Demo Signals）：選擇示範訊號狀態（Demo Signals state），使用讀取示範訊號設定（Read demo settings），選擇支援的示範訊號功能（Demo function）或示範訊號相位（Demo phase）後個別套用（Apply）。
   設定數值不會啟用輸出。</li>
 </ul>
-<p>確認 DUT、接線、負載與訊號準位後，才使用 WGEN 或 DEMO 的明確輸出動作。
+<p>確認 DUT、接線、負載與訊號準位後，才使用產生器輸出（Generator output）或示範訊號輸出（Demo output）指令。
 這些功能不是每個型號均可使用，規劃型號不代表儀器已安裝選配。</p>
-<h3 id="串列與搜尋serialsearch">串列與搜尋（Serial／Search）</h3>
-<p>在支援串列分析時，於串列解碼設定（Serial Decode）選擇 Bus，讀取目前設定，
-選擇目標協定並設定顯示與協定欄位。Apply decode settings 套用已變更設定並回讀。
+<div id="串列與搜尋serialsearch"></div>
+
+<h3 id="串列serial與搜尋search">串列（Serial）與搜尋（Search）</h3>
+<p>在支援串列分析時，於串列解碼設定（Serial Decode）選擇匯流排（Bus），讀取目前設定（Read current settings），
+選擇待套用協定（Protocol to apply）並設定顯示與協定欄位。套用解碼設定（Apply decode settings）會套用已變更設定並回讀。
 可設定的協定依型號包括 UART、I2C、SPI、CAN。已辨識但不支援的協定可能只顯示，
 不提供可編輯設定。</p>
-<p>串列觸發（Serial Trigger）使用 Bus 目前的解碼協定，請設定該協定的觸發條件，
+<p>串列觸發（Serial Trigger）使用匯流排（Bus）目前的解碼協定，請設定該協定的觸發條件，
 而不是在觸發工作區改選協定。串列資料清單（Serial Lister）可讀取顯示／時間參考狀態
-並匯出解碼 CSV；依需要先開啟目標解碼顯示，讀取 Lister 不會自動開啟。
-輸入匯出檔名，資料寫入共用電腦端輸出資料夾。切換 Serial Bus 或待套用解碼協定時，
+並匯出解碼 CSV；依需要先開啟目標解碼顯示，讀取資料清單不會自動開啟。
+輸入匯出檔名，資料寫入共用電腦端輸出資料夾。切換串列匯流排或待套用協定時，
 若會捨棄相關未套用編輯，介面會先確認。</p>
-<p>搜尋提供狀態、模式、計數、支援的事件導覽及串列搜尋條件。先讀取所選指令再編輯；
-計數為唯讀。串列搜尋請選擇協定指令及 Bus，讀取串列設定、編輯條件後 Apply。
-此操作不會另行開啟搜尋或改變解碼模式。切換 Search 指令或 Bus 會捨棄未套用編輯，
+<p>搜尋提供搜尋狀態（Search state）、搜尋模式（Search mode）、搜尋計數（Search count）、支援的搜尋事件（Search event）導覽及串列搜尋條件。先讀取所選指令再編輯；
+計數為唯讀。串列搜尋請選擇協定指令及匯流排（Bus），讀取串列設定、編輯條件後套用（Apply）。
+此操作不會另行開啟搜尋或改變解碼模式。切換搜尋指令或匯流排會捨棄未套用編輯，
 導覽本身不會查詢儀器。</p>
 <h3 id="分段記憶體segmented-memory">分段記憶體（Segmented Memory）</h3>
-<p>讀取目前分段記憶體狀態。在支援型號上設定段數，使用 Enter 或 Apply 選擇分段模式。
-選擇 Segment 可查看其狀態及可取得的時間標記。分段擷取（Segmented capture）在
-Live／Simulate 使用已設定的段數，並自行啟動及等待擷取。選擇通道、點數與格式後啟動擷取。
-Dry-run 則使用規劃段數。完成後若不再需要分段記憶體，使用 Exit 離開；
+<p>讀取目前狀態（Read State）可查看分段記憶體狀態。在支援型號上設定目標分段數（Target segments），使用進入分段模式（Enter Segmented）或套用分段數（Apply Count）選擇分段模式。
+選擇區段（Segment）可查看其狀態及可取得的時間標記。分段擷取（Segmented capture）在
+實機／模擬模式使用已設定的段數，並自行啟動及等待擷取。選擇通道、點數與格式後開始擷取（Start capture）。
+規劃模式則使用規劃段數。完成後若不再需要分段記憶體，使用離開分段模式（Exit Segmented）；
 不要假設擷取或取消會自動退出此模式。</p>
-<p>指令瀏覽器不提供 Setup Recall 或任意 SCPI。</p>
+<p>指令瀏覽器不提供還原設定（Recall Setup）或任意 SCPI。</p>
 <h2 id="輸出資料夾與儲存資料">輸出資料夾與儲存資料</h2>
-<p>在 Basic Controls 設定共用 <strong>PC output folder</strong>；空白代表 <code>data</code>。</p>
+<p>在基本控制（Basic Controls）設定共用 <strong>PC 輸出資料夾（PC output folder）</strong>；空白代表 <code>data</code>。</p>
 <ul>
-<li><strong>Select Folder</strong> 使用 Windows 資料夾選擇器，取消不改變原值。</li>
-<li><strong>Open Folder</strong> 必要時建立有效目錄，並透過 Windows Shell 開啟。</li>
+<li><strong>選擇資料夾（Select Folder）</strong> 使用 Windows 資料夾選擇器，取消不改變原值。</li>
+<li><strong>開啟資料夾（Open Folder）</strong> 必要時建立有效目錄，並透過 Windows Shell 開啟。</li>
 <li>此設定屬於瀏覽器 Session，提交工作時會保留該次使用值。</li>
 </ul>
 <p>截圖與波形擷取將電腦端檔案寫到此根目錄，工作流程使用各自子目錄。</p>
 <ul>
-<li>Serial Lister Export 必須輸入檔名，且不覆寫既有檔案。</li>
+<li>匯出串列資料清單（Export Serial Lister）必須輸入檔名，且不覆寫既有檔案。</li>
 <li>輸出失敗會回報錯誤，不會默默改用其他資料夾。</li>
-<li>沒有電腦端產物的工作不建立或驗證資料夾；Dry-run 只規劃路徑。</li>
+<li>沒有電腦端產物的工作不建立或驗證資料夾；規劃模式只規劃路徑。</li>
 </ul>
-<p>Save Image、Save Waveform、Save Setup 使用儀器端儲存空間，不產生電腦下載，
-也不繼承 PC output folder。</p>
+<p>儲存影像（Save image）、儲存波形（Save waveform）、儲存設定（Save Setup）使用儀器端儲存空間，不產生電腦下載，
+也不繼承 PC 輸出資料夾。</p>
 <ul>
-<li>圖片及波形儲存必須各自指定檔名；Setup 使用槽位或儀器端檔案。</li>
-<li>TDS2024B 與 TBS1052B 不提供 Setup、Reference Memory 或儀器端儲存。</li>
+<li>圖片及波形儲存必須各自指定檔名；設定（Setup）使用槽位或儀器端檔案。</li>
+<li>TDS2024B 與 TBS1052B 不提供設定儲存、參考記憶體或儀器端儲存。</li>
 <li>TBS2074 支援原生黑底 PNG 截圖；TDS2024B BMP 與 TBS1052B JPEG 各有其限制。</li>
 <li>Tektronix 波形擷取使用已顯示通道、BYTE，最多要求 1000 點，不會自動開啟隱藏通道。</li>
 </ul>
 <h3 id="取回截圖或波形">取回截圖或波形</h3>
-<p>在基本控制選擇截圖捷徑，或在擷取資料（Capture）選擇 Screenshot 指令，
-使用支援的背景／格式。波形擷取前先開啟所需通道，並在儀器完成有效擷取。
-選擇通道、要求點數及支援的傳輸格式後 Run。獨立波形擷取讀取既有擷取資料，
+<p>在基本控制選擇截圖捷徑，或在擷取資料（Capture）選擇螢幕截圖（Screenshot）指令，
+使用支援的背景／格式。波形擷取（Waveform capture）前先開啟所需通道，並在儀器完成有效擷取。
+選擇通道、要求點數及支援的傳輸格式後執行（Run）。獨立波形擷取讀取既有擷取資料，
 不會啟動新的觸發擷取或開啟隱藏通道。檢查結果中的實際／要求點數及檔案數，
-再使用 Open Folder 查看電腦端檔案。</p>
+再使用開啟資料夾（Open Folder）查看電腦端檔案。</p>
 <h3 id="儲存至儀器">儲存至儀器</h3>
-<p>在儲存 / 匯出（Save / Export）選擇 Save Image、Save Waveform 或 Save Setup。
-讀取可用的儲存設定，只套用所需項目，輸入明確目的地並檢查預覽後儲存。
+<p>在儲存 / 匯出（Save / Export）選擇儲存影像（Save image）、儲存波形（Save waveform）或儲存設定（Save Setup）。
+讀取可用的儲存設定，只套用所需項目，輸入明確目的地並檢查儲存目的地預覽（Destination preview）後儲存。
 圖片與波形使用儀器端路徑及各自檔名，不會自動加入副檔名。
-TBS2074 儲存波形時另需指定來源通道。Setup 使用支援的儀器槽位或檔案，
-不繼承圖片／波形路徑；Save Setup 工作區只提供儲存，不提供還原。</p>
-<h2 id="工作流程與-generic-sequence">工作流程與 Generic Sequence</h2>
-<p>在指令瀏覽器開啟「工作流程」（Workflow）。選擇任務，再依該任務的畫面設定支援的
+TBS2074 儲存波形時另需指定來源通道。設定使用支援的儀器槽位或檔案，
+不繼承圖片／波形路徑；儲存設定工作區只提供儲存，不提供還原。</p>
+<div id="工作流程與-generic-sequence"></div>
+
+<h2 id="工作流程workflow與序列sequence">工作流程（Workflow）與序列（Sequence）</h2>
+<p>在指令瀏覽器開啟「工作流程（Workflow）」。選擇任務，再依該任務的畫面設定支援的
 通道、量測、次數、間隔、條件、觸發逾時及儲存選項。第一次檢查新設定時，
 請先採用少量且有上限的次數。</p>
 <table>
@@ -481,19 +499,19 @@ TBS2074 儲存波形時另需指定來源通道。Setup 使用支援的儀器槽
 <tbody>
 <tr>
 <td>量測記錄（Measurement log）</td>
-<td>依設定間隔重複記錄量測；選擇支援的通道與項目或通道配對。</td>
+<td>依量測間隔（秒）（Measurement interval (s)）重複記錄量測；選擇支援的類比通道（Analog channels）與量測項目（Measurements）或通道配對（選用）（Channel pairs (optional)）。依需要設定記錄筆數（Row count）、記錄時間（秒）（Logging duration (s)），或兩者皆設定。</td>
 </tr>
 <tr>
 <td>量測直到條件成立（Measure until）</td>
-<td>依設定門檻、符合條件要求及時間上限監控量測。</td>
+<td>依比較方式（Comparison）、門檻（Threshold）及工作流程逾時（秒）（Workflow timeout (s)）監控所選量測是否符合條件。</td>
 </tr>
 <tr>
 <td>批次擷取（Periodic Capture）</td>
-<td>依設定間隔重複讀取波形資料，執行有限次數。</td>
+<td>依擷取間隔（秒）（Capture interval (s)）重複讀取波形資料，執行有限的擷取次數（Capture count）。</td>
 </tr>
 <tr>
 <td>擷取直到條件成立（Capture until）</td>
-<td>以運算子與門檻評估所選通道的波形指標。設定擷取通道、條件通道、點數、格式、1–255 次符合、逾時與間隔。啟用儲存時，符合條件會儲存剛評估的同一次多通道擷取，不會重新擷取。</td>
+<td>選擇類比通道（Analog channels）、條件通道（Condition channel）、每次擷取點數（Points per capture）及格式（Format），以判斷指標（Condition metric）、比較方式（Comparison）與門檻（Threshold）評估波形。設定目標符合次數（Target match count，1–255）、工作流程逾時（秒）（Workflow timeout (s)）與擷取間隔（秒）（Capture interval (s)）。啟用儲存時，符合條件會儲存剛評估的同一次多通道擷取，不會重新擷取。</td>
 </tr>
 <tr>
 <td>擷取監看（Capture monitor）</td>
@@ -501,28 +519,30 @@ TBS2074 儲存波形時另需指定來源通道。Setup 使用支援的儀器槽
 </tr>
 <tr>
 <td>觸發量測迴圈（Triggered measurement loop）</td>
-<td>依所選量測項目、觸發與執行限制重複等待觸發並量測。</td>
+<td>依所選量測項目、觸發週期數（Trigger cycle count）、每週期觸發逾時（秒）（Trigger timeout per cycle (s)）及週期間隔（秒）（Cycle interval (s)）重複等待觸發並量測。</td>
 </tr>
 <tr>
 <td>觸發擷取序列（Triggered capture series）</td>
-<td>啟動並等待多次觸發擷取，再取回波形。</td>
+<td>依觸發擷取次數（Triggered capture count）、每次擷取觸發逾時（秒）（Trigger timeout per capture (s)）及擷取間隔（秒）（Capture interval (s)）啟動並等待多次觸發擷取，再取回波形。</td>
 </tr>
 </tbody>
 </table>
 <p>批次擷取、擷取直到條件成立、擷取監看均讀取已擷取波形；請先開啟所需通道並完成有效擷取。
-觸發擷取序列與分段擷取自行啟動及等待擷取。Dry-run 只提供已有規劃功能的流程，
-例如批次擷取與量測記錄僅限 Live／Simulate。在有提供時使用 <strong>Save results to files</strong>
+觸發擷取序列與分段擷取自行啟動及等待擷取。規劃模式只提供已有規劃功能的流程，
+例如批次擷取與量測記錄僅限實機／模擬模式。在有提供時使用 <strong>將結果儲存至檔案（Save results to files）</strong>
 控制是否儲存結果；獨立擷取一定儲存檔案。</p>
 <h3 id="擷取監看capture-monitor">擷取監看（Capture monitor）</h3>
-<p>選擇通道、點數、格式、有限擷取次數、相對間隔與保留點數。預設儲存結果；
-關閉可執行只在畫面查看、不產生流程檔案的作業。Run 後查看擷取次數、保留摘要、
+<p>選擇類比通道（Analog channels）、每次擷取點數（Points per capture）、格式（Format）、有限的監看擷取次數（Capture count）、相對擷取間隔（秒）（Capture interval (s)）與每通道保留點數（Retention points per channel）。預設儲存結果；
+關閉可執行只在畫面查看、不產生流程檔案的作業。執行（Run）後查看擷取次數、保留摘要、
 圖表及通道統計。保留上限以各通道計算，必要時丟棄最舊的完整擷取記錄。
 統計涵蓋所有觀察樣本；圖表與儲存 CSV 只涵蓋保留歷史。水平圖軸使用全域樣本索引，
 不是單次連續擷取的時間軸，相鄰記錄之間可能有空隙。將游標移至圖表上可查看保留樣本。
 這不是連續即時波形串流。</p>
-<h3 id="generic-sequence">Generic Sequence</h3>
-<p>在 Workflow / Automation 選擇「序列」（Sequence）。依順序新增步驟、設定各步驟參數及
-迴圈次數。可載入或儲存可重複使用的 .sequence.json／JSON 文件，序列編輯器會在執行前驗證文件。</p>
+<div id="generic-sequence"></div>
+
+<h3 id="序列sequence">序列（Sequence）</h3>
+<p>在工作流程（Workflow）／自動化（Automation）選擇「序列（Sequence）」。依順序新增步驟（Add Step）、設定各步驟參數及
+重複次數（Loop count）。可使用載入序列（Load Sequence）或儲存序列（Save Sequence）處理可重複使用的 .sequence.json／JSON 文件，序列編輯器會在執行前驗證文件。</p>
 <table>
 <thead>
 <tr>
@@ -532,64 +552,64 @@ TBS2074 儲存波形時另需指定來源通道。Setup 使用支援的儀器槽
 </thead>
 <tbody>
 <tr>
-<td>wait</td>
+<td>等待（Wait）（<code>wait</code>）</td>
 <td>等待設定的時間。</td>
 </tr>
 <tr>
-<td>single</td>
+<td>單次擷取（Single）（<code>single</code>）</td>
 <td>啟動單次擷取。</td>
 </tr>
 <tr>
-<td>wait-trigger</td>
+<td>等待觸發（Wait for trigger）（<code>wait-trigger</code>）</td>
 <td>在設定限制內等待觸發。</td>
 </tr>
 <tr>
-<td>measure</td>
+<td>量測（Measure）（<code>measure</code>）</td>
 <td>讀取支援的量測。</td>
 </tr>
 <tr>
-<td>capture</td>
+<td>擷取（Capture）（<code>capture</code>）</td>
 <td>取回既有擷取波形資料。</td>
 </tr>
 <tr>
-<td>screenshot</td>
+<td>螢幕截圖（Screenshot）（<code>screenshot</code>）</td>
 <td>將儀器畫面儲存至電腦。</td>
 </tr>
 <tr>
-<td>cleanup</td>
+<td>清理（Cleanup）（<code>cleanup</code>）</td>
 <td>明確要求支援的清理動作；使用前請確認影響。</td>
 </tr>
 </tbody>
 </table>
 <p>序列允許 1–255 個步驟、1–255 次迴圈，最多 65,025 次步驟執行，
-每個迴圈最多 10 個 capture/screenshot 步驟合計。可用動作依型號能力限制。
-Save results to files 預設開啟；包含 capture 或 screenshot 步驟時不可關閉。
-Run 會將整個序列提交為一個工作；請查看步驟進度及 Result Detail。
-使用 Dry-run 可在無硬體情況下驗證計畫。序列不接受任意 SCPI，也不會自動還原所有設定。</p>
+每個迴圈最多 10 個 <code>capture</code>／<code>screenshot</code> 步驟合計。可用動作依型號能力限制。
+將結果儲存至檔案（Save results to files）預設開啟；包含 <code>capture</code> 或 <code>screenshot</code> 步驟時不可關閉。
+執行（Execute）會將整個序列提交為一個工作；請查看步驟進度及結果詳細資料（Result Detail）。
+使用規劃（Dry-run）模式可在無硬體情況下驗證計畫。序列不接受任意 SCPI，也不會自動還原所有設定。</p>
 <h2 id="工作結果與停止">工作、結果與停止</h2>
-<p>Result History 顯示進度及 <code>queued</code>、<code>running</code>、<code>completed</code>、<code>failed</code>、<code>cancelled</code>。</p>
+<p>結果歷程（Result History）顯示進度及 <code>queued</code>、<code>running</code>、<code>completed</code>、<code>failed</code>、<code>cancelled</code>。</p>
 <ul>
-<li>Workspace Result 顯示該命令及執行情境最近的成功結果，後續失敗不會清除它。</li>
-<li>完整結構化內容與原始診斷請查看 Result Detail，檔案請使用 Open Folder。</li>
+<li>工作區結果（Workspace Result）顯示該命令及執行情境最近的成功結果，後續失敗不會清除它。</li>
+<li>完整結構化內容與原始診斷請查看結果詳細資料（Result Detail），檔案請使用開啟資料夾（Open Folder）。</li>
 <li>
 <p>介面不另外提供產物下載連結。</p>
 </li>
 <li>
-<p>Cancel 立即取消尚在佇列的工作；</p>
+<p>取消工作（Cancel job）立即取消尚在佇列的工作；</p>
 </li>
 <li>執行中的工作接受合作式停止要求，直到 Core 執行與
-  清理完成前仍維持 Running。</li>
+  清理完成前仍維持執行中（Running）。</li>
 <li>已完成部分可能保留在產物內；取消不會自動還原所有設定，
-  也不執行 Safe Cleanup。</li>
+  也不執行安全清理（Safe Cleanup）。</li>
 <li>不要將停止要求誤認為關閉完成。</li>
 <li>
-<p>Segmented Capture 保留實際 Core 終態，包括較晚收到取消要求前已完成的結果。</p>
+<p>分段擷取（Segmented capture）保留實際 Core 終態，包括較晚收到取消要求前已完成的結果。</p>
 </li>
 <li>
-<p>Doctor 在唯讀 Snapshot 前檢查既有狀態，最後再檢查一次；讀取狀態可能消耗錯誤項目。</p>
+<p>診斷（Diagnostics）的 Doctor 在唯讀快照（Snapshot）前檢查既有狀態，最後再檢查一次；讀取狀態可能消耗錯誤項目。</p>
 </li>
 <li>Smoke 會量測、傳輸波形與截圖，並做最後狀態檢查。</li>
-<li>WebUI 的 <strong>Save diagnostic artifacts</strong> 預設關閉；啟用時使用共用 PC 輸出根目錄。</li>
+<li>WebUI 的 <strong>儲存診斷檔案（Save diagnostic artifacts）</strong> 預設關閉；啟用時使用共用 PC 輸出根目錄。</li>
 <li>請考量影響後明確執行診斷。</li>
 </ul>
 <h2 id="疑難排解與限制">疑難排解與限制</h2>
@@ -606,7 +626,7 @@ Run 會將整個序列提交為一個工作；請查看步驟進度及 Result De
 <td>檢查所選本地連接埠，提供手動備援時可改用手動連接埠。</td>
 </tr>
 <tr>
-<td>Resource 出現但命令停用</td>
+<td>資源出現但指令停用</td>
 <td>檢查偵測身分、Backend、Transport、執行模式及支援原因。</td>
 </tr>
 <tr>
@@ -615,14 +635,14 @@ Run 會將整個序列提交為一個工作；請查看步驟進度及 Result De
 </tr>
 <tr>
 <td>設定顯示舊值</td>
-<td>確認執行情境、明確 Read，Apply 前檢查未套用編輯。</td>
+<td>確認執行情境、明確讀取（Read），套用（Apply）前檢查未套用編輯。</td>
 </tr>
 <tr>
 <td>擷取或截圖失敗</td>
 <td>檢查已顯示通道、型號格式／點數限制、儀器儲存與電腦權限。</td>
 </tr>
 <tr>
-<td>Help 無法載入</td>
+<td>說明（Help）無法載入</td>
 <td>保持本地 Server／Desktop 執行，並確認解壓縮安裝完整。</td>
 </tr>
 <tr>
@@ -633,11 +653,11 @@ Run 會將整個序列提交為一個工作；請查看步驟進度及 Result De
 </table>
 <ul>
 <li>WebUI 僅限 Localhost，沒有遠端存取、身分驗證、多儀器 Session、WebSockets、
-  一般波形串流或自動 Live Data 輪詢。</li>
-<li>FFT 與 Advanced Math 使用 Metadata 驅動表單，
+  一般波形串流或自動即時資料（Live Data）輪詢。</li>
+<li>FFT 與進階 MATH 使用 Metadata 驅動表單，
   並非每項 Core 功能都有專用編輯器。</li>
 <li>介面刻意未提供的操作請使用 CLI 或已記載的整合 API。</li>
-<li>分享日誌或儲存檔案前，請移除私人 Resource 位址與序號。</li>
+<li>分享日誌或儲存檔案前，請移除私人資源位址與序號。</li>
 </ul>
   </main>
 
