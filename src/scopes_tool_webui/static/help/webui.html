@@ -300,7 +300,7 @@ foreground operation, including device management, can run at a time.</p>
 <td>Force an armed acquisition to trigger; does not wait for acquisition completion.</td>
 </tr>
 <tr>
-<td>Screenshot (Black Background / White Background)</td>
+<td>Screenshot (Black Background) / Screenshot (White Background)</td>
 <td>Retrieve an image to the PC where the selected background is supported.</td>
 </tr>
 <tr>
@@ -375,9 +375,10 @@ requires Horizontal Delay Mode already ON; Scopes Tool does not switch it
 automatically. Tektronix does not expose the normalized full-range or
 timebase-reference settings. Use Supported Models for exact limits.</p>
 <h3 id="trigger-and-display">Trigger and Display</h3>
-<p>Trigger commands are grouped by purpose, including edge, pulse width/glitch,
-runt, transition, delay, setup/hold, edge burst, TV, pattern/OR and external
-trigger where supported. Choose the actual trigger type separately from
+<p>Trigger commands are grouped by purpose, including Edge, Pulse width,
+Runt, Transition, Delay, Setup / Hold, Edge burst, TV, Type / Pattern / OR and External
+where supported. The Pulse width group contains Glitch / pulse-width trigger.
+Choose the actual trigger type separately from
 editing its settings. Selecting a command does not change the active type.
 Use Read trigger settings, edit the relevant source, level, slope, timing or
 condition fields, then Apply that command. Sweep, coupling, reject and
@@ -424,14 +425,14 @@ Exact items and limits are listed in Supported Models.</p>
 <h3 id="cursor-fft-math-and-reference">Cursor, FFT / MATH and Reference</h3>
 <ul>
 <li>Cursor: read cursor state, choose a supported source and enter X1/X2 time
-  or Y1/Y2 voltage positions as needed, then apply the manual configuration.
+  or Y1/Y2 voltage positions as needed, then use Apply to submit the manual configuration.
   Readback shows available positions and deltas; Turn off cursors is a separate
   action. TBS2074 offers a function selector and selecting a cursor source
   can reset acquisition. Older registered Tektronix models support single-axis
   subsets.</li>
 <li>FFT / MATH: select the function and supported source(s) and read current
-  settings before applying. FFT settings include frequency center/span and
-  window where available; 4000X offers additional controls. Math can provide
+  settings before applying. FFT settings include Center frequency (Hz), Frequency span (Hz) and
+  Window where available; 4000X offers additional controls. Math can provide
   display, vertical settings, arithmetic operators, transforms, filters,
   visualization or composite sources according to model. When reading a
   different Math family, the result may report the currently active operation
@@ -445,19 +446,21 @@ Exact items and limits are listed in Supported Models.</p>
 </ul>
 <h3 id="annotation-dvm-wgen-and-demo-signals">Annotation, DVM, WGEN and Demo Signals</h3>
 <ul>
-<li>Annotation: read the current annotation, edit text, color, background and
-  supported slot/position fields, then apply. Editing does not turn the
-  annotation on; use the explicit on/off controls. Clear removes text.</li>
+<li>Annotation: select Annotation state and use Read annotation settings to
+  inspect current values. Select Set annotation, edit text, color, background
+  and supported slot/position fields, then Apply. Editing does not turn the
+  annotation on; use Turn on annotation or Turn off annotation. Clear annotation text removes text.</li>
 <li>DVM: select the supported source and measurement mode, set auto range or
   enable where available, then read the DVM value. The feature can require
   an installed option.</li>
-<li>WGEN: read generator settings, select the desired function, frequency,
-  amplitude, offset or load as supported, and Apply the individual setting.
+<li>WGEN: select Waveform generator state and use Read generator settings.
+  Select Generator function, Generator frequency, Generator amplitude, Generator offset
+  or Generator load as supported, and Apply the individual setting.
   Setting a value does not turn the output on.</li>
-<li>Demo Signals: read DEMO settings, select supported function or phase, and
-  apply the individual setting. Setting a value does not enable the output.</li>
+<li>Demo Signals: select Demo Signals state and use Read demo settings. Select
+  Demo function or Demo phase as supported, and Apply the individual setting. Setting a value does not enable the output.</li>
 </ul>
-<p>Use the explicit output action for WGEN or DEMO only after checking the DUT,
+<p>Use Generator output or Demo output only after checking the DUT,
 wiring, load and signal levels. These functions are not available on every
 model and a planning profile does not establish that an option is installed.</p>
 <h3 id="serial-and-search">Serial and Search</h3>
@@ -544,19 +547,19 @@ counts when checking a new setup.</p>
 <tbody>
 <tr>
 <td>Measurement log</td>
-<td>Record repeated measurements at the configured interval; choose supported channels and items or channel pairs.</td>
+<td>Record repeated measurements at the configured Measurement interval (s); choose supported Analog channels and Measurements or Channel pairs (optional). Set Row count, Logging duration (s), or both as needed.</td>
 </tr>
 <tr>
 <td>Measure until</td>
-<td>Monitor a measurement condition using the configured threshold, match requirement and time limit.</td>
+<td>Monitor whether the selected measurement meets the condition using Comparison, Threshold and Workflow timeout (s).</td>
 </tr>
 <tr>
 <td>Periodic Capture</td>
-<td>Read waveform data repeatedly at the configured interval for a finite count.</td>
+<td>Read waveform data repeatedly at the configured Capture interval (s) for a finite Capture count.</td>
 </tr>
 <tr>
 <td>Capture until</td>
-<td>Evaluate a selected channel's waveform metric against an operator and threshold. Choose the capture channels, condition channel, points, format, 1–255 matches, timeout and interval. A match saves the same multi-channel acquisition that was evaluated when saving is enabled, not a new capture.</td>
+<td>Choose Analog channels, Condition channel, Points per capture and Format. Evaluate the waveform using Condition metric, Comparison and Threshold. Set Target match count (1–255), Workflow timeout (s) and Capture interval (s). A match saves the same multi-channel acquisition that was evaluated when saving is enabled, not a new capture.</td>
 </tr>
 <tr>
 <td>Capture monitor</td>
@@ -564,11 +567,11 @@ counts when checking a new setup.</p>
 </tr>
 <tr>
 <td>Triggered measurement loop</td>
-<td>Repeatedly wait for trigger and measure using the selected measurement items and trigger/run limits.</td>
+<td>Repeatedly wait for trigger and measure using the selected measurement items, Trigger cycle count, Trigger timeout per cycle (s) and Cycle interval (s).</td>
 </tr>
 <tr>
 <td>Triggered capture series</td>
-<td>Start and wait for successive triggered acquisitions and retrieve their waveforms.</td>
+<td>Start and wait for successive triggered acquisitions and retrieve their waveforms using Triggered capture count, Trigger timeout per capture (s) and Capture interval (s).</td>
 </tr>
 </tbody>
 </table>
@@ -579,8 +582,8 @@ acquisition. Dry-run only offers workflows with a planner; for example,
 Periodic Capture and Measurement log are Live/Simulate only. Use
 <strong>Save results to files</strong> where offered; standalone capture always saves.</p>
 <h3 id="capture-monitor">Capture monitor</h3>
-<p>Select channels, points, format, a finite capture count, relative interval
-and retention points. Saving is on by default; turn it off for an on-screen
+<p>Select Analog channels, Points per capture, Format, a finite Capture count,
+relative Capture interval (s) and Retention points per channel. Saving is on by default; turn it off for an on-screen
 run without workflow files. Run and follow the capture count, retention
 summary, chart and channel statistics. The retention limit applies per
 channel: oldest complete capture records are discarded when necessary.
