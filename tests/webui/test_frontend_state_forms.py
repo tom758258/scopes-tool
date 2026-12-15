@@ -97,6 +97,7 @@ def run_generic_form_ownership_behavior(assertions: str) -> None:
         };
         const updateIdentity = () => {};
         const captureWorkspaceResult = (job) => workspaceResults.push(job.job_id);
+        const captureSimulationSummary = () => {};
         const makeForm = () => ({
           disabledCalls: [],
           clearCalls: 0,

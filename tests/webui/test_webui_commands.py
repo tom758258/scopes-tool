@@ -1246,6 +1246,77 @@ def test_live_data_snapshot_is_hidden_and_runs_through_simulated_jobs() -> None:
     assert rejected.status_code == 400
 
 
+@pytest.mark.parametrize("model_id", [MODEL_ID, "tektronix-tbs2074"])
+def test_simulation_summary_follows_saved_instrument_state(monkeypatch, model_id) -> None:
+    monkeypatch.setattr(app_module, "job_manager", JobManager())
+    client = TestClient(app)
+
+    def run(command, parameters=None, *, model=model_id, mode="simulate"):
+        response = client.post(
+            "/api/jobs",
+            json={
+                "command": command,
+                "mode": mode,
+                "model_id": model,
+                "parameters": parameters or {},
+            },
+        )
+        assert response.status_code == 202
+        job = wait_for_job(client, response.json()["job_id"])
+        assert job["status"] == "completed", job
+        return job["result"]
+
+    initial = run("live-data-snapshot")["result"]["live_data"]
+    assert initial["run_state"] == "stopped"
+
+    scale = run("channel-scale", {"action": "set", "channel": 1, "volts_per_division": 0.5})
+    assert scale["simulation_summary"]["snapshot"]["channels"][0]["scale"] == pytest.approx(0.5)
+
+    horizontal = run("timebase-scale", {"action": "set", "seconds_per_division": 0.002})
+    assert horizontal["simulation_summary"]["snapshot"]["timebase"]["scale"] == pytest.approx(0.002)
+
+    trigger = run("trigger-edge", {"action": "set", "source_channel": 1, "level": 0.1, "slope": "positive"})
+    assert trigger["simulation_summary"]["snapshot"]["trigger"]["level"] == pytest.approx(0.1)
+
+    acquisition = run("acquisition", {"action": "set", "type": "average", "count": 16})
+    assert acquisition["simulation_summary"]["snapshot"]["acquisition"]["type"] == "average"
+
+    for command, expected in (("run", "running"), ("single", "single"), ("stop-acquisition", "stopped")):
+        result = run(command)
+        assert result["result"] == {"action": command}
+        assert result["simulation_summary"]["snapshot"]["run_state"] == expected
+
+    other = "tektronix-tbs2074" if model_id == MODEL_ID else MODEL_ID
+    isolated = run("live-data-snapshot", model=other)["result"]["live_data"]
+    assert isolated["channels"][0]["scale"] != pytest.approx(0.5)
+
+    dry = run("acquisition", {"action": "query"}, mode="dry-run")
+    assert "simulation_summary" not in dry
+    current = run("live-data-snapshot")["result"]["live_data"]
+    assert current["channels"][0]["scale"] == pytest.approx(0.5)
+    assert current["timebase"]["scale"] == pytest.approx(0.002)
+    assert current["run_state"] == "stopped"
+
+
+def test_simulation_summary_failure_preserves_primary_operation(monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "job_manager", JobManager())
+    client = TestClient(app)
+
+    def fail_summary(_scope):
+        raise OscilloscopeError("summary unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(command_execution_module, "query_instrument_summary", fail_summary)
+        job = submit(client, "run", "simulate", {})
+        assert job["status"] == "completed"
+        assert job["result"]["result"] == {"action": "run"}
+        assert job["result"]["simulation_summary"] == {"error": "summary unavailable"}
+
+    snapshot = submit(client, "live-data-snapshot", "simulate", {})
+    assert snapshot["status"] == "completed"
+    assert snapshot["result"]["result"]["live_data"]["run_state"] == "running"
+
+
 def test_tbs2074_live_data_snapshot_runs_with_simulator_defaults() -> None:
     client = TestClient(app)
     response = client.post(

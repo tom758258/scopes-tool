@@ -65,10 +65,11 @@ def test_live_data_engineering_formatter_uses_readable_si_units() -> None:
         const elements = {
           status: node(), channels: node(), timebaseScale: node(), timebasePosition: node(),
           triggerType: node(), triggerSource: node(), triggerLevel: node(), triggerSlope: node(),
-          triggerSweep: node(), acquisitionMode: node(), acquisitionType: node(), acquisitionSegmentedHint: node(),
+          triggerSweep: node(), acquisitionMode: node(), acquisitionType: node(), acquisitionRunState: node(), acquisitionSegmentedHint: node(),
         };
         const translate = (key) => ({
           "live_data.acquisition_type.normal": "Normal",
+          "live_data.run_state.running": "Running",
           "live_data.type.glitch": "\u8108\u6ce2\u5bec\u5ea6",
           "live_data.source.line": "\u7dda\u8def",
           "live_data.mode.segmented": "\u5206\u6bb5\u8a18\u61b6",
@@ -81,7 +82,9 @@ def test_live_data_engineering_formatter_uses_readable_si_units() -> None:
           timebase: {},
           trigger: { type: "glitch", source: "line" },
           acquisition: { mode: "segmented", type: "normal" },
+          run_state: "running",
         }, translate);
+        assert.equal(elements.acquisitionRunState.textContent, "Running");
         assert.equal(elements.triggerType.textContent, "\u8108\u6ce2\u5bec\u5ea6");
         assert.notEqual(elements.triggerType.textContent, "Glitch");
         assert.equal(elements.triggerSource.textContent, "\u7dda\u8def");
@@ -95,6 +98,7 @@ def test_live_data_engineering_formatter_uses_readable_si_units() -> None:
           acquisition: { mode: "realtime" },
         }, translate);
         assert.equal(elements.acquisitionSegmentedHint.hidden, true);
+        assert.equal(elements.acquisitionRunState.textContent, "—");
 
         const statusTranslate = (key, values = {}) => {
           const messages = {
@@ -154,12 +158,17 @@ def test_live_data_snapshot_updated_at_lifecycle() -> None:
     app_source = read_static("app.js")
     sync_context = extract_function_declaration(app_source, "function syncLiveDataContext()")
     refresh_snapshot = extract_function_declaration(app_source, "async function refreshLiveDataSnapshot()")
+    capture_summary = extract_function_declaration(
+        app_source, "function captureSimulationSummary(command, job, submittedContext)"
+    )
+    same_context = extract_function_declaration(app_source, "function sameExecutionContext(left, right)")
     script = textwrap.dedent(
         r'''
         import assert from "node:assert/strict";
 
         let liveDataSnapshot = { contextKey: null, value: null, error: null, loading: false, updatedAt: null };
         let currentKey = "live|resource|model";
+        let context = { mode: "live", resource: "resource", model_id: "model" };
         function liveDataContextKey() { return currentKey; }
         const isExecutionBusy = () => false;
         const commandAvailable = () => true;
@@ -173,7 +182,7 @@ def test_live_data_snapshot_updated_at_lifecycle() -> None:
           return nextJob;
         }
         '''
-    ) + sync_context + "\n" + refresh_snapshot + textwrap.dedent(
+    ) + sync_context + "\n" + refresh_snapshot + "\n" + capture_summary + "\n" + same_context + textwrap.dedent(
         r'''
         const snapshot1 = { acquisition: { mode: "realtime" } };
         const snapshot2 = { acquisition: { mode: "segmented" } };
@@ -214,6 +223,43 @@ def test_live_data_snapshot_updated_at_lifecycle() -> None:
         assert.equal(liveDataSnapshot.contextKey, "B");
         assert.equal(liveDataSnapshot.value, null);
         assert.equal(liveDataSnapshot.updatedAt, null);
+
+        context = { mode: "simulate", model_id: "A" };
+        currentKey = "simulate|A";
+        const submitted = { ...context };
+        const simulatedSnapshot = { run_state: "running", channels: [{ scale: 0.5 }] };
+        const simulationJob = {
+          status: "completed", finished_at: "T4",
+          result: { simulation_summary: { snapshot: simulatedSnapshot } },
+        };
+        captureSimulationSummary("run", simulationJob, submitted);
+        assert.deepStrictEqual(liveDataSnapshot.value, simulatedSnapshot);
+        assert.equal(liveDataSnapshot.updatedAt, "T4");
+
+        captureSimulationSummary("stop-acquisition", {
+          status: "completed", finished_at: "T5",
+          result: { simulation_summary: { error: "read failed" } },
+        }, submitted);
+        assert.equal(liveDataSnapshot.error, "read failed");
+        assert.equal(liveDataSnapshot.updatedAt, "T4");
+        assert.deepStrictEqual(liveDataSnapshot.value, simulatedSnapshot);
+
+        captureSimulationSummary("run", { status: "cancelled" }, submitted);
+        assert.ok(liveDataSnapshot.error);
+        assert.equal(liveDataSnapshot.updatedAt, "T4");
+
+        context = { mode: "simulate", model_id: "B" };
+        currentKey = "simulate|B";
+        syncLiveDataContext();
+        captureSimulationSummary("run", simulationJob, submitted);
+        assert.equal(liveDataSnapshot.value, null);
+        assert.equal(liveDataSnapshot.updatedAt, null);
+
+        context = { mode: "dry-run", model_id: "A" };
+        currentKey = "dry-run|A";
+        syncLiveDataContext();
+        captureSimulationSummary("run", simulationJob, { ...context });
+        assert.equal(liveDataSnapshot.value, null);
         '''
     )
     completed = subprocess.run(
@@ -638,6 +684,7 @@ def test_foreground_execution_rejects_overlap_without_changing_job_ownership() -
         const updateIdentity = () => {};
         const capturedWorkspaceResults = [];
         const captureWorkspaceResult = (job) => capturedWorkspaceResults.push(job.job_id);
+        const captureSimulationSummary = () => {};
         const commandForm = { setDisabled() {}, clearDirty() {}, syncResult() {} };
         let resolveFirst;
         const runJob = (command, parameters, commandContext, onUpdate) => {
