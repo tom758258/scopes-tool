@@ -138,7 +138,7 @@ def test_resource_controls_follow_execution_mode_and_scan_guard() -> None:
             this.checked = true;
             this.selectedOptions = [{ textContent: "" }];
           }
-          addEventListener() {}
+          addEventListener(name, callback) { this[name] = callback; }
           replaceChildren(...nodes) { this.children = [...nodes]; }
           append(...nodes) { this.children.push(...nodes); }
           setAttribute() {}
@@ -147,6 +147,7 @@ def test_resource_controls_follow_execution_mode_and_scan_guard() -> None:
         let mode = "live";
         let visaLibrary = null;
         let submissions = 0;
+        const snapshotIntents = [];
         let resolveScan;
         const runJob = async (command, parameters, context) => {
           assert.equal(command, "list-resources");
@@ -203,6 +204,11 @@ def test_resource_controls_follow_execution_mode_and_scan_guard() -> None:
           () => {},
           () => {},
           () => {},
+          () => {},
+          () => {},
+          (selectedContext) => {
+            if (selectedContext.mode === "simulate") snapshotIntents.push(selectedContext);
+          },
         );
         const assertControls = (disabled) => {
           assert.equal(elements.resource.disabled, disabled);
@@ -228,7 +234,10 @@ def test_resource_controls_follow_execution_mode_and_scan_guard() -> None:
         assert.equal(device.identity.model, "Py device");
 
         mode = "simulate";
+        elements.mode[0].change();
+        assert.equal(snapshotIntents.length, 1);
         device.refresh();
+        assert.equal(snapshotIntents.length, 1);
         assertControls(true);
         assert.equal(elements.model.disabled, false);
         assert.equal(elements.visaLibrary.disabled, true);
@@ -236,7 +245,8 @@ def test_resource_controls_follow_execution_mode_and_scan_guard() -> None:
         assert.equal(submissions, 0);
 
         mode = "dry-run";
-        device.refresh();
+        elements.mode[0].change();
+        assert.equal(snapshotIntents.length, 1);
         assertControls(true);
         await device.scan();
         assert.equal(submissions, 0);

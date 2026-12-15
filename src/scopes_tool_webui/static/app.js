@@ -1331,7 +1331,8 @@ function captureSimulationSummary(command, job, submittedContext) {
   } else {
     liveDataSnapshot = {
       ...liveDataSnapshot,
-      error: summary?.error || job?.error || translate("live_data.simulationReadFailed"),
+      // A boolean marks an unconfirmed read without caching translated text.
+      error: summary?.error || job?.error || true,
       loading: false,
     };
   }
@@ -1360,7 +1361,7 @@ async function refreshLiveDataSnapshot() {
   } else {
     liveDataSnapshot = {
       ...liveDataSnapshot,
-      error: job?.error || translate(context.mode === "simulate" ? "live_data.simulationReadFailed" : "live_data.readFailed"),
+      error: job?.error || true,
       loading: false,
     };
   }
@@ -1435,7 +1436,10 @@ function renderLiveData() {
     liveDataSnapshot.loading
       ? { key: simulated ? "live_data.readingSimulation" : "live_data.reading" }
       : liveDataSnapshot.error
-        ? { key: simulated ? "live_data.simulationReadFailed" : "live_data.readFailed", error: liveDataSnapshot.error }
+        ? {
+          key: simulated ? "live_data.simulationReadFailed" : "live_data.readFailed",
+          error: typeof liveDataSnapshot.error === "string" ? liveDataSnapshot.error : null,
+        }
         : liveDataSnapshot.value
           ? {}
           : { key: "live_data.unavailable" },

@@ -1286,13 +1286,37 @@ def test_simulation_summary_follows_saved_instrument_state(monkeypatch, model_id
         assert result["result"] == {"action": command}
         assert result["simulation_summary"]["snapshot"]["run_state"] == expected
 
+    for command in ("autoscale", "single-wait", "force-trigger"):
+        result = run(command)
+        assert result["simulation_summary"]["snapshot"] == run("live-data-snapshot")["result"]["live_data"]
+    run("stop-acquisition")
+
+    if model_id == "tektronix-tbs2074":
+        run("setup-save", {"target": "slot", "slot": 1})
+        run("channel-scale", {"action": "set", "channel": 1, "volts_per_division": 1.0})
+        recalled = run("setup-recall", {"target": "slot", "slot": 1})
+        assert recalled["simulation_summary"]["snapshot"]["channels"][0]["scale"] == pytest.approx(0.5)
+        assert recalled["simulation_summary"]["snapshot"] == run("live-data-snapshot")["result"]["live_data"]
+
     other = "tektronix-tbs2074" if model_id == MODEL_ID else MODEL_ID
     isolated = run("live-data-snapshot", model=other)["result"]["live_data"]
     assert isolated["channels"][0]["scale"] != pytest.approx(0.5)
 
     dry = run("acquisition", {"action": "query"}, mode="dry-run")
     assert "simulation_summary" not in dry
+    # Stateful setters are not admitted in Dry-run; rejection must leave SIM unchanged.
+    rejected = client.post(
+        "/api/jobs",
+        json={
+            "command": "acquisition",
+            "mode": "dry-run",
+            "model_id": model_id,
+            "parameters": {"action": "set", "type": "normal"},
+        },
+    )
+    assert rejected.status_code == 400
     current = run("live-data-snapshot")["result"]["live_data"]
+    assert current["acquisition"]["type"] == "average"
     assert current["channels"][0]["scale"] == pytest.approx(0.5)
     assert current["timebase"]["scale"] == pytest.approx(0.002)
     assert current["run_state"] == "stopped"
@@ -1315,6 +1339,45 @@ def test_simulation_summary_failure_preserves_primary_operation(monkeypatch) -> 
     snapshot = submit(client, "live-data-snapshot", "simulate", {})
     assert snapshot["status"] == "completed"
     assert snapshot["result"]["result"]["live_data"]["run_state"] == "running"
+
+
+def test_simulation_summary_late_cancel_preserves_saved_state(monkeypatch) -> None:
+    manager = JobManager()
+    monkeypatch.setattr(app_module, "job_manager", manager)
+    client = TestClient(app)
+    started = threading.Event()
+    release = threading.Event()
+    original_query = command_execution_module.query_instrument_summary
+
+    def blocking_summary(scope):
+        started.set()
+        if not release.wait(timeout=5):
+            raise AssertionError("supplemental summary was not released")
+        return original_query(scope)
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(command_execution_module, "query_instrument_summary", blocking_summary)
+            response = client.post(
+                "/api/jobs",
+                json={"command": "run", "mode": "simulate", "model_id": MODEL_ID, "parameters": {}},
+            )
+            assert response.status_code == 202
+            job_id = response.json()["job_id"]
+            assert started.wait(timeout=5)
+            cancelled = client.post(f"/api/jobs/{job_id}/cancel")
+            assert cancelled.status_code == 200
+            assert cancelled.json()["status"] == "running"
+            release.set()
+            job = wait_for_job(client, job_id)
+            assert job["status"] == "cancelled"
+            assert job["result"]["result"] == {"action": "run"}
+        snapshot = submit(client, "live-data-snapshot", "simulate", {})
+        assert snapshot["status"] == "completed"
+        assert snapshot["result"]["result"]["live_data"]["run_state"] == "running"
+    finally:
+        release.set()
+        asyncio.run(manager.shutdown(timeout_s=5))
 
 
 def test_tbs2074_live_data_snapshot_runs_with_simulator_defaults() -> None:
@@ -2803,8 +2866,15 @@ def test_running_cancel_api_stays_running_until_cleanup(monkeypatch, tmp_path) -
         asyncio.run(manager.shutdown(timeout_s=2))
 
 
-def test_simulated_capture_artifact_is_registered_and_downloadable(tmp_path) -> None:
+@pytest.mark.parametrize("summary_fails", [False, True])
+def test_simulated_capture_artifact_is_registered_and_downloadable(tmp_path, monkeypatch, summary_fails) -> None:
     client = TestClient(app)
+
+    def fail_summary(_scope):
+        raise OscilloscopeError("summary unavailable")
+
+    if summary_fails:
+        monkeypatch.setattr(command_execution_module, "query_instrument_summary", fail_summary)
 
     job = submit(
         client,
@@ -2815,6 +2885,12 @@ def test_simulated_capture_artifact_is_registered_and_downloadable(tmp_path) -> 
     )
 
     assert job["status"] == "completed"
+    if summary_fails:
+        assert job["result"]["simulation_summary"] == {"error": "summary unavailable"}
+    else:
+        snapshot = submit(client, "live-data-snapshot", "simulate", {})
+        assert snapshot["status"] == "completed"
+        assert job["result"]["simulation_summary"]["snapshot"] == snapshot["result"]["result"]["live_data"]
     artifact = next(item for item in job["artifacts"] if item["kind"] == "csv")
     response = client.get(artifact["url"])
     assert response.status_code == 200
@@ -3593,6 +3669,10 @@ def test_representative_trigger_search_serial_segmented_and_workflow_simulated_c
             pc_output_dir=(tmp_path / "batch-output") if command == "capture-batch" else None,
         )
         assert job["status"] == "completed", (command, job)
+        if command in {"trigger-edge", "segmented-memory", "capture-batch"}:
+            snapshot = submit(client, "live-data-snapshot", "simulate", {})
+            assert snapshot["status"] == "completed"
+            assert job["result"]["simulation_summary"]["snapshot"] == snapshot["result"]["result"]["live_data"]
 
 
 def test_trigger_search_serial_segmented_and_workflow_dry_run_planners_and_conditional_validation() -> None:

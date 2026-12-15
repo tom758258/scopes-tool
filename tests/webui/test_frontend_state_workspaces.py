@@ -162,6 +162,12 @@ def test_live_data_snapshot_updated_at_lifecycle() -> None:
         app_source, "function captureSimulationSummary(command, job, submittedContext)"
     )
     same_context = extract_function_declaration(app_source, "function sameExecutionContext(left, right)")
+    render_summary = extract_function_declaration(app_source, "function renderLiveData()")
+    renderer = read_static("live-data.js").replace("export function ", "function ")
+    locales = "\n".join(
+        read_static(name).replace("export const ", "const ")
+        for name in ("locale_en.js", "locale_zh_tw.js")
+    )
     script = textwrap.dedent(
         r'''
         import assert from "node:assert/strict";
@@ -172,9 +178,26 @@ def test_live_data_snapshot_updated_at_lifecycle() -> None:
         function liveDataContextKey() { return currentKey; }
         const isExecutionBusy = () => false;
         const commandAvailable = () => true;
-        const renderLiveData = () => {};
         const updateAvailability = () => {};
-        const translate = (key) => key;
+        let language = "en";
+        const translate = (key) => (language === "en" ? en : zhTW)[key] || key;
+        const node = () => ({
+          hidden: false, textContent: "", title: "", dataset: {}, children: [],
+          append(...children) { this.children.push(...children); },
+          replaceChildren(...children) { this.children = children; },
+        });
+        const document = { createElement: node };
+        const elements = new Proxy({}, {
+          get(target, key) { return target[key] ?? (target[key] = node()); },
+        });
+        const healthState = { status: "ready" };
+        const liveCommandState = { status: "completed" };
+        const deviceResource = { hasCurrentIdentity: () => true };
+        const setStateIndicator = (element, text, stateClass) => {
+          element.textContent = text;
+          element.className = stateClass;
+        };
+        const translateJobStatus = (status) => status;
         let nextJob = null;
         let releasePending = null;
         async function executeCommand() {
@@ -182,7 +205,8 @@ def test_live_data_snapshot_updated_at_lifecycle() -> None:
           return nextJob;
         }
         '''
-    ) + sync_context + "\n" + refresh_snapshot + "\n" + capture_summary + "\n" + same_context + textwrap.dedent(
+    ) + "\n".join((locales, renderer, sync_context, refresh_snapshot, capture_summary,
+                   same_context, render_summary)) + textwrap.dedent(
         r'''
         const snapshot1 = { acquisition: { mode: "realtime" } };
         const snapshot2 = { acquisition: { mode: "segmented" } };
@@ -245,8 +269,34 @@ def test_live_data_snapshot_updated_at_lifecycle() -> None:
         assert.deepStrictEqual(liveDataSnapshot.value, simulatedSnapshot);
 
         captureSimulationSummary("run", { status: "cancelled" }, submitted);
-        assert.ok(liveDataSnapshot.error);
         assert.equal(liveDataSnapshot.updatedAt, "T4");
+        assert.deepStrictEqual(liveDataSnapshot.value, simulatedSnapshot);
+        const assertWarning = (key, diagnostic = null) => {
+          assert.equal(elements.liveDataStatus.hidden, false);
+          assert.equal(elements.liveDataStatus.textContent, translate(key));
+          assert.equal(elements.liveDataStatus.title, diagnostic || translate(key));
+        };
+        const warning = "live_data.simulationReadFailed";
+        assertWarning(warning);
+        language = "zh-TW";
+        renderLiveData();
+        assertWarning(warning);
+        assert.equal(elements.liveRunState.textContent, zhTW["live_data.run_state.running"]);
+
+        // Manual refresh without a native diagnostic also follows the current locale.
+        nextJob = { status: "failed" };
+        await refreshLiveDataSnapshot();
+        assertWarning(warning);
+        language = "en";
+        renderLiveData();
+        assertWarning(warning);
+        assert.equal(liveDataSnapshot.updatedAt, "T4");
+
+        captureSimulationSummary("run", { status: "failed", error: "native diagnostic" }, submitted);
+        language = "zh-TW";
+        renderLiveData();
+        assertWarning(warning, "native diagnostic");
+        assert.deepStrictEqual(liveDataSnapshot.value, simulatedSnapshot);
 
         context = { mode: "simulate", model_id: "B" };
         currentKey = "simulate|B";
@@ -260,6 +310,18 @@ def test_live_data_snapshot_updated_at_lifecycle() -> None:
         syncLiveDataContext();
         captureSimulationSummary("run", simulationJob, { ...context });
         assert.equal(liveDataSnapshot.value, null);
+        renderLiveData();
+        assert.equal(elements.liveRunState.hidden, true);
+
+        context = { mode: "live", resource: "resource", model_id: null };
+        currentKey = "live|resource";
+        nextJob = { status: "failed" };
+        await refreshLiveDataSnapshot();
+        assertWarning("live_data.readFailed");
+        language = "en";
+        renderLiveData();
+        assertWarning("live_data.readFailed");
+        assert.equal(elements.liveRunState.hidden, true);
         '''
     )
     completed = subprocess.run(
