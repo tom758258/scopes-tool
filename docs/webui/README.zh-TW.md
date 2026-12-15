@@ -389,7 +389,13 @@ Live Data 保留既有 WebUI、Command、Live 狀態，新增唯讀類比通道�
 處理類型與共用觸發摘要，以通道識別色卡及 Horizontal/Trigger/Acquisition 卡呈現。
 **Read live data** 是明確前景動作，共用 Core 工作受理。識別後選 Live Resource，
 或選支援 Snapshot 的模擬型號時自動讀一次；支援型號仍可手動重試。
-Live 要求已選且確認身分的 Resource，Simulate 用 Core，Dry-run 顯示不可用。
+Live 要求已選且確認身分的 Resource；Simulate 時同一區域名為模擬資料（Simulation Data），
+由 Core 模擬器讀取；Dry-run 顯示不可用。
+- 進入 Simulate 或選擇支援的模擬型號時讀取一次摘要。模擬儀器操作成功後（身分與系統資訊讀取除外），
+  WebUI 使用同一模擬 Session，將補充的 `simulation_summary` 附於既有執行結果。
+  保留的儀器狀態在補充讀取前擷取；補充讀取失敗不改變原始指令結果、產物及 Job 結果。
+- 模擬資料包含模擬器目前的擷取狀態（連續擷取、停止擷取或單次擷取）。
+  不新增 Live Query 或背景輪詢。模擬操作失敗、取消或補充讀取失敗時，前次摘要會標示為可能已過期。
 
 `acquisition.mode` 為 realtime、segmented、equivalent_time、unknown，來自明確固定 Profile
 或對應 Query。`acquisition.type` 另依 Driver Query 回報 normal、average、peak、
