@@ -61,7 +61,7 @@ Close the Launcher to stop its server; closing a browser tab alone does not stop
 | Page header | Change language or theme and open Help. |
 | Device / Resource | Select the VISA resource, scan for devices, and inspect the detected model. Use Settings (gear) to select the execution mode and backend or planning model. |
 | Supported devices | Inspect the currently supported connections. Its backend tabs filter the list; they do not change the active VISA backend. |
-| Live Data | Read a snapshot of channels, horizontal settings, trigger, and acquisition. |
+| Live Data / Simulation Data | Read a snapshot of channels, horizontal settings, trigger, and acquisition. |
 | Basic Controls | Run, Stop, Single, Force Trigger, screenshot shortcuts, and the shared PC output folder. |
 | Commands | Use Show more commands to open the Command Browser and workspace. Choose a category, group (where provided), and command; edit parameters in the selected workspace. |
 | Workspace Result | Review the latest successful result for the selected command and execution context. |
@@ -143,19 +143,29 @@ conditions are safe. Autoscale is not required to establish communication.
 
 ## Live Data
 
-Live Data shows a read-only snapshot, not a continuously refreshed trace.
+Live Data (Live mode) and Simulation Data (Simulate mode) show a read-only
+snapshot, not a continuously refreshed trace.
 Channel cards summarize the available channel state; Horizontal shows scale
 and position, Trigger shows available type, source, level, slope and sweep,
 and Acquisition separates memory mode from processing type (such as normal,
 average or peak).
 
-Use **Read live data** after changing settings or when you need a fresh
-snapshot. A supported Live resource or simulated model can trigger one initial
-read. Live requires confirmed identity; Dry-run has no snapshot. Live State
-shows the local time of the last successful read. A failed refresh can leave
-the previous successful snapshot and time visible, so check the status before
-using those values. Changing the device or mode clears the snapshot. If
-segmented memory is no longer needed, return to realtime mode explicitly.
+In Live mode, use **Read live data** after changing settings or when you need a
+fresh snapshot. A supported Live resource can trigger one initial read; Live
+requires confirmed identity.
+
+In Simulate mode, entering the mode or selecting a supported simulated model
+reads the snapshot once. Successful simulated instrument operations update
+Simulation Data, including the simulator's Run, Stop or Single acquisition
+state. Use **Read simulation data** to refresh manually. Simulation Data is not
+physical instrument readback. Dry-run has no snapshot and changes no instrument
+state.
+
+Live State or Simulation State shows the local time of the last successful
+snapshot. A failed refresh or failed/cancelled simulated operation can leave
+the previous values and time visible with a warning; check the status before
+using them. Changing the device or mode clears the snapshot. If segmented
+memory is no longer needed, return to realtime mode explicitly.
 
 ## Commands and settings
 

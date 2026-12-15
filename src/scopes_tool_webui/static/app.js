@@ -32,6 +32,8 @@ const elements = {
   webuiState: document.querySelector("#webui-state"),
   commandState: document.querySelector("#command-state"),
   liveState: document.querySelector("#live-state"),
+  liveStateLabel: document.querySelector("#live-state-label"),
+  liveDataHeading: document.querySelector("#live-data-heading"),
   liveDataRefresh: document.querySelector("#live-data-refresh"),
   liveDataStatus: document.querySelector("#live-data-status"),
   liveDataChannels: document.querySelector("#live-data-channels"),
@@ -44,6 +46,8 @@ const elements = {
   liveTriggerSweep: document.querySelector("#live-trigger-sweep"),
   liveAcquisitionMode: document.querySelector("#live-acquisition-mode"),
   liveAcquisitionType: document.querySelector("#live-acquisition-type"),
+  liveRunStateLabel: document.querySelector("#live-run-state-label"),
+  liveRunState: document.querySelector("#live-run-state"),
   liveAcquisitionSegmentedHint: document.querySelector("#live-acquisition-segmented-hint"),
   mode: [...document.querySelectorAll("input[name=mode]")],
   model: document.querySelector("#model-select"),
@@ -554,6 +558,9 @@ async function executeCommand(command, parameters, options = {}) {
     resultPresentation = { kind: "job", job, message: null };
     renderCurrentResult();
     updateIdentity(job, commandContext);
+    if (commandContext.mode === "simulate") {
+      captureSimulationSummary(command, job, commandContext);
+    }
     if (!definition.internal && options.captureWorkspaceResult !== false) {
       captureWorkspaceResult(job, submittedWorkspaceContext);
     }
@@ -564,6 +571,9 @@ async function executeCommand(command, parameters, options = {}) {
     return job;
   } catch (error) {
     if (command === "identify") deviceResource?.setIdentityError?.(error.message, commandContext);
+    if (commandContext.mode === "simulate") {
+      captureSimulationSummary(command, { status: "failed", error: error.message }, commandContext);
+    }
     setExecutionStatus({ status: "failed" });
     resultPresentation = { kind: "error", job: null, command, message: error.message };
     renderCurrentResult();
@@ -1302,6 +1312,33 @@ function syncLiveDataContext() {
   liveDataSnapshot = { contextKey, value: null, error: null, loading: false, updatedAt: null };
 }
 
+function captureSimulationSummary(command, job, submittedContext) {
+  if (submittedContext.mode !== "simulate" || !sameExecutionContext(context, submittedContext)
+      || ["live-data-snapshot", "identify", "system-information-snapshot", "list-resources"].includes(command)) {
+    return;
+  }
+  const summary = job?.result?.simulation_summary;
+  if (job?.status === "completed" && !summary) return;
+  syncLiveDataContext();
+  if (job?.status === "completed" && summary?.snapshot) {
+    liveDataSnapshot = {
+      contextKey: liveDataContextKey(),
+      value: summary.snapshot,
+      error: null,
+      loading: false,
+      updatedAt: job.finished_at,
+    };
+  } else {
+    liveDataSnapshot = {
+      ...liveDataSnapshot,
+      // A boolean marks an unconfirmed read without caching translated text.
+      error: summary?.error || job?.error || true,
+      loading: false,
+    };
+  }
+  renderLiveData();
+}
+
 async function refreshLiveDataSnapshot() {
   if (isExecutionBusy() || !commandAvailable("live-data-snapshot")) return;
   syncLiveDataContext();
@@ -1324,7 +1361,7 @@ async function refreshLiveDataSnapshot() {
   } else {
     liveDataSnapshot = {
       ...liveDataSnapshot,
-      error: job?.error || translate("live_data.readFailed"),
+      error: job?.error || true,
       loading: false,
     };
   }
@@ -1334,6 +1371,13 @@ async function refreshLiveDataSnapshot() {
 
 function renderLiveData() {
   syncLiveDataContext();
+  const simulated = context.mode === "simulate";
+  const dryRun = context.mode === "dry-run";
+  elements.liveDataHeading.textContent = translate(simulated ? "live_data.simulationHeading" : dryRun ? "live_data.instrumentHeading" : "live_data.heading");
+  elements.liveStateLabel.textContent = translate(simulated ? "live_data.simulationState" : dryRun ? "device.mode" : "live_data.live_state");
+  elements.liveDataRefresh.textContent = translate(simulated ? "live_data.readSimulation" : dryRun ? "live_data.readInstrument" : "live_data.read");
+  elements.liveRunStateLabel.hidden = !simulated;
+  elements.liveRunState.hidden = !simulated;
   const webuiReady = healthState.status === "ready";
   setStateIndicator(
     elements.webuiState,
@@ -1365,9 +1409,10 @@ function renderLiveData() {
   setStateIndicator(
     elements.liveState,
     liveStateText(liveKey, liveDataSnapshot.updatedAt, translate),
-    context.mode === "live" && (!context.resource || !deviceResource?.hasCurrentIdentity())
+    (context.mode === "live" && (!context.resource || !deviceResource?.hasCurrentIdentity()))
+      || (simulated && (liveDataSnapshot.error || !liveDataSnapshot.value))
       ? "state-warning"
-      : "state-ok",
+      : dryRun ? "state-idle" : "state-ok",
   );
 
   renderInstrumentSummary(
@@ -1383,14 +1428,18 @@ function renderLiveData() {
       triggerSweep: elements.liveTriggerSweep,
       acquisitionMode: elements.liveAcquisitionMode,
       acquisitionType: elements.liveAcquisitionType,
+      acquisitionRunState: elements.liveRunState,
       acquisitionSegmentedHint: elements.liveAcquisitionSegmentedHint,
     },
     liveDataSnapshot.value,
     translate,
     liveDataSnapshot.loading
-      ? { key: "live_data.reading" }
+      ? { key: simulated ? "live_data.readingSimulation" : "live_data.reading" }
       : liveDataSnapshot.error
-        ? { key: "live_data.readFailed", error: liveDataSnapshot.error }
+        ? {
+          key: simulated ? "live_data.simulationReadFailed" : "live_data.readFailed",
+          error: typeof liveDataSnapshot.error === "string" ? liveDataSnapshot.error : null,
+        }
         : liveDataSnapshot.value
           ? {}
           : { key: "live_data.unavailable" },

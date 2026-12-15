@@ -22,6 +22,9 @@ def run_generic_form_ownership_behavior(assertions: str) -> None:
             "function invalidateGenericFormOwnership()",
             "function updateSelectedCommandSupportReason()",
             "function syncCommandSelection(draft = null)",
+            "function captureSimulationSummary(command, job, submittedContext)",
+            "function sameExecutionContext(left, right)",
+            "function syncLiveDataContext()",
         )
     )
     script = textwrap.dedent(
@@ -97,6 +100,9 @@ def run_generic_form_ownership_behavior(assertions: str) -> None:
         };
         const updateIdentity = () => {};
         const captureWorkspaceResult = (job) => workspaceResults.push(job.job_id);
+        let liveDataSnapshot = { contextKey: null, value: null, error: null, loading: false, updatedAt: null };
+        const liveDataContextKey = () => "simulate|model";
+        const renderLiveData = () => {};
         const makeForm = () => ({
           disabledCalls: [],
           clearCalls: 0,
@@ -126,7 +132,11 @@ def run_generic_form_ownership_behavior(assertions: str) -> None:
             job_id: controller.jobId,
             command: "channel-scale",
             status: "completed",
-            result: { result: { channel: 1, volts_per_division: 0.5 } },
+            finished_at: "T1",
+            result: {
+              result: { channel: 1, volts_per_division: 0.5 },
+              simulation_summary: { snapshot: { channels: [{ channel: 1, scale: 0.5 }] } },
+            },
           });
         };
         '''
@@ -858,6 +868,7 @@ def test_generic_rerender_rejects_stale_apply_form_updates() -> None:
         assert.deepEqual(commandForm.syncCalls, []);
         assert.deepEqual(commandForm.disabledCalls, []);
         assert.equal(commandForm.dirty, true);
+        assert.equal(liveDataSnapshot.value.channels[0].scale, 0.5);
         assert.deepEqual(workspaceResults, ["job-1"]);
         assert.deepEqual(completedResults, ["job-1"]);
         '''
