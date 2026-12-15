@@ -58,6 +58,8 @@ Desktop 啟動 `Scopes Tool.exe`；瀏覽器 Launcher 啟動
 | 結果（Result）／結果歷程（Result History） | 查看已提交工作、進度、完成或失敗狀態。 |
 | 結果詳細資料（Result Detail） | 查看所選工作的完整結果及原始診斷資訊。 |
 
+<div id="語言主題與離線-help"></div>
+
 ## 語言、主題與離線說明（Help）
 
 使用頁首切換 English／繁體中文，以及系統（System）／淺色（Light）／深色（Dark）主題。
@@ -87,7 +89,7 @@ Desktop 啟動 `Scopes Tool.exe`；瀏覽器 Launcher 啟動
 2. 在裝置 / 資源（Device / Resource）設定選擇 System VISA 或 PyVISA-py。
    System VISA 需要另外安裝 Keysight IO Libraries 或 NI-VISA，絕不自動改用 `@py`。
 3. 輸入確切 VISA 資源（VISA Resource），或明確執行掃描裝置（Scan Device）。搜尋使用 Live-only Discovery，
-   可能開啟列出的資源 並查詢 `*IDN?`。不要猜測儀器位址或將範例佔位符當成裝置。
+   可能開啟列出的資源並查詢 `*IDN?`。不要猜測儀器位址或將範例佔位符當成裝置。
 4. 選擇目標資源並等待識別。偵測到的 `*IDN?` 型號具權威性，規劃型號不可覆蓋。
 5. 使用支援裝置（Supported devices）與命令可用性說明，確認連線已開放 Product Live 後再操作。
 
@@ -150,6 +152,8 @@ Desktop 啟動 `Scopes Tool.exe`；瀏覽器 Launcher 啟動
 部分工作區切換指令或選項時會捨棄編輯。資訊使用讀取（Read），動作及工作流程使用執行（Run）
 或專用動作按鈕。同一時間只能執行一個前景操作，裝置管理也受此限制。
 
+<div id="基本控制與擷取acquisition"></div>
+
 ### 基本控制（Basic Controls）與擷取（Acquisition）
 
 | 控制項 | 用途 |
@@ -158,7 +162,7 @@ Desktop 啟動 `Scopes Tool.exe`；瀏覽器 Launcher 啟動
 | 停止擷取（Stop） | 停止儀器擷取；不同於取消 WebUI 工作。 |
 | 單次擷取（Single） | 啟動單次擷取並等待觸發，但不保證已觸發。 |
 | 強制觸發（Force Trigger） | 強制已準備擷取的儀器觸發；不等待擷取完成。 |
-| 螢幕截圖（Screenshot）：黑色背景（Black Background）／白色背景（White Background） | 在支援所選背景時將截圖取回電腦。 |
+| 螢幕截圖（黑色背景）（Screenshot (Black Background)）／螢幕截圖（白色背景）（Screenshot (White Background)） | 在支援所選背景時將截圖取回電腦。 |
 | 單次擷取並等待（Single + Wait）— 擷取控制（Acquisition Control） | 啟動單次擷取並在有限逾時內等待完成（預設 5 秒）。逾時時強制觸發（Force trigger on timeout）為選用項目且預設關閉；進階（Advanced）包含輪詢間隔（毫秒）（Poll interval (ms)）。 |
 
 擷取設定（Acquisition Settings）可讀取及套用支援的擷取類型（Acquisition type）與平均次數（Average count），選項依型號而異。
@@ -166,11 +170,15 @@ Desktop 啟動 `Scopes Tool.exe`；瀏覽器 Launcher 啟動
 目前註冊的 Tektronix 型號只提供基本動作。自動調整可能改變通道、時基、觸發、游標、
 Math、量測及參考波形顯示，且不會自動還原；使用前請確認影響。
 
+<div id="系統資訊與診斷"></div>
+
 ### 系統資訊（System Information）與診斷（Diagnostics）
 
 在「系統（System）」選擇「系統資訊（System Information）」並讀取（Read），以查看儀器身分及
 可取得的擷取資訊，例如取樣率、擷取點數或記錄長度。這些數值為唯讀，
 不是變更擷取記憶體或取樣率的控制項。診斷動作請見下方「工作、結果與停止」。
+
+<div id="通道與時間軸channeltimebase"></div>
 
 ### 通道（Channel）與時間軸（Timebase）
 
@@ -187,12 +195,14 @@ Math、量測及參考波形顯示，且不會自動還原；使用前請確認�
 | 時間軸參考位置（Timebase reference） | 在支援時選擇左側（Left）、中央（Center）或右側（Right）。 |
 
 選擇通道或時間軸指令，讀取現值，只修改所需欄位，套用（Apply）後確認回讀。
-TBS2074 的時間偏移要求 水平延遲模式（Horizontal Delay Mode）已為 ON，工具不會自動切換。
+TBS2074 的時間偏移要求水平延遲模式（Horizontal Delay Mode）已為 ON，工具不會自動切換。
 Tektronix 不提供正規化的全幅範圍或時基參考設定；精確限制請參閱支援型號。
+
+<div id="觸發與顯示triggerdisplay"></div>
 
 ### 觸發（Trigger）與顯示（Display）
 
-觸發指令依用途分組，包括支援的邊緣（Edge）、脈波寬度（Pulse width／Glitch）、最窄脈波（Runt）、上升/下降時間（Transition）、邊緣後邊緣（Delay）、設定和保持（Setup / Hold）、第 N 邊緣突波（Edge burst）、視訊（TV）、類型 / 碼型 / OR（Type / Pattern / OR）、外部（External）觸發。脈波寬度群組包含脈波寬度觸發（Glitch / pulse-width trigger）。實際觸發類型需另行選擇；
+觸發指令依用途分組，包括支援的邊緣（Edge）、脈波寬度（Pulse width）、最窄脈波（Runt）、上升/下降時間（Transition）、邊緣後邊緣（Delay）、設定和保持（Setup / Hold）、第 N 邊緣突波（Edge burst）、視訊（TV）、類型 / 碼型 / OR（Type / Pattern / OR）、外部（External）觸發。脈波寬度群組包含脈波寬度觸發（Glitch / pulse-width trigger）。實際觸發類型需另行選擇；
 選擇指令不會改變目前觸發類型。讀取觸發設定（Read trigger settings），編輯相關來源、準位、斜率、時序或
 條件欄位，再套用（Apply）該指令。觸發掃描（Trigger sweep）、邊緣觸發耦合（Edge trigger coupling）、邊緣觸發抑制（Edge trigger reject）、觸發保持時間（Trigger holdoff）為各自的設定。
 沒有全部套用（Apply All）；切換觸發指令或群組會直接捨棄未套用的編輯，不另行確認。
@@ -215,13 +225,15 @@ Tektronix 不提供正規化的全幅範圍或時基參考設定；精確限制�
 單來源量測子集及前面板量測安裝，不提供與 Keysight 相同的雙來源量測、結果查詢或
 進階統計控制。精確項目及限制請參閱支援型號。
 
+<div id="游標fft-math-與參考波形"></div>
+
 ### 游標（Cursor）、FFT / MATH 與參考波形（Reference）
 
 - 游標（Cursor）：讀取游標狀態（Cursor state），選擇支援的來源並依需要輸入 X1/X2 時間或 Y1/Y2
-  電壓位置，再套用手動設定（Apply）。回讀顯示可取得的位置與差值；關閉游標（Turn off cursors）是獨立動作。
+  電壓位置，再按套用（Apply）送出手動設定。回讀顯示可取得的位置與差值；關閉游標（Turn off cursors）是獨立動作。
   TBS2074 提供功能選擇器，選擇游標來源可能重設擷取。較舊的註冊 Tektronix 型號支援單軸子集。
 - FFT / MATH：選擇功能及支援的來源，先讀取現有設定再套用。FFT 依支援範圍提供
-  中心頻率（Center frequency (Hz)）、頻率跨度（Frequency span (Hz)）及視窗（Window），4000X 提供更多控制。Math 依型號提供顯示、垂直設定、
+  中心頻率（Hz）（Center frequency (Hz)）、頻率跨度（Hz）（Frequency span (Hz)）及視窗（Window），4000X 提供更多控制。Math 依型號提供顯示、垂直設定、
   算術運算、轉換、濾波、視覺化或組合來源。讀取不同 Math 類別時，可能回報目前
   啟用的運算，而非所選類別的設定。這些使用一般參數表單，不是獨立的波形分析應用程式。
 - 參考波形（Reference waveform）：選擇支援的參考槽位與來源，使用儲存並顯示（Save and display）
@@ -230,19 +242,24 @@ Tektronix 不提供正規化的全幅範圍或時基參考設定；精確限制�
   編輯所選標籤，其標籤顯示設定是儀器全域設定，而非單一參考波形。
   TDS2024B 與 TBS1052B 不提供參考記憶體。
 
+<div id="註解dvmwgen-與示範訊號"></div>
+
 ### 註解（Annotation）、DVM、WGEN 與示範訊號（Demo Signals）
 
-- 註解（Annotation）：讀取註解設定（Read annotation settings），編輯文字、顏色、背景及支援的槽位／位置後套用。
-  編輯不會開啟註解；請使用明確的開啟／關閉控制。清除註解文字（Clear annotation text）可清除文字。
+- 註解（Annotation）：選擇註解狀態（Annotation state），使用讀取註解設定（Read annotation settings）查看現值。
+  選擇設定註解（Set annotation），編輯文字、顏色、背景及支援的槽位／位置後套用（Apply）。
+  編輯不會開啟註解；請使用開啟註解（Turn on annotation）或關閉註解（Turn off annotation）。清除註解文字（Clear annotation text）可清除文字。
 - DVM：選擇支援的來源及量測模式，依可用功能設定 DVM 自動量程（DVM auto range）或啟用 DVM（DVM enable），再讀取 DVM 目前讀值（DVM current reading）。
   此功能可能需要已安裝的選配。
-- WGEN：讀取產生器設定，依支援範圍選擇產生器波形（Generator function）、產生器頻率（Generator frequency）、產生器振幅（Generator amplitude）、產生器偏移（Generator offset）、產生器負載（Generator load）並個別套用（Apply）。
+- WGEN：選擇波形產生器狀態（Waveform generator state），使用讀取波形產生器設定（Read generator settings），依支援範圍選擇產生器波形（Generator function）、產生器頻率（Generator frequency）、產生器振幅（Generator amplitude）、產生器偏移（Generator offset）、產生器負載（Generator load）並個別套用（Apply）。
   設定數值不會開啟輸出。
-- 示範訊號（Demo Signals）：讀取 DEMO 設定，選擇支援的示範訊號功能（Demo function）或示範訊號相位（Demo phase）後個別套用。
+- 示範訊號（Demo Signals）：選擇示範訊號狀態（Demo Signals state），使用讀取示範訊號設定（Read demo settings），選擇支援的示範訊號功能（Demo function）或示範訊號相位（Demo phase）後個別套用（Apply）。
   設定數值不會啟用輸出。
 
-確認 DUT、接線、負載與訊號準位後，才使用 WGEN 或 DEMO 的明確輸出動作。
+確認 DUT、接線、負載與訊號準位後，才使用產生器輸出（Generator output）或示範訊號輸出（Demo output）指令。
 這些功能不是每個型號均可使用，規劃型號不代表儀器已安裝選配。
+
+<div id="串列與搜尋serialsearch"></div>
 
 ### 串列（Serial）與搜尋（Search）
 
@@ -310,6 +327,8 @@ Tektronix 不提供正規化的全幅範圍或時基參考設定；精確限制�
 TBS2074 儲存波形時另需指定來源通道。設定使用支援的儀器槽位或檔案，
 不繼承圖片／波形路徑；儲存設定工作區只提供儲存，不提供還原。
 
+<div id="工作流程與-generic-sequence"></div>
+
 ## 工作流程（Workflow）與序列（Sequence）
 
 在指令瀏覽器開啟「工作流程（Workflow）」。選擇任務，再依該任務的畫面設定支援的
@@ -318,13 +337,13 @@ TBS2074 儲存波形時另需指定來源通道。設定使用支援的儀器槽
 
 | 工作流程 | 適用情境 |
 | --- | --- |
-| 量測記錄（Measurement log） | 依設定間隔重複記錄量測；選擇支援的通道與項目或通道配對。 |
-| 量測直到條件成立（Measure until） | 依設定門檻、符合條件要求及時間上限監控量測。 |
-| 批次擷取（Periodic Capture） | 依設定間隔重複讀取波形資料，執行有限次數。 |
-| 擷取直到條件成立（Capture until） | 以運算子（Operator）與門檻（Threshold）評估所選通道的波形指標。設定擷取通道、條件通道（Condition channel）、點數（Points）、格式（Format）、1–255 次符合、逾時（Timeout (s)）與間隔（Interval (s)）。啟用儲存時，符合條件會儲存剛評估的同一次多通道擷取，不會重新擷取。 |
+| 量測記錄（Measurement log） | 依量測間隔（秒）（Measurement interval (s)）重複記錄量測；選擇支援的類比通道（Analog channels）與量測項目（Measurements）或通道配對（選用）（Channel pairs (optional)）。依需要設定記錄筆數（Row count）、記錄時間（秒）（Logging duration (s)），或兩者皆設定。 |
+| 量測直到條件成立（Measure until） | 依比較方式（Comparison）、門檻（Threshold）及工作流程逾時（秒）（Workflow timeout (s)）監控所選量測是否符合條件。 |
+| 批次擷取（Periodic Capture） | 依擷取間隔（秒）（Capture interval (s)）重複讀取波形資料，執行有限的擷取次數（Capture count）。 |
+| 擷取直到條件成立（Capture until） | 選擇類比通道（Analog channels）、條件通道（Condition channel）、每次擷取點數（Points per capture）及格式（Format），以判斷指標（Condition metric）、比較方式（Comparison）與門檻（Threshold）評估波形。設定目標符合次數（Target match count，1–255）、工作流程逾時（秒）（Workflow timeout (s)）與擷取間隔（秒）（Capture interval (s)）。啟用儲存時，符合條件會儲存剛評估的同一次多通道擷取，不會重新擷取。 |
 | 擷取監看（Capture monitor） | 在有界限的滾動視窗查看重複波形記錄及整個作業統計。 |
-| 觸發量測迴圈（Triggered measurement loop） | 依所選量測項目、觸發與執行限制重複等待觸發並量測。 |
-| 觸發擷取序列（Triggered capture series） | 啟動並等待多次觸發擷取，再取回波形。 |
+| 觸發量測迴圈（Triggered measurement loop） | 依所選量測項目、觸發週期數（Trigger cycle count）、每週期觸發逾時（秒）（Trigger timeout per cycle (s)）及週期間隔（秒）（Cycle interval (s)）重複等待觸發並量測。 |
+| 觸發擷取序列（Triggered capture series） | 依觸發擷取次數（Triggered capture count）、每次擷取觸發逾時（秒）（Trigger timeout per capture (s)）及擷取間隔（秒）（Capture interval (s)）啟動並等待多次觸發擷取，再取回波形。 |
 
 批次擷取、擷取直到條件成立、擷取監看均讀取已擷取波形；請先開啟所需通道並完成有效擷取。
 觸發擷取序列與分段擷取自行啟動及等待擷取。規劃模式只提供已有規劃功能的流程，
@@ -333,12 +352,14 @@ TBS2074 儲存波形時另需指定來源通道。設定使用支援的儀器槽
 
 ### 擷取監看（Capture monitor）
 
-選擇通道（Channels）、點數（Points）、格式（Format）、有限擷取次數、相對間隔與每通道保留點數（Retention points per channel）。預設儲存結果；
+選擇類比通道（Analog channels）、每次擷取點數（Points per capture）、格式（Format）、有限的監看擷取次數（Capture count）、相對擷取間隔（秒）（Capture interval (s)）與每通道保留點數（Retention points per channel）。預設儲存結果；
 關閉可執行只在畫面查看、不產生流程檔案的作業。執行（Run）後查看擷取次數、保留摘要、
 圖表及通道統計。保留上限以各通道計算，必要時丟棄最舊的完整擷取記錄。
 統計涵蓋所有觀察樣本；圖表與儲存 CSV 只涵蓋保留歷史。水平圖軸使用全域樣本索引，
 不是單次連續擷取的時間軸，相鄰記錄之間可能有空隙。將游標移至圖表上可查看保留樣本。
 這不是連續即時波形串流。
+
+<div id="generic-sequence"></div>
 
 ### 序列（Sequence）
 
