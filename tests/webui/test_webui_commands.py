@@ -1261,7 +1261,7 @@ def test_simulation_summary_follows_saved_instrument_state(monkeypatch, model_id
                 "parameters": parameters or {},
             },
         )
-        assert response.status_code == 202
+        assert response.status_code == 202, response.text
         job = wait_for_job(client, response.json()["job_id"])
         assert job["status"] == "completed", job
         return job["result"]
@@ -1275,7 +1275,7 @@ def test_simulation_summary_follows_saved_instrument_state(monkeypatch, model_id
     horizontal = run("timebase-scale", {"action": "set", "seconds_per_division": 0.002})
     assert horizontal["simulation_summary"]["snapshot"]["timebase"]["scale"] == pytest.approx(0.002)
 
-    trigger = run("trigger-edge", {"action": "set", "source_channel": 1, "level": 0.1, "slope": "positive"})
+    trigger = run("trigger-edge-level", {"action": "set", "source_channel": 1, "level": 0.1})
     assert trigger["simulation_summary"]["snapshot"]["trigger"]["level"] == pytest.approx(0.1)
 
     acquisition = run("acquisition", {"action": "set", "type": "average", "count": 16})
