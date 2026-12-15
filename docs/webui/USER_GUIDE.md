@@ -191,7 +191,7 @@ foreground operation, including device management, can run at a time.
 | Stop | Stop instrument acquisition; not the same as cancelling a WebUI job. |
 | Single | Arm one acquisition; does not guarantee that a trigger has occurred. |
 | Force Trigger | Force an armed acquisition to trigger; does not wait for acquisition completion. |
-| Screenshot (Black Background / White Background) | Retrieve an image to the PC where the selected background is supported. |
+| Screenshot (Black Background) / Screenshot (White Background) | Retrieve an image to the PC where the selected background is supported. |
 | Single + Wait (Acquisition Control) | Arm and wait for completion within a finite timeout (default 5 s). Force-on-timeout is optional and off by default; Advanced contains the polling interval. |
 
 Acquisition Settings lets you read and apply supported acquisition processing
@@ -232,9 +232,10 @@ timebase-reference settings. Use Supported Models for exact limits.
 
 ### Trigger and Display
 
-Trigger commands are grouped by purpose, including edge, pulse width/glitch,
-runt, transition, delay, setup/hold, edge burst, TV, pattern/OR and external
-trigger where supported. Choose the actual trigger type separately from
+Trigger commands are grouped by purpose, including Edge, Pulse width,
+Runt, Transition, Delay, Setup / Hold, Edge burst, TV, Type / Pattern / OR and External
+where supported. The Pulse width group contains Glitch / pulse-width trigger.
+Choose the actual trigger type separately from
 editing its settings. Selecting a command does not change the active type.
 Use Read trigger settings, edit the relevant source, level, slope, timing or
 condition fields, then Apply that command. Sweep, coupling, reject and
@@ -266,14 +267,14 @@ Exact items and limits are listed in Supported Models.
 ### Cursor, FFT / MATH and Reference
 
 - Cursor: read cursor state, choose a supported source and enter X1/X2 time
-  or Y1/Y2 voltage positions as needed, then apply the manual configuration.
+  or Y1/Y2 voltage positions as needed, then use Apply to submit the manual configuration.
   Readback shows available positions and deltas; Turn off cursors is a separate
   action. TBS2074 offers a function selector and selecting a cursor source
   can reset acquisition. Older registered Tektronix models support single-axis
   subsets.
 - FFT / MATH: select the function and supported source(s) and read current
-  settings before applying. FFT settings include frequency center/span and
-  window where available; 4000X offers additional controls. Math can provide
+  settings before applying. FFT settings include Center frequency (Hz), Frequency span (Hz) and
+  Window where available; 4000X offers additional controls. Math can provide
   display, vertical settings, arithmetic operators, transforms, filters,
   visualization or composite sources according to model. When reading a
   different Math family, the result may report the currently active operation
@@ -287,19 +288,21 @@ Exact items and limits are listed in Supported Models.
 
 ### Annotation, DVM, WGEN and Demo Signals
 
-- Annotation: read the current annotation, edit text, color, background and
-  supported slot/position fields, then apply. Editing does not turn the
-  annotation on; use the explicit on/off controls. Clear removes text.
+- Annotation: select Annotation state and use Read annotation settings to
+  inspect current values. Select Set annotation, edit text, color, background
+  and supported slot/position fields, then Apply. Editing does not turn the
+  annotation on; use Turn on annotation or Turn off annotation. Clear annotation text removes text.
 - DVM: select the supported source and measurement mode, set auto range or
   enable where available, then read the DVM value. The feature can require
   an installed option.
-- WGEN: read generator settings, select the desired function, frequency,
-  amplitude, offset or load as supported, and Apply the individual setting.
+- WGEN: select Waveform generator state and use Read generator settings.
+  Select Generator function, Generator frequency, Generator amplitude, Generator offset
+  or Generator load as supported, and Apply the individual setting.
   Setting a value does not turn the output on.
-- Demo Signals: read DEMO settings, select supported function or phase, and
-  apply the individual setting. Setting a value does not enable the output.
+- Demo Signals: select Demo Signals state and use Read demo settings. Select
+  Demo function or Demo phase as supported, and Apply the individual setting. Setting a value does not enable the output.
 
-Use the explicit output action for WGEN or DEMO only after checking the DUT,
+Use Generator output or Demo output only after checking the DUT,
 wiring, load and signal levels. These functions are not available on every
 model and a planning profile does not establish that an option is installed.
 
@@ -394,13 +397,13 @@ counts when checking a new setup.
 
 | Workflow | When to use it |
 | --- | --- |
-| Measurement log | Record repeated measurements at the configured interval; choose supported channels and items or channel pairs. |
-| Measure until | Monitor a measurement condition using the configured threshold, match requirement and time limit. |
-| Periodic Capture | Read waveform data repeatedly at the configured interval for a finite count. |
-| Capture until | Evaluate a selected channel's waveform metric against an operator and threshold. Choose the capture channels, condition channel, points, format, 1–255 matches, timeout and interval. A match saves the same multi-channel acquisition that was evaluated when saving is enabled, not a new capture. |
+| Measurement log | Record repeated measurements at the configured Measurement interval (s); choose supported Analog channels and Measurements or Channel pairs (optional). Set Row count, Logging duration (s), or both as needed. |
+| Measure until | Monitor whether the selected measurement meets the condition using Comparison, Threshold and Workflow timeout (s). |
+| Periodic Capture | Read waveform data repeatedly at the configured Capture interval (s) for a finite Capture count. |
+| Capture until | Choose Analog channels, Condition channel, Points per capture and Format. Evaluate the waveform using Condition metric, Comparison and Threshold. Set Target match count (1–255), Workflow timeout (s) and Capture interval (s). A match saves the same multi-channel acquisition that was evaluated when saving is enabled, not a new capture. |
 | Capture monitor | View repeated waveform records and session statistics in a bounded rolling window. |
-| Triggered measurement loop | Repeatedly wait for trigger and measure using the selected measurement items and trigger/run limits. |
-| Triggered capture series | Start and wait for successive triggered acquisitions and retrieve their waveforms. |
+| Triggered measurement loop | Repeatedly wait for trigger and measure using the selected measurement items, Trigger cycle count, Trigger timeout per cycle (s) and Cycle interval (s). |
+| Triggered capture series | Start and wait for successive triggered acquisitions and retrieve their waveforms using Triggered capture count, Trigger timeout per capture (s) and Capture interval (s). |
 
 Periodic Capture, Capture until and Capture monitor read already acquired
 waveforms; enable the selected channels and acquire valid data first.
@@ -411,8 +414,8 @@ Periodic Capture and Measurement log are Live/Simulate only. Use
 
 ### Capture monitor
 
-Select channels, points, format, a finite capture count, relative interval
-and retention points. Saving is on by default; turn it off for an on-screen
+Select Analog channels, Points per capture, Format, a finite Capture count,
+relative Capture interval (s) and Retention points per channel. Saving is on by default; turn it off for an on-screen
 run without workflow files. Run and follow the capture count, retention
 summary, chart and channel statistics. The retention limit applies per
 channel: oldest complete capture records are discarded when necessary.
