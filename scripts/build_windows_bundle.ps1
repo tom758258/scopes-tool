@@ -1,12 +1,15 @@
+param([string]$SourceRoot)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $Python = Join-Path $RepoRoot ".venv\Scripts\python.exe"
-$DistRoot = Join-Path $RepoRoot "dist"
+$SourceRoot = if ($SourceRoot) { (Resolve-Path -LiteralPath $SourceRoot).Path } else { $RepoRoot }
+$DistRoot = Join-Path $SourceRoot "dist"
 $BundlePath = [System.IO.Path]::GetFullPath((Join-Path $DistRoot "scopes-tool"))
-$WorkPath = Join-Path $RepoRoot "build\pyinstaller-windows"
-$SpecPath = Join-Path $PSScriptRoot "scopes-tool-windows.spec"
+$WorkPath = Join-Path $SourceRoot "build\pyinstaller-windows"
+$SpecPath = Join-Path $SourceRoot "scripts\scopes-tool-windows.spec"
 
 if (-not (Test-Path -LiteralPath $Python -PathType Leaf)) {
     throw "Project Python executable not found: $Python"
@@ -38,20 +41,25 @@ if ($LASTEXITCODE -ne 0 -or "$ZeroconfVersion".Trim() -cne "0.151.5") {
 }
 $NoticeFiles = @("LICENSE", "THIRD_PARTY_NOTICES.txt")
 foreach ($Name in $NoticeFiles) {
-    $SourceNotice = Join-Path $RepoRoot $Name
+    $SourceNotice = Join-Path $SourceRoot $Name
     if (-not (Test-Path -LiteralPath $SourceNotice -PathType Leaf)) {
         throw "Required license notice not found: $SourceNotice"
     }
 }
 
-$RepoPrefix = $RepoRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+$RepoPrefix = $SourceRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
 if (-not $BundlePath.StartsWith($RepoPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw "Bundle path must stay under the repository: $BundlePath"
 }
 if (Test-Path -LiteralPath $BundlePath) {
     Remove-Item -LiteralPath $BundlePath -Recurse -Force
 }
-& $Python -m PyInstaller --noconfirm --clean --distpath $DistRoot --workpath $WorkPath $SpecPath
+Push-Location $SourceRoot
+try {
+    & $Python -m PyInstaller --noconfirm --clean --distpath $DistRoot --workpath $WorkPath $SpecPath
+} finally {
+    Pop-Location
+}
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
@@ -62,7 +70,7 @@ if (-not (Test-Path -LiteralPath $CopyingPath -PathType Leaf)) {
     throw "Required bundled zeroconf LGPL license not found: $CopyingPath"
 }
 foreach ($Name in $NoticeFiles) {
-    $SourceNotice = Join-Path $RepoRoot $Name
+    $SourceNotice = Join-Path $SourceRoot $Name
     $TargetNotice = Join-Path $BundlePath $Name
     Copy-Item -LiteralPath $SourceNotice -Destination $TargetNotice -Force
     if (-not (Test-Path -LiteralPath $TargetNotice -PathType Leaf)) {

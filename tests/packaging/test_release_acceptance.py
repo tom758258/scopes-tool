@@ -1,12 +1,9 @@
-"""Release layout and isolated PowerShell orchestration contracts; no builds or hardware."""
+"""Release layout, evidence and orchestration contracts; no builds or hardware."""
 
-import hashlib
 import io
 import json
-import os
 from pathlib import Path
 import re
-import runpy
 import shutil
 import subprocess
 import sys
@@ -17,7 +14,13 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SMOKE = runpy.run_path(str(ROOT / "scripts/ci_packaging_smoke.py"))
+with pytest.MonkeyPatch.context() as mp:
+    mp.syspath_prepend(str(ROOT / "scripts"))
+    import ci_packaging_smoke as smoke
+    import release_artifacts as assets
+    import release_tool as release
+
+SMOKE = vars(smoke)
 WINDOWS = pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell required")
 
 
@@ -80,352 +83,299 @@ def test_packaged_cli_smoke_checks_common_v3_manifest(monkeypatch, tmp_path, fau
     assert ("packaged/scopes-tool.exe", "manifest", "--json") in commands
 
 
-def _bundle(directory):
+VERSION = "0.1.0"
+COMMIT = "a" * 40
+META = (
+    'Metadata-Version: 2.4\nName: scopes-tool\nVersion: 0.1.0\n'
+    'Requires-Python: >=3.10\nRequires-Dist: pyvisa>=1.14\n'
+    'Provides-Extra: all\nRequires-Dist: fastapi>=0.100; extra == "all"\n'
+)
+
+
+@pytest.fixture
+def repo(monkeypatch, tmp_path):
+    root = tmp_path / "repository"
+    root.mkdir()
+    (root / ".tmp_tests").mkdir()
+    monkeypatch.setattr(release, "ROOT", root)
+    monkeypatch.setattr(release, "TMP", root / ".tmp_tests")
+    monkeypatch.setattr(smoke, "ROOT", root)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    (root / "pyproject.toml").write_text(
+        '[project]\nname = "scopes-tool"\nversion = "0.1.0"\n'
+        'requires-python = ">=3.10"\ndependencies = ["pyvisa>=1.14"]\n'
+        '[project.optional-dependencies]\nall = ["fastapi>=0.100"]\n'
+        '[project.scripts]\nscopes-tool = "scopes_tool_cli.cli:main"\n',
+        encoding="utf-8",
+    )
+    (root / "desktop").mkdir()
+    (root / "desktop/package.json").write_text(json.dumps({"version": VERSION}))
+    (root / "desktop/package-lock.json").write_text(
+        json.dumps({"version": VERSION, "packages": {"": {"version": VERSION}}})
+    )
+    for owner in ("scopes_tool_cli/help", "scopes_tool_webui/static/help"):
+        shutil.copytree(ROOT / "src" / owner, root / "src" / owner)
+    return root
+
+
+def _bundle(directory, repo):
     for name in (*SMOKE["BUNDLE_EXECUTABLES"], "Scopes Tool.exe", "resources/app.asar",
-                 "_internal/python312.dll", "_internal/scopes_tool_webui/static/index.html",
-                 "_internal/scopes_tool-0.1.0.dist-info/METADATA"):
+                 "_internal/python312.dll", "LICENSE", "THIRD_PARTY_NOTICES.txt",
+                 "_internal/zeroconf-0.151.5.dist-info/licenses/COPYING",
+                 "_internal/scopes_tool_webui/static/index.html",
+                 "_internal/scopes_tool_webui/static/styles.css",
+                 "_internal/scopes_tool_webui/static/app.js"):
         path = directory / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"fixture")
-    (directory / "_internal/scopes_tool-0.1.0.dist-info/METADATA").write_text(
-        "Metadata-Version: 2.1\nName: scopes-tool\nVersion: 0.1.0\n", encoding="utf-8",
-    )
+    metadata = directory / "_internal/scopes_tool-0.1.0.dist-info/METADATA"
+    metadata.parent.mkdir()
+    metadata.write_text(META, encoding="utf-8")
     for owner in ("scopes_tool_cli/help", "scopes_tool_webui/static/help"):
-        for source in (ROOT / "src" / owner).iterdir():
-            if source.is_file():
-                target = directory / "_internal" / owner / source.name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target)
+        shutil.copytree(repo / "src" / owner, directory / "_internal" / owner)
 
 
-def _release(tmp_path, *, extra_internal=False):
-    artifacts = tmp_path / "release"
-    artifacts.mkdir()
-    metadata = b"Metadata-Version: 2.1\nName: scopes-tool\nVersion: 0.1.0\n"
-    with zipfile.ZipFile(artifacts / "scopes_tool-0.1.0-py3-none-any.whl", "w") as wheel:
-        wheel.writestr("scopes_tool-0.1.0.dist-info/METADATA", metadata)
-    with tarfile.open(artifacts / "scopes_tool-0.1.0.tar.gz", "w:gz") as sdist:
+def _wheel(path, metadata=META):
+    with zipfile.ZipFile(path, "w") as wheel:
+        prefix = "scopes_tool-0.1.0.dist-info/"
+        wheel.writestr(prefix + "METADATA", metadata)
+        wheel.writestr(prefix + "entry_points.txt",
+                       "[console_scripts]\nscopes-tool = scopes_tool_cli.cli:main\n")
+        for package in ("scopes_tool_cli", "scopes_tool_core", "scopes_tool_webui"):
+            wheel.writestr(package + "/__init__.py", "")
+
+
+def _release(directory, repo):
+    directory.mkdir(parents=True)
+    zip_name, wheel, sdist, _ = assets.release_names(VERSION)
+    _wheel(directory / wheel)
+    with tarfile.open(directory / sdist, "w:gz") as archive:
+        metadata = META.encode()
         member = tarfile.TarInfo("scopes_tool-0.1.0/PKG-INFO")
         member.size = len(metadata)
-        sdist.addfile(member, io.BytesIO(metadata))
-    bundle = tmp_path / "scopes-tool-0.1.0"
-    _bundle(bundle)
-    if extra_internal:
-        (bundle / "resources/backend/_internal").mkdir(parents=True)
-    with zipfile.ZipFile(artifacts / "scopes-tool-0.1.0-windows-x64.zip", "w") as archive:
-        for path in bundle.rglob("*"):
-            archive.write(path, path.relative_to(tmp_path))
-    _checksums(artifacts)
-    return artifacts
+        archive.addfile(member, io.BytesIO(metadata))
+    bundle = directory.parent / "desktop-fixture"
+    _bundle(bundle, repo)
+    assets.create_windows_zip(bundle, directory / zip_name, VERSION)
+    return assets.write_checksums(directory, VERSION)
 
 
-def _checksums(artifacts):
-    lines = [f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
-             for path in sorted(artifacts.iterdir()) if path.name != "checksums.txt"]
-    (artifacts / "checksums.txt").write_text("".join(lines), encoding="utf-8")
+def _rehash(directory):
+    (directory / "checksums.txt").unlink()
+    return assets.write_checksums(directory, VERSION)
 
 
-def test_release_layout_checks_distributions_and_unified_desktop(tmp_path):
-    artifacts = _release(tmp_path)
-    extracted = SMOKE["_check_release"](artifacts, "0.1.0", tmp_path / "extracted")
+def test_release_layout_checks_distributions_and_unified_desktop(repo):
+    directory = repo / "release"
+    _release(directory, repo)
+    extracted = smoke._check_release(directory, VERSION, repo / ".tmp_tests/extracted")
     assert extracted.name == "scopes-tool-0.1.0"
     assert len(list(extracted.rglob("_internal"))) == 1
 
 
 @pytest.mark.parametrize("fault, message", [
-    ("checksum", "SHA-256 mismatch"), ("duplicate-checksum", "duplicate checksum"),
-    ("extra-file", "exactly ZIP"), ("duplicate-backend", "one shared _internal"),
-    ("zip-root", "single versioned"), ("zip-traversal", "single versioned"),
-    ("version", "Distribution metadata"), ("extra-exe", "four application"),
+    ("checksum", "SHA-256 mismatch"), ("duplicate-checksum", "duplicate"),
+    ("extra-file", "exactly"), ("zip-root", "versioned root"),
+    ("zip-traversal", "Unsafe ZIP"), ("zip-case", "Duplicate ZIP"),
+    ("duplicate-backend", "shared root _internal"), ("extra-exe", "four application"),
+    ("version", "Distribution metadata"), ("dependency", "dependency metadata"),
+    ("extra", "extra metadata"),
 ])
-def test_release_layout_rejects_invalid_artifacts(tmp_path, fault, message):
-    artifacts = _release(tmp_path, extra_internal=fault == "duplicate-backend")
+def test_release_layout_rejects_invalid_artifacts(repo, fault, message):
+    directory = repo / "release"
+    _release(directory, repo)
+    zip_name, wheel, sdist, checksum = assets.release_names(VERSION)
     if fault == "checksum":
-        with (artifacts / "scopes_tool-0.1.0.tar.gz").open("ab") as stream:
+        with (directory / sdist).open("ab") as stream:
             stream.write(b"corrupt")
     elif fault == "duplicate-checksum":
-        checksums = artifacts / "checksums.txt"
-        checksums.write_text(checksums.read_text() * 2, encoding="utf-8")
+        path = directory / checksum
+        path.write_text(path.read_text() * 2)
     elif fault == "extra-file":
-        (artifacts / "extra.exe").write_bytes(b"fixture")
-    elif fault in ("zip-root", "zip-traversal"):
-        with zipfile.ZipFile(artifacts / "scopes-tool-0.1.0-windows-x64.zip", "a") as archive:
-            archive.writestr("other/file" if fault == "zip-root" else "scopes-tool-0.1.0/../escape", b"x")
-        _checksums(artifacts)
-    elif fault == "version":
-        with zipfile.ZipFile(artifacts / "scopes_tool-0.1.0-py3-none-any.whl", "w") as wheel:
-            wheel.writestr("scopes_tool-0.1.0.dist-info/METADATA", "Name: scopes-tool\nVersion: 9.9.9\n")
-        _checksums(artifacts)
-    elif fault == "extra-exe":
-        with zipfile.ZipFile(artifacts / "scopes-tool-0.1.0-windows-x64.zip", "a") as archive:
-            archive.writestr("scopes-tool-0.1.0/extra.exe", b"fixture")
-        _checksums(artifacts)
-    with pytest.raises(AssertionError, match=message):
-        SMOKE["_check_release"](artifacts, "0.1.0", tmp_path / "extracted")
+        (directory / "extra.exe").write_bytes(b"x")
+    elif fault in ("version", "dependency", "extra"):
+        metadata = {
+            "version": META.replace("Version: 0.1.0", "Version: 9.9.9"),
+            "dependency": META.replace("pyvisa>=1.14", "pyvisa>=1.15"),
+            "extra": META.replace("Provides-Extra: all\n", ""),
+        }[fault]
+        _wheel(directory / wheel, metadata)
+        _rehash(directory)
+    else:
+        member = {
+            "zip-root": "other/file",
+            "zip-traversal": "scopes-tool-0.1.0/../escape",
+            "zip-case": "scopes-tool-0.1.0/SCOPES-TOOL.EXE",
+            "duplicate-backend": "scopes-tool-0.1.0/resources/backend/_internal/x",
+            "extra-exe": "scopes-tool-0.1.0/extra.exe",
+        }[fault]
+        with zipfile.ZipFile(directory / zip_name, "a") as archive:
+            archive.writestr(member, b"x")
+        _rehash(directory)
+    with pytest.raises((AssertionError, ValueError), match=message):
+        smoke._check_release(directory, VERSION, repo / ".tmp_tests/extracted")
 
 
-def _run_script(repo, name, *arguments):
-    environment = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
-    return subprocess.run(
-        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-         str(repo / "scripts" / name), *map(str, arguments)],
-        cwd=repo, env=environment, capture_output=True, text=True, timeout=60,
-    )
+def _evidence(mode="Auto"):
+    return dict(commit_sha=COMMIT, source="local", profile="windows-no-hardware-v2",
+                status="passed", hardware_touched=False, reused=False,
+                environment_digest="b" * 64)
 
 
-def _repository(tmp_path):
-    repo = tmp_path / "repository with spaces"
-    (repo / "scripts").mkdir(parents=True)
-    (repo / "desktop").mkdir()
-    (repo / "pyproject.toml").write_text('[project]\nname = "scopes-tool"\nversion = "0.1.0"\n')
-    (repo / "desktop/package.json").write_text('{"version":"0.1.0"}')
-    for name in ("build_release.ps1", "release-acceptance.ps1", "_validation_helpers.ps1",
-                 "_artifact_privacy.ps1"):
-        shutil.copyfile(ROOT / "scripts" / name, repo / "scripts" / name)
-    return repo
+def _report(hashes, mode="Auto"):
+    return dict(schema_version=1, kind="scopes-tool-release-acceptance",
+                ok=True, acceptance_mode="committed-clean-head", source_commit=COMMIT,
+                final_source_commit=COMMIT, project_version=VERSION, hardware_touched=False,
+                test_mode=mode, test_evidence=_evidence(mode),
+                test_attempt=dict(source="local", status="passed", failure_kind=None,
+                                  fallback=False), artifact_hashes=hashes,
+                steps=[dict(name=name, result="PASS", exit_code=0, duration_ms=1, error=None)
+                       for name in release.STEPS], commands=[], duration_ms=10)
+
+
+@pytest.mark.parametrize("fault", [
+    "ok", "hardware", "commit", "version", "mode", "failed-step", "missing-step",
+    "reordered", "bool-exit", "float-exit", "evidence-commit", "evidence-profile",
+    "evidence-digest", "attempt-source", "attempt-fallback", "attempt-failed", "missing-hash",
+])
+def test_report_gate_rejects_inconsistent_acceptance(fault):
+    hashes = dict.fromkeys(assets.release_names(VERSION), "a" * 64)
+    report = _report(hashes)
+    if fault in ("ok", "hardware", "commit", "version", "mode"):
+        key, value = {"ok": ("ok", "true"), "hardware": ("hardware_touched", "false"),
+                      "commit": ("source_commit", "b" * 40), "version": ("project_version", "9"),
+                      "mode": ("test_mode", "Full")}[fault]
+        report[key] = value
+    elif fault == "failed-step":
+        report["steps"][1]["result"] = "FAIL"
+    elif fault == "missing-step":
+        report["steps"].pop()
+    elif fault == "reordered":
+        report["steps"].reverse()
+    elif fault in ("bool-exit", "float-exit"):
+        report["steps"][0]["exit_code"] = False if fault == "bool-exit" else 0.0
+    elif fault.startswith("evidence-"):
+        key = {"evidence-commit": "commit_sha", "evidence-profile": "profile",
+               "evidence-digest": "environment_digest"}[fault]
+        report["test_evidence"][key] = "invalid"
+    elif fault.startswith("attempt-"):
+        key, value = {"attempt-source": ("source", "github"),
+                      "attempt-fallback": ("fallback", True),
+                      "attempt-failed": ("status", "failed")}[fault]
+        report["test_attempt"][key] = value
+    else:
+        hashes.pop("checksums.txt")
+    with pytest.raises(RuntimeError):
+        release.validate_report(report, VERSION, COMMIT, "Auto")
+
+
+@pytest.mark.parametrize("mode", ["Auto", "Full"])
+def test_stage_binds_original_report_and_all_four_files(repo, monkeypatch, mode):
+    run = repo / ".tmp_tests/acceptance/run-1"
+    directory = run / "release" / VERSION
+    hashes = _release(directory, repo)
+    report = _report(hashes, mode)
+    release.write_report(run, report)
+    monkeypatch.setattr(release, "git", lambda *_: COMMIT)
+    staged = repo / ".tmp_tests/staged"
+    release.stage(run.parent, staged, VERSION, COMMIT, mode)
+    assert assets.verify_assets(staged, VERSION) == hashes
+    with (staged / assets.release_names(VERSION)[2]).open("ab") as stream:
+        stream.write(b"substitute")
+    _rehash(staged)
+    with pytest.raises(ValueError, match="differ from acceptance report"):
+        release.verify_accepted(staged, run / "shareable/report.json", VERSION, COMMIT, mode)
+
+
+@pytest.mark.parametrize("fault", ["", "git-source", "required-tools", "tests", "build-release",
+                                  "release-layout", "wheel-install", "sdist-install", "preflight",
+                                  "source-unchanged"])
+def test_acceptance_records_gates_and_preserves_shareable_privacy(repo, monkeypatch, fault):
+    monkeypatch.setattr(release, "windows", lambda: None)
+    monkeypatch.setattr(sys, "prefix", str(repo / ".venv"))
+    head_calls = []
+
+    def clean_head():
+        head_calls.append(True)
+        if fault == "git-source" or (fault == "source-unchanged" and len(head_calls) > 1):
+            raise RuntimeError("private fixture path")
+        return COMMIT
+
+    class Runner:
+        def __init__(self, work):
+            self.work = work
+            self.commands = []
+            self.env = {}
+
+        def __call__(self, name, *args, **kwargs):
+            step = {"git-version": "required-tools", "test-evidence": "tests",
+                    "release-smoke": "release-layout", "wheel_venv": "wheel-install",
+                    "sdist_venv": "sdist-install", "preflight": "preflight"}.get(name)
+            failed = fault and fault == step
+            self.commands.append(dict(name=name, exit_code=1 if failed else 0,
+                                      success=not failed, duration_ms=1,
+                                      arguments=["private fixture path"]))
+            if failed:
+                raise RuntimeError("private fixture path")
+            if name == "test-evidence":
+                (self.work / "test-attempt.json").write_text(json.dumps(_report({})["test_attempt"]))
+                (self.work / "test-evidence.shareable.txt").write_text("passed")
+                return json.dumps(_evidence())
+            return ""
+
+    def build(root, version, invoke):
+        if fault == "build-release":
+            raise RuntimeError("private fixture path")
+        directory = root / version
+        _release(directory, repo)
+        return directory
+
+    monkeypatch.setattr(release, "clean_head", clean_head)
+    monkeypatch.setattr(release, "Runner", Runner)
+    monkeypatch.setattr(release, "build", build)
+    output = repo / ".tmp_tests/acceptance"
+    if fault:
+        with pytest.raises(RuntimeError, match="acceptance failed"):
+            release.acceptance(output, "Auto")
+    else:
+        release.acceptance(output, "Auto")
+    run, = output.iterdir()
+    report = json.loads((run / "report.json").read_text())
+    safe = (run / "shareable/report.json").read_text()
+    assert "private fixture path" not in safe
+    assert report["ok"] is (not fault)
+    expected = ["PASS"] * len(release.STEPS)
+    if fault:
+        index = release.STEPS.index(fault)
+        expected[index:] = ["FAIL"] + ["NOT RUN"] * (len(expected) - index - 1)
+    assert [step["result"] for step in report["steps"]] == expected
+
+
+@pytest.mark.parametrize("value", ["../outside", ".", ".git/output", ".venv/output"])
+def test_release_output_rejects_unsafe_paths(repo, value):
+    with pytest.raises(RuntimeError):
+        release.output_path(value)
 
 
 @WINDOWS
-@pytest.mark.parametrize("fault", [
-    "dirty", "version", "tests", "command", "head", "success",
-    "github-success", "full-success", "missing-environment", "missing-run-id",
-    "full-reused", "full-github", "lower-auto", "upper-auto", "lower-full", "upper-full",
-    "ci-tests", "fallback-tests", "local-reused", "fallback-success",
-    "missing-attempt", "attempt-source",
+@pytest.mark.parametrize("script, args, expected", [
+    ("release-acceptance.ps1", ["-TestMode", "Full"], ["acceptance", "--test-mode", "Full"]),
+    ("build_release.ps1", ["-ReleaseRoot", "custom"], ["build", "--release-root", "custom"]),
 ])
-def test_acceptance_records_gates_failures_and_unexecuted_steps(tmp_path, fault):
-    repo = _repository(tmp_path)
-    # Replace only subprocess execution in this isolated fixture. Never build or install.
-    stub = r'''
-function Invoke-CapturedCommand {
-    param($Name, $FilePath, $Arguments, $StdOutPath, $StdErrPath, $WorkingDirectory)
-    $text = ""
-    $stderr = ""
-    if ($Name -in @("git-head", "final-head")) { $text = "fixture-commit" }
-    if ($env:RELEASE_TEST_FAULT -eq "dirty" -and $Name -eq "git-clean") { $text = " M README.md" }
-    if ($env:RELEASE_TEST_FAULT -eq "head" -and $Name -eq "final-head") { $text = "different-commit" }
-    if ($Name -eq "test-evidence") {
-        $text = $env:RELEASE_TEST_EVIDENCE
-        $stderr = $StdErrPath
-        Write-Utf8NoBomText -LiteralPath $stderr -Text (
-            "2 passed, 1 skipped; SKIPPED fixture reason; fixture diagnostic " +
-            $env:SCOPES_RELEASE_CI_TOKEN + " " + $env:SCOPES_TOOL_RESOURCE +
-            " C:\Users\Private Name\secret.txt TEKTRONIX,FAKE,PRIVATE-SERIAL,0"
-        )
-        if ($Arguments[4] -cne $env:RELEASE_TEST_MODE) { throw 'Noncanonical test mode' }
-        $dir = Split-Path -Parent $StdOutPath
-        if ($env:RELEASE_TEST_FAULT -ne "missing-attempt") {
-            Write-Utf8NoBomText -LiteralPath (Join-Path $dir "test-attempt.json") -Text $env:RELEASE_TEST_ATTEMPT
-        }
-        Write-Utf8NoBomText -LiteralPath (Join-Path $dir "test-evidence.shareable.txt") -Text "pytest: 2 passed, 1 skipped"
-    }
-    $code = if (($env:RELEASE_TEST_FAULT -eq "command" -and $Name -eq "build") -or
-        ($env:RELEASE_TEST_FAULT -in @("tests", "ci-tests", "fallback-tests") -and $Name -eq "test-evidence")) { 7 } else { 0 }
-    Write-Utf8NoBomText -LiteralPath $StdOutPath -Text $text
-    return @{ name=$Name; command=$FilePath; arguments=$Arguments; exit_code=$code;
-        duration_ms=1; success=($code -eq 0); stdout=$StdOutPath; stderr=$stderr; stdout_text=$text }
-}
-'''
-    with (repo / "scripts/_validation_helpers.ps1").open("a", encoding="utf-8") as stream:
-        stream.write(stub)
-    if fault == "version":
-        (repo / "desktop/package.json").write_text('{"version":"9.9.9"}')
-    env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
-    env["RELEASE_TEST_FAULT"] = fault
-    env["SCOPES_RELEASE_CI_TOKEN"] = "fixture-secret-token"
-    env["SCOPES_TOOL_RESOURCE"] = "TCPIP0::private-fixture-host::INSTR"
-    env["GITHUB_REPOSITORY"] = "owner/scopes-tool"
-    mode = "Full" if fault.startswith("full-") or fault.endswith("-full") else "Auto"
-    requested_mode = mode.lower() if fault.startswith("lower-") else mode.upper() if fault.startswith("upper-") else mode
-    env["RELEASE_TEST_MODE"] = mode
-    evidence = {
-        "commit_sha": "fixture-commit", "source": "local", "profile": "windows-no-hardware-v1",
-        "status": "passed", "hardware_touched": False, "reused": False,
-        "environment": {
-            **{field: "fixture" for field in (
-                "python", "executable", "platform", "node", "node_path", "powershell",
-                "powershell_path", "windows_powershell", "windows_powershell_path",
-            )},
-            "packages": [["pytest", "8.0"]],
-        },
-    }
-    if fault in ("github-success", "missing-run-id", "full-github"):
-        evidence.update(source="github", profile="github-tests-v1", reused=True,
-                        repository=env["GITHUB_REPOSITORY"], run_id=48857575734, run_attempt=1)
-        evidence.pop("environment")
-    if fault == "missing-environment":
-        evidence.pop("environment")
-    if fault == "missing-run-id":
-        evidence.pop("run_id")
-    if fault in ("full-reused", "local-reused"):
-        evidence["reused"] = True
-    if "environment" in evidence:
-        evidence["environment"]["node_path"] = r"C:\Users\Private Name\secret.txt"
-    env["RELEASE_TEST_EVIDENCE"] = json.dumps(evidence)
-    source = "github" if fault in ("ci-tests", "attempt-source") else evidence["source"]
-    failure = "ci_failure" if fault == "ci-tests" else (
-        "test_failure" if fault in ("tests", "fallback-tests") else None
+def test_powershell_entrypoints_preserve_arguments_and_exit_code(repo, script, args, expected):
+    scripts = repo / "scripts"
+    scripts.mkdir()
+    shutil.copyfile(ROOT / "scripts" / script, scripts / script)
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(repo / ".venv")],
+                   check=True, timeout=60)
+    (scripts / "release_tool.py").write_text(
+        "import json, sys\nprint(json.dumps(sys.argv[1:]))\nsys.exit(7)\n"
     )
-    env["RELEASE_TEST_ATTEMPT"] = json.dumps({
-        "source": source, "status": "failed" if failure else "passed",
-        "failure_kind": failure, "fallback": fault in ("fallback-tests", "fallback-success"),
-    })
     result = subprocess.run(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-         str(repo / "scripts/release-acceptance.ps1"), "-TestMode", requested_mode],
-        cwd=repo, env=env, capture_output=True, text=True, timeout=60,
+         str(scripts / script), *args], cwd=repo, capture_output=True, text=True, timeout=60,
     )
-    reports = list((repo / ".tmp_tests").glob("release_acceptance/run-*/report.json"))
-    assert len(reports) == 1, result.stdout + result.stderr
-    report = json.loads(reports[0].read_text(encoding="utf-8"))
-    assert report["hardware_touched"] is False
-    assert report["source_commit"] == "fixture-commit"
-    assert all(step["duration_ms"] >= 0 for step in report["steps"])
-    assert report["test_mode"] == mode
-    if fault not in ("dirty", "version"):
-        raw = (reports[0].parent / "test-evidence.stderr.txt").read_text(encoding="utf-8")
-        safe = (reports[0].parent / "test-evidence.shareable.txt").read_text(encoding="utf-8")
-        public_report = (reports[0].parent / "shareable/report.json").read_text(encoding="utf-8")
-        public_summary = (reports[0].parent / "shareable/summary.md").read_text(encoding="utf-8")
-        for sensitive in ("fixture-secret-token", "private-fixture-host", "Private Name",
-                          "secret.txt", "PRIVATE-SERIAL"):
-            assert sensitive in raw and all(sensitive not in value for value in (
-                safe, public_report, public_summary,
-            ))
-        if fault != "missing-attempt":
-            assert "2 passed, 1 skipped" in safe
-        assert "fixture diagnostic" not in safe
-        public = json.loads(public_report)
-        assert public["redaction_applied"] is True
-        assert public["test_attempt"] == report["test_attempt"]
-        assert all("arguments" not in command and "stdout" not in command
-                   for command in public["commands"])
-        if public["test_evidence"] is not None:
-            assert "environment" not in public["test_evidence"]
-    else:
-        assert report["test_attempt"] is None
-    if fault in ("success", "github-success", "full-success", "lower-auto", "upper-auto",
-                 "lower-full", "upper-full", "local-reused", "fallback-success"):
-        assert result.returncode == 0, result.stdout + result.stderr
-        assert report["ok"] is True
-        assert all(step["result"] == "PASS" for step in report["steps"])
-        assert len(report["steps"]) == 10
-        assert report["test_evidence"] == evidence
-        assert report["test_evidence"]["commit_sha"] == "fixture-commit"
-        names = [command["name"] for command in report["commands"]]
-        assert names.index("test-evidence") < names.index("build")
-        build = next(command for command in report["commands"] if command["name"] == "build")
-        assert Path(build["arguments"][-1]).is_relative_to(repo / ".tmp_tests")
-    else:
-        assert result.returncode == 1, result.stdout + result.stderr
-        failed = [step for step in report["steps"] if step["result"] == "FAIL"]
-        assert len(failed) == 1
-        expected_step = {
-            "dirty": "git-source", "version": "versions", "tests": "tests",
-            "command": "build-release", "head": "source-unchanged",
-            "missing-environment": "tests", "missing-run-id": "tests",
-            "full-reused": "tests", "full-github": "tests", "ci-tests": "tests",
-            "fallback-tests": "tests", "missing-attempt": "tests", "attempt-source": "tests",
-        }[fault]
-        assert failed[0]["name"] == expected_step
-        assert failed[0]["error"]
-        assert failed[0]["exit_code"] == (7 if fault in (
-            "command", "tests", "ci-tests", "fallback-tests",
-        ) else 1)
-        if expected_step == "tests":
-            assert report["test_evidence"] is None
-            assert report["test_attempt"]["status"] == "failed"
-            if fault in ("tests", "ci-tests", "fallback-tests"):
-                assert report["test_attempt"]["source"] == source
-                assert report["test_attempt"]["failure_kind"] == failure
-                assert report["test_attempt"]["fallback"] == (fault == "fallback-tests")
-            assert not any(command["name"] == "build" for command in report["commands"])
-        if fault != "head":
-            assert any(step["result"] == "NOT RUN" for step in report["steps"])
-
-
-@WINDOWS
-def test_acceptance_rejects_output_escape_before_creating_directory(tmp_path):
-    repo = _repository(tmp_path)
-    outside = tmp_path / "outside"
-    result = _run_script(repo, "release-acceptance.ps1", "-OutputRoot", outside)
-    assert result.returncode != 0
-    assert not outside.exists()
-    assert "must stay under" in result.stderr
-
-
-@WINDOWS
-@pytest.mark.parametrize("fault", [
-    "version", "outside", ".", ".git", ".GIT/unused/../releases", ".venv", ".VeNv/releases",
-])
-def test_release_build_rejects_unsafe_inputs_before_building(tmp_path, fault):
-    repo = _repository(tmp_path)
-    python = repo / ".venv/Scripts/python.exe"
-    python.parent.mkdir(parents=True)
-    python.touch()
-    if fault == "version":
-        (repo / "desktop/package.json").write_text('{"version":"9.9.9"}')
-    (repo / ".git").mkdir()
-    (repo / ".git/keep.txt").write_bytes(b"preserve git data")
-    (repo / ".venv/keep.txt").write_bytes(b"preserve environment data")
-    original = {path.relative_to(repo): path.read_bytes() if path.is_file() else None
-                for path in repo.rglob("*")}
-    if fault == "version":
-        result = _run_script(repo, "build_release.ps1")
-        assert "must match" in result.stderr
-    elif fault == "outside":
-        result = _run_script(repo, "build_release.ps1", "-ReleaseRoot", tmp_path / "outside")
-        assert "must stay under" in result.stderr
-        assert not (tmp_path / "outside").exists()
-    else:
-        result = _run_script(repo, "build_release.ps1", "-ReleaseRoot", fault)
-        assert "ReleaseRoot cannot be" in result.stderr
-    assert result.returncode != 0
-    assert original == {path.relative_to(repo): path.read_bytes() if path.is_file() else None
-                        for path in repo.rglob("*")}
-    assert not (repo / "release").exists()
-    assert not (repo / "dist").exists()
-
-
-@WINDOWS
-@pytest.mark.parametrize("release_root", [None, ".tmp_tests/releases", ".github/releases",
-                                          "artifacts/releases"])
-def test_release_build_uses_existing_builds_and_preserves_existing_output(tmp_path, release_root):
-    repo = _repository(tmp_path)
-    # A minimal Python module and Desktop producer stand in for the heavyweight builds.
-    subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(repo / ".venv")], check=True)
-    (repo / "build.py").write_text('''
-from pathlib import Path
-import sys
-output = Path(sys.argv[sys.argv.index('--outdir') + 1])
-for name in ('scopes_tool-0.1.0-py3-none-any.whl', 'scopes_tool-0.1.0.tar.gz'):
-    (output / name).write_bytes(b'fixture')
-''', encoding="utf-8")
-    source = repo / "fixture-desktop"
-    _bundle(source)
-    (repo / "scripts/build_desktop.ps1").write_text('''
-$root = Split-Path $PSScriptRoot -Parent
-$destination = Join-Path $root "dist\\desktop\\win-unpacked"
-New-Item -ItemType Directory -Path $destination -Force | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $root "fixture-desktop") -Force | ForEach-Object {
-    Copy-Item -LiteralPath $_.FullName -Destination $destination -Recurse
-}
-''', encoding="utf-8")
-    (repo / "scripts/ci_packaging_smoke.py").write_text("# Layout checked separately with real inspector.\n")
-    arguments = ("-ReleaseRoot", release_root) if release_root else ()
-    result = _run_script(repo, "build_release.ps1", *arguments)
-    assert result.returncode == 0, result.stdout + result.stderr
-    artifacts = repo / (release_root or "release") / "0.1.0"
-    assert len(list(artifacts.iterdir())) == 4
-    for line in (artifacts / "checksums.txt").read_text().splitlines():
-        digest, name = line.split("  ")
-        assert hashlib.sha256((artifacts / name).read_bytes()).hexdigest() == digest
-    with zipfile.ZipFile(artifacts / "scopes-tool-0.1.0-windows-x64.zip") as archive:
-        assert {name.split("/")[0] for name in archive.namelist()} == {"scopes-tool-0.1.0"}
-        assert all(f"scopes-tool-0.1.0/{name}" in archive.namelist()
-                   for name in (*SMOKE["BUNDLE_EXECUTABLES"], "Scopes Tool.exe"))
-    original = {path.name: path.read_bytes() for path in artifacts.iterdir()}
-    rerun = _run_script(repo, "build_release.ps1", *arguments)
-    assert rerun.returncode != 0
-    assert original == {path.name: path.read_bytes() for path in artifacts.iterdir()}
-    assert not list((repo / ".tmp_tests").glob("release-build-*"))
+    assert result.returncode == 7, result.stdout + result.stderr
+    actual = json.loads(result.stdout)
+    assert actual[0] == expected[0]
+    assert actual[actual.index(expected[1]) + 1] == expected[2]

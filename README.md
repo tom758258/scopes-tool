@@ -251,20 +251,22 @@ Before packaging, acceptance requires no-hardware test evidence for the same cle
 - Local testing requires PowerShell 7 (`pwsh`) as well as the existing Windows build tools, but no GitHub
   account, token, CLI, or GitHub connection. `-TestMode Full` reruns local tests even if evidence exists.
 - The record under the acceptance output root is reusable only for the same commit, profile, and recorded
-  tool/package environment (including Node and both PowerShell executable paths and versions).
+  tool/package environment (including the lockfile, Node/npm and both PowerShell executable paths and
+  versions), recorded as a SHA-256 digest.
 - Local tests require Python optimization to be disabled and the first parent of HEAD to be available
   (unless HEAD is the initial commit). No Git fetch is performed automatically. Local results do not
   claim cross-platform CI coverage.
 - Package installation and building may still require dependency downloads.
 
-Acceptance checks tools, `uv.lock`, versions, artifact metadata, checksums, and Desktop layout, builds
-once, and installs the final wheel/sdist in separate clean environments.
+Acceptance checks the actual locked project environment, tools and versions; builds wheel, sdist and
+Desktop once from the same tracked-source snapshot; checks ZIP contents, metadata and checksums;
+and installs the final wheel/sdist in separate locked environments without re-resolving dependencies.
 
 - It verifies imports, CLI Help, bilingual offline Help, simulation, no-hardware CLI preflight, and
-  unchanged HEAD/worktree.
+  packaged Worker/Host loopback lifecycle, Launcher version exit, Unicode paths, and unchanged HEAD/worktree.
 - Reports record step results, test attempt source and failure category, exit codes, timings, and command
   output under `.tmp_tests/release_acceptance/`.
-- `-OutputRoot` must stay inside `.tmp_tests/`; intermediates use `build/` and `dist/`. No live VISA
+- `-OutputRoot` must stay inside `.tmp_tests/`; intermediates are isolated in the release build snapshot. No live VISA
   access, commits, tags, or publication occur.
 
 Conditional packaging CI builds Desktop or the release layout once per job and
@@ -276,18 +278,20 @@ The manual **Build Windows** Action defaults to `release` with `create_draft=fal
 - Its `bundle`, `desktop`, and `release` modes upload build and packaging-smoke artifacts only.
 - `release-acceptance` runs the same ten-step no-hardware gate once under
   `.tmp_tests/actions-release-acceptance/`.
-- In Actions, Auto checks the exact commit's latest main-push Tests workflow and required jobs using the
-  built-in read-only token; a successful applicable run avoids rerunning local tests.
-- Missing, pending, cancelled, or unavailable evidence falls back to local tests unless a completed CI
-  run or job has explicitly failed.
+- `test_mode` defaults to `Auto`; it reuses only a successful exact-commit main-push Tests run with
+  the completed **Full release test evidence** step in **Release Acceptance validation**, using a
+  read-only token. Missing, pending, cancelled, skipped or unavailable evidence falls back to full
+  local tests on the runner; a known CI failure blocks reuse/fallback unless superseded by eligible
+  successful evidence. `Full` always runs the full local profile without API or cache reuse.
 - Only a zero-exit, all-PASS report with clean committed HEAD and matching commit/version allows upload
-  of that run's four original release assets.
+  of that run's four original release assets, with all four original SHA-256 values bound to the report.
 - Acceptance checks out HEAD and its first parent for the fallback whitespace check.
 - Shareable reports and test diagnostics contain selected results and safe test statistics, not raw logs,
   local paths or tool environment strings; full reports remain local. Available failure reports are
   uploaded separately.
 - Only this mode with `create_draft=true` on `main` may create a Draft Release for that commit. Existing
-  tags/releases are rejected; publishing remains manual.
+  tags/releases are rejected. The draft job downloads the original report and assets, revalidates
+  them, and checks that remote `main` still matches; publishing remains manual.
 
 ## Test
 

@@ -92,6 +92,8 @@ jobs:
               - 'scripts/scopes-tool-windows.spec'
               - 'scripts/windows_*_entry.py'
               - 'scripts/ci_packaging_smoke.py'
+              - 'scripts/release_tool.py'
+              - 'scripts/release_artifacts.py'
               - 'tests/packaging/test_windows_bundle.py'
               - 'scripts/_validation_helpers.ps1'
               - 'pyproject.toml'
@@ -99,6 +101,8 @@ jobs:
               - '.github/workflows/tests.yml'
               - '.github/workflows/build-windows.yml'
             release_layout:
+              - 'scripts/release_tool.py'
+              - 'scripts/release_artifacts.py'
               - 'scripts/build_release.ps1'
               - 'scripts/ci_packaging_smoke.py'
               - 'desktop/package.json'
@@ -106,6 +110,8 @@ jobs:
               - 'pyproject.toml'
               - '.github/workflows/tests.yml'
             release_contracts:
+              - 'scripts/release_tool.py'
+              - 'scripts/release_artifacts.py'
               - '.github/workflows/build-windows.yml'
               - 'tests/tooling/test_ci_workflow_contracts.py'
               - 'scripts/build_release.ps1'
@@ -466,3 +472,33 @@ jobs:
           $version = Get-PackageVersion -ProjectRoot $PWD.Path
           & .\.venv\Scripts\python.exe scripts/ci_packaging_smoke.py --release-dir ".tmp_tests/ci-release/$version" --expected-version $version --extract-dir .tmp_tests/ci-release-extracted
           if ($LASTEXITCODE -ne 0) { throw "Release smoke failed ($LASTEXITCODE)" }
+
+  full-release-evidence:
+    name: Release Acceptance validation
+    needs: detect-windows-validation-changes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.detect-windows-validation-changes.outputs.packaging == 'true' || needs.detect-windows-validation-changes.outputs.release_contracts == 'true' || needs.detect-windows-validation-changes.outputs.validation_shared == 'true' || needs.detect-windows-validation-changes.outputs.validation_keysight == 'true' || needs.detect-windows-validation-changes.outputs.validation_tektronix == 'true' || needs.detect-windows-validation-changes.outputs.validation_cross_vendor == 'true')
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          architecture: x64
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install uv
+        run: python -m pip install --upgrade uv
+      - name: Install locked environment
+        run: uv sync --python 3.13 --all-extras --locked --link-mode=copy
+      - name: Full release test evidence
+        shell: pwsh
+        run: |
+          uv sync --check --locked --all-extras --python .venv/Scripts/python.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Project environment does not match lock' }
+          New-Item -ItemType Directory -Path .tmp_tests/ci-full-evidence | Out-Null
+          & .\.venv\Scripts\python.exe scripts/release_test_evidence.py --commit $env:GITHUB_SHA --mode Full --run-dir .tmp_tests/ci-full-evidence
+          if ($LASTEXITCODE -ne 0) { throw 'Full release test evidence failed' }

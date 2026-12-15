@@ -91,7 +91,8 @@ examples, and internal structure require a clear maintenance benefit.
   Before packaging, the local profile runs all no-hardware pytest tests, Node
   runtime and syntax checks, Ruff, and text/whitespace checks, or reuses a
   matching local success record for the same commit, profile, and environment.
-  The recorded environment includes Node and both PowerShell paths and versions.
+  The locked environment must match the project; the digest includes the lockfile,
+  Node/npm and both PowerShell paths and versions.
   PowerShell 7 is required and Python optimization must be disabled for local
   tests; no GitHub CLI or connection is needed. `-TestMode Full` forces local
   tests. Local whitespace checks require the first parent of HEAD (or a true
@@ -103,16 +104,19 @@ examples, and internal structure require a clear maintenance benefit.
   extracted Desktop/CLI. The fourth mode, `release-acceptance`, runs the full
   ten-step acceptance once and verifies its test evidence, report, commit, version, and
   no-hardware result before staging assets from that same run. Auto reuses
-  successful exact-SHA main-push Tests CI only when required jobs pass and
-  conditional jobs satisfy the existing validation gate. Missing, pending,
-  cancelled, or unavailable evidence falls back to local tests unless a completed
-  CI run or job explicitly failed. Acceptance uses checkout depth two for
+  successful exact-SHA main-push Tests CI only with a completed **Full release test
+  evidence** step in **Release Acceptance validation**. Missing, pending,
+  cancelled, skipped, or unavailable evidence falls back to full local tests on the
+  runner; a known failure blocks fallback unless superseded by eligible successful
+  evidence. `test_mode=Full` always runs full local tests without API or cache reuse.
+  This full-evidence job is main-push only, not an additional full PR acceptance. Acceptance uses checkout depth two for
   the fallback whitespace check. Shareable reports and test diagnostics record
   attempt source, outcome and safe statistics without raw logs or private
   paths/environment strings; full reports remain local. Available failure
   reports are uploaded separately. Optional Draft
   Releases require this mode, acceptance PASS, and `main`; they target the
-  accepted commit and are never published automatically.
+  accepted commit, revalidate the original report and all four artifact SHA-256 values,
+  check that remote main has not moved, and are never published automatically.
 
 The operation matrix validates adapter admission for every registered model.
 Dry-run and simulator execution uses one representative per driver/capability

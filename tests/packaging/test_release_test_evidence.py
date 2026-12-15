@@ -20,196 +20,85 @@ COMMIT = "a" * 40
 REPO = "owner/scopes-tool"
 
 
-def test_cloud_evidence_uses_exact_successful_push_and_required_jobs():
-    run = dict(id=42, run_number=7, run_attempt=2, head_sha=COMMIT, event="push",
-               head_branch="main", path=".github/workflows/tests.yml",
-               repository={"full_name": REPO}, head_repository={"full_name": REPO},
-               status="completed", conclusion="success")
-    jobs = [dict(name=name, status="completed", head_sha=COMMIT, run_id=42, run_attempt=2,
-                 conclusion="success" if name in HELPER["REQUIRED_JOBS"] else "skipped")
-            for name in HELPER["REQUIRED_JOBS"] | HELPER["CONDITIONAL_JOBS"]]
-    requests = []
-
-    def get(path):
-        requests.append(path)
-        if "/workflows/" in path:
-            return {"total_count": 1, "workflow_runs": [run]}
-        return {"total_count": len(jobs), "jobs": jobs}
-
-    result = CI(REPO, COMMIT, get)
-    assert result["source"] == "github" and result["commit_sha"] == COMMIT
-    assert result["run_id"] == 42 and result["run_attempt"] == 2
-    assert f"head_sha={COMMIT}" in requests[0] and "event=push" in requests[0]
-    assert "filter=latest" in requests[1]
-    required = next(j for j in jobs if j["name"] in HELPER["REQUIRED_JOBS"])
-    required["conclusion"] = "skipped"
-    assert CI(REPO, COMMIT, get) is None
-    required["conclusion"] = "failure"
-    with pytest.raises(RuntimeError):
-        CI(REPO, COMMIT, get)
-    required["conclusion"] = "success"
-    run["conclusion"] = "cancelled"
-    assert CI(REPO, COMMIT, get) is None
-    required["conclusion"] = "failure"
-    other = next(j for j in jobs if j is not required)
-    other["conclusion"] = "cancelled"
-    jobs.remove(other)
-    jobs.insert(0, other)
-    with pytest.raises(RuntimeError):
-        CI(REPO, COMMIT, get)
-    run["conclusion"] = "success"
-    with pytest.raises(RuntimeError):
-        CI(REPO, COMMIT, get)
-    required["conclusion"] = "success"
-    assert CI(REPO, COMMIT, get) is None
-    other["conclusion"] = "success"
-    missing = jobs.pop()
-    assert CI(REPO, COMMIT, get) is None
-    run["conclusion"] = "failure"
-    with pytest.raises(RuntimeError):
-        CI(REPO, COMMIT, get)
-    jobs.append(missing)
-    run.update(status="in_progress", conclusion=None)
-    other.update(status="in_progress", conclusion=None)
-    required["conclusion"] = "failure"
-    with pytest.raises(RuntimeError):
-        CI(REPO, COMMIT, get)
-    required["conclusion"] = "success"
-    assert CI(REPO, COMMIT, get) is None
-    other.update(status="completed", conclusion="success")
-    assert CI(REPO, COMMIT, get) is None
-    run["head_sha"] = "b" * 40
-    assert CI(REPO, COMMIT, get) is None
-    run["head_sha"] = COMMIT
-    run["event"] = "pull_request"
-    assert CI(REPO, COMMIT, get) is None
+def _run(run_id=42, number=7, conclusion="success", status="completed"):
+    return dict(id=run_id, run_number=number, run_attempt=2, head_sha=COMMIT,
+                event="push", head_branch="main", path=".github/workflows/tests.yml",
+                repository={"full_name": REPO}, head_repository={"full_name": REPO},
+                status=status, conclusion=conclusion)
 
 
-@pytest.mark.parametrize("case, expected", [
-    ("missing-sha-first", "blocked"), ("missing-sha-last", "blocked"),
-    ("malformed-first", "blocked"), ("missing-job-name", "blocked"),
-    ("missing-run-id-failure", "blocked"), ("null-run-conclusion", "local"),
-    ("missing-job-run-id-failure", "blocked"), ("null-job-run-id-failure", "blocked"),
-    ("null-job-conclusion", "local"), ("unknown-job-conclusion", "local"),
-    ("null-attempt", "local"), ("missing-attempt", "local"),
-    ("zero-run-id", "local"), ("null-run-id", "local"), ("bool-run-id", "local"),
-    ("missing-job-attempt", "local"), ("wrong-job-run", "local"),
-    ("wrong-sha-failure", "local"), ("wrong-job-run-failure", "local"),
-    ("rerun-stable", "github"), ("rerun-stale-refresh", "local"),
-    ("rerun-pending", "local"), ("rerun-races-again", "local"),
-    ("partial-rerun", "github"),
+def _job(run_id=42):
+    return dict(id=123, name=HELPER["FULL_JOB"], head_sha=COMMIT, run_id=run_id,
+                run_attempt=2, status="completed", conclusion="success",
+                steps=[dict(name=HELPER["FULL_STEP"], status="completed", conclusion="success")])
+
+
+@pytest.mark.parametrize("fault", [
+    None, "branch", "event", "sha", "repo", "pagination", "job-pagination",
+    "job-attempt", "job-sha", "job-id", "step-skipped", "step-missing", "job-skipped",
+    "cancelled", "pending", "run-failure", "job-failure",
 ])
-def test_auto_handles_incomplete_and_rerun_ci_evidence(monkeypatch, tmp_path, capsys,
-                                                       case, expected):
-    main = HELPER["main"]
-    run = dict(id=42, run_number=7, run_attempt=2, head_sha=COMMIT, event="push",
-               head_branch="main", path=".github/workflows/tests.yml",
-               repository={"full_name": REPO}, head_repository={"full_name": REPO},
-               status="completed", conclusion="success")
-    jobs = [dict(name=name, status="completed", head_sha=COMMIT, run_id=42, run_attempt=2,
-                 conclusion="success" if name in HELPER["REQUIRED_JOBS"] else "skipped")
-            for name in sorted(HELPER["REQUIRED_JOBS"] | HELPER["CONDITIONAL_JOBS"])]
-    required = next(j for j in jobs if j["name"] == "Code quality & WebUI")
-    if case in ("missing-sha-first", "missing-sha-last", "malformed-first", "missing-job-name"):
+def test_cloud_evidence_requires_exact_complete_full_step(fault):
+    run, job = _run(), _job()
+    if fault == "branch":
+        run["head_branch"] = "topic"
+    elif fault == "event":
+        run["event"] = "pull_request"
+    elif fault == "sha":
+        run["head_sha"] = "b" * 40
+    elif fault == "repo":
+        run["repository"] = {"full_name": "other/repo"}
+    elif fault == "job-attempt":
+        job["run_attempt"] = 1
+    elif fault == "job-sha":
+        job["head_sha"] = "b" * 40
+    elif fault == "job-id":
+        job["id"] = True
+    elif fault == "step-skipped":
+        job["steps"][0]["conclusion"] = "skipped"
+    elif fault == "step-missing":
+        job["steps"] = []
+    elif fault == "job-skipped":
+        job["conclusion"] = "skipped"
+    elif fault == "cancelled":
+        run["conclusion"] = "cancelled"
+    elif fault == "pending":
         run.update(status="in_progress", conclusion=None)
-        required["conclusion"] = "failure"
-        if case == "missing-job-name":
-            required.pop("name")
-        elif case == "malformed-first":
-            jobs.insert(0, None)
-        else:
-            jobs.insert(0 if case.endswith("first") else len(jobs),
-                        {"status": "in_progress", "conclusion": None})
-    elif case == "missing-run-id-failure":
+    elif fault == "run-failure":
         run["conclusion"] = "failure"
-        run.pop("id")
-    elif case in ("missing-job-run-id-failure", "null-job-run-id-failure"):
-        required["conclusion"] = "failure"
-        if case.startswith("missing"):
-            required.pop("run_id")
-        else:
-            required["run_id"] = None
-    elif case == "null-run-conclusion":
-        run["conclusion"] = None
-    elif case in ("null-job-conclusion", "unknown-job-conclusion"):
-        required["conclusion"] = None if case.startswith("null") else "unknown"
-    elif case == "null-attempt":
-        run["run_attempt"] = None
-    elif case == "missing-attempt":
-        run.pop("run_attempt")
-    elif case in ("zero-run-id", "null-run-id", "bool-run-id"):
-        run["id"] = {"zero-run-id": 0, "null-run-id": None, "bool-run-id": True}[case]
-    elif case == "missing-job-attempt":
-        required.pop("run_attempt")
-    elif case in ("wrong-job-run", "wrong-job-run-failure"):
-        required["run_id"] = 99
-        if case.endswith("failure"):
-            required["conclusion"] = "failure"
-    elif case == "wrong-sha-failure":
-        required.update(head_sha="b" * 40, conclusion="failure")
-    elif case.startswith("rerun-"):
-        for job in jobs:
-            job["run_attempt"] = 3
-    elif case == "partial-rerun":
-        required["run_attempt"] = 1
-
-    requests = []
-    calls = []
+    elif fault == "job-failure":
+        job["conclusion"] = "failure"
 
     def get(path):
-        requests.append(path)
         if "/workflows/" in path:
-            snapshot = dict(run)
-            if len(requests) > 1 and case.startswith("rerun-"):
-                snapshot["run_attempt"] = 3
-                if case == "rerun-pending":
-                    snapshot.update(status="in_progress", conclusion=None)
-                elif case == "rerun-stale-refresh":
-                    snapshot["run_attempt"] = 2
-                    for job in jobs:
-                        job["run_attempt"] = 2
-                elif case == "rerun-races-again":
-                    for job in jobs:
-                        job["run_attempt"] = 4
-            return {"total_count": 1, "workflow_runs": [snapshot]}
-        assert "/runs/42/jobs?" in path
-        return {"total_count": len(jobs), "jobs": jobs}
+            assert f"head_sha={COMMIT}" in path and "event=push" in path
+            return {"total_count": 2 if fault == "pagination" else 1, "workflow_runs": [run]}
+        assert "/runs/42/attempts/2/jobs" in path
+        return {"total_count": 2 if fault == "job-pagination" else 1, "jobs": [job]}
 
-    def urlopen(request, **kwargs):
-        return io.BytesIO(json.dumps(get(request.full_url)).encode("utf-8"))
-
-    def local(commit, mode, directory, attempt):
-        calls.append("local")
-        return {"source": "local"}
-
-    run_dir = tmp_path / ".tmp_tests/run-1"
-    run_dir.mkdir(parents=True)
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", ["release_test_evidence.py", "--commit", COMMIT,
-                                     "--mode", "Auto", "--run-dir", str(run_dir)])
-    monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
-    monkeypatch.setenv("GITHUB_SHA", COMMIT)
-    monkeypatch.setenv("SCOPES_RELEASE_CI_TOKEN", "fixture-token")
-    monkeypatch.setitem(main.__globals__, "urlopen", urlopen)
-    monkeypatch.setitem(main.__globals__, "clean_source", lambda commit: None)
-    monkeypatch.setitem(main.__globals__, "local_evidence", local)
-    assert main() == (1 if expected == "blocked" else 0)
-    attempt = json.loads((run_dir / "test-attempt.json").read_text(encoding="utf-8"))
-    captured = capsys.readouterr()
-    if expected == "blocked":
-        assert not captured.out and not calls
-        assert attempt["source"] == "github" and attempt["failure_kind"] == "ci_failure"
-        assert attempt["status"] == "failed"
+    if fault in ("run-failure", "job-failure"):
+        with pytest.raises(RuntimeError, match="failed"):
+            CI(REPO, COMMIT, get)
+    elif fault:
+        assert CI(REPO, COMMIT, get) is None
     else:
-        result = json.loads(captured.out)
-        assert result["source"] == expected and attempt["status"] == "passed"
-        assert calls == (["local"] if expected == "local" else [])
-        if expected == "github":
-            assert result["run_attempt"] == (3 if case == "rerun-stable" else 2)
-    assert len(requests) <= 4
-    if case.startswith("rerun-"):
-        assert len(requests) == 4
+        result = CI(REPO, COMMIT, get)
+        assert result["source"] == "github" and result["commit_sha"] == COMMIT
+        assert result["run_id"] == 42 and result["run_attempt"] == 2 and result["job_id"] == 123
+
+
+@pytest.mark.parametrize("new_conclusion", ["cancelled", "success", None])
+def test_newer_incomplete_run_does_not_hide_known_failure(new_conclusion):
+    older = _run(41, 6, "failure")
+    newer = _run(42, 7, new_conclusion, "in_progress" if new_conclusion is None else "completed")
+
+    def get(path):
+        if "/workflows/" in path:
+            return {"total_count": 2, "workflow_runs": [older, newer]}
+        return {"total_count": 0, "jobs": []}
+
+    with pytest.raises(RuntimeError, match="failed"):
+        CI(REPO, COMMIT, get)
 
 
 def test_cloud_api_failure_or_local_environment_falls_back(monkeypatch):
@@ -245,6 +134,7 @@ def test_cloud_api_failure_or_local_environment_falls_back(monkeypatch):
 
 
 def test_local_evidence_reuse_invalidation_and_failure(monkeypatch, tmp_path):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     run_dir = tmp_path / "run-1"
     run_dir.mkdir()
     cache = tmp_path / "test-evidence.json"
@@ -278,9 +168,10 @@ def test_local_evidence_reuse_invalidation_and_failure(monkeypatch, tmp_path):
 
 
 def test_actual_environment_fingerprint_invalidates_cache(monkeypatch, tmp_path):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     run_dir = tmp_path / "run-1"
     run_dir.mkdir()
-    tools = {name: str(tmp_path / name) for name in ("node", "pwsh", "powershell.exe")}
+    tools = {name: str(tmp_path / name) for name in ("node", "npm.cmd" if os.name == "nt" else "npm", "pwsh", "powershell.exe")}
     calls = []
     monkeypatch.delenv("PYTHONOPTIMIZE", raising=False)
     monkeypatch.setattr(HELPER["shutil"], "which", tools.get)
@@ -292,7 +183,7 @@ def test_actual_environment_fingerprint_invalidates_cache(monkeypatch, tmp_path)
     for name in tools:
         tools[name] = str(tmp_path / "other" / name)
         assert LOCAL(COMMIT, "Auto", run_dir)["reused"] is False
-    assert len(calls) == 4
+    assert len(calls) == 5
     monkeypatch.setenv("PYTHONOPTIMIZE", "1")
     with pytest.raises(RuntimeError, match="optimization"):
         LOCAL(COMMIT, "Full", run_dir)
@@ -307,6 +198,7 @@ def test_actual_environment_fingerprint_invalidates_cache(monkeypatch, tmp_path)
 
 
 def test_changed_source_during_tests_cannot_create_evidence(monkeypatch, tmp_path):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     run_dir = tmp_path / "run-1"
     run_dir.mkdir()
     clean = True
@@ -453,7 +345,7 @@ def test_whitespace_check_uses_real_first_parent_without_fetch(monkeypatch, tmp_
         attempt = json.loads((run_dir / "test-attempt.json").read_text(encoding="utf-8"))
         assert attempt["source"] == "local" and attempt["fallback"] is True
         assert attempt["status"] == ("failed" if depth == 1 else "passed")
-        assert (run_dir.parent / "test-evidence.json").exists() == (depth == 2)
+        assert not (run_dir.parent / "test-evidence.json").exists()
         assert bool(commands) == (depth == 2)
     monkeypatch.chdir(source)
     (source / "change.txt").write_text("bad \n", encoding="utf-8")
@@ -521,3 +413,20 @@ def test_main_chooses_evidence_source(monkeypatch, tmp_path, capsys, mode, remot
     attempt = json.loads((run_dir / "test-attempt.json").read_text(encoding="utf-8"))
     assert attempt["source"] == source and attempt["status"] == "passed"
     assert attempt["failure_kind"] is None
+
+
+def test_actions_fallback_never_reuses_local_cache(monkeypatch, tmp_path):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    run = tmp_path / "run"
+    run.mkdir()
+    calls = []
+    monkeypatch.setitem(LOCAL.__globals__, "clean_source", lambda commit: None)
+    monkeypatch.setitem(LOCAL.__globals__, "environment", lambda: {"python": "fixture"})
+    monkeypatch.setitem(LOCAL.__globals__, "run_local_tests", lambda path, _: calls.append(path))
+    assert LOCAL(COMMIT, "Auto", run)["reused"] is False
+    cache = tmp_path / "test-evidence.json"
+    saved = cache.read_bytes()
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert LOCAL(COMMIT, "Auto", run)["reused"] is False
+    assert LOCAL(COMMIT, "Full", run)["reused"] is False
+    assert len(calls) == 3 and cache.read_bytes() == saved

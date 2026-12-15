@@ -229,15 +229,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-accept
 - 預設 `-TestMode Auto` 會重用相符的本機紀錄，否則執行 Windows 本機測試（排除硬體的 pytest、 Node Runtime 與語法檢查、Ruff、文字與空白檢查）。
 - 本機測試除了既有 Windows 建置工具，也需要 PowerShell 7（`pwsh`），但不需要 GitHub 帳號、Token、 CLI 或 GitHub 連線。 `-TestMode Full`
   即使已有證據也會重跑本機測試。
-- 驗收輸出根目錄內的紀錄僅在 Commit、測試範圍及記錄的工具／套件環境一致時 可重用（包含 Node 及兩種 PowerShell 的執行檔路徑與版本）。
+- 驗收輸出根目錄內的紀錄僅在 Commit、測試範圍及工具／套件環境一致時可重用（包含 Lockfile、Node/npm 及兩種 PowerShell 的路徑與版本，以 SHA-256 摘要記錄）。
 - 本機測試須停用 Python 最佳化模式，且必須具備 HEAD 的第一父 Commit（初始 Commit 除外）；不會自動執行 Git fetch。 本機結果不代表跨平台 CI 已通過。
   安裝相依套件及建置仍可能需要下載。
 
-驗收檢查工具、`uv.lock`、版本、產物 Metadata／Checksum 與 Desktop 結構， 只建置一次，並分別在乾淨環境安裝最終 Wheel／Sdist；再確認 Import、CLI
-Help、 雙語離線 Help、模擬、無硬體 CLI Preflight 及 HEAD／工作樹未改變。
+驗收檢查實際鎖定環境、工具及版本，從同一份追蹤來源快照建置一次 Wheel、Sdist 及 Desktop；檢查 ZIP 內容、Metadata 及 Checksum，再於各自鎖定的隔離環境安裝 Wheel／Sdist，不重新解析依賴。
+確認 Import、CLI Help、雙語離線 Help、模擬、封裝 Worker／Host Loopback 生命週期、Launcher 版本入口、中文路徑、無硬體 CLI Preflight 及 HEAD／工作樹未改變。
 
 - 步驟結果、測試嘗試來源與失敗類別、Exit Code、耗時與命令輸出記錄於 `.tmp_tests/release_acceptance/`。
-- `-OutputRoot` 必須位於 `.tmp_tests/`， 中間產物仍位於 `build/`、`dist/`；不會存取實機、提交、建立 Tag 或發布。
+- `-OutputRoot` 必須位於 `.tmp_tests/`， 中間產物隔離於 Release 建置快照；不會存取實機、提交、建立 Tag 或發布。
 
 條件式打包 CI 每個 Job 只建置一次 Desktop 或 Release，並執行已封裝 CLI Smoke；
 不代表已驗證 GUI 或實機。完整驗收可從本機或手動 Action 執行。
@@ -246,11 +246,11 @@ Help、 雙語離線 Help、模擬、無硬體 CLI Preflight 及 HEAD／工作�
 模式僅執行建置、封裝 Smoke 並上傳產物。
 
 - `release-acceptance` 會在 `.tmp_tests/actions-release-acceptance/` 執行一次相同的 十步驟無硬體驗收。
-- 在 Actions 中，Auto 會透過內建唯讀 Token 確認相同 Commit 最新的 main push Tests Workflow 與必要 Jobs；相符且成功時不重跑本機測試。
-  證據缺少、尚未完成、取消或無法查詢時改跑本機測試；已完成的 CI Run 或 Job 明確失敗則阻擋驗收。
-- 只有 Exit Code 為零、十步驟全數 PASS、HEAD 乾淨且已提交、 Commit／版本相符，才能上傳該次驗收的四個原始發行產物。 驗收會 Checkout HEAD 與 第一父
+- `test_mode` 預設為 `Auto`，以唯讀 Token 核對同一 Commit 的 main push Tests Run，且 **Release Acceptance validation** Job 的 **Full release test evidence** Step 必須完整成功。
+  證據缺少、未完成、取消、略過或無法查詢時在 Runner 執行完整本機測試；已知 CI 失敗會阻擋，除非有更新且合格的成功證據。`Full` 一律執行完整本機測試，不查詢 API 或重用快取。
+- 只有 Exit Code 為零、十步驟全數 PASS、HEAD 乾淨且已提交、 Commit／版本相符，才能上傳該次驗收的四個原始發行產物，並以報告綁定四個原始 SHA-256。 驗收會 Checkout HEAD 與 第一父
   Commit，供補測的空白檢查使用。 可分享報告及測試診斷僅包含選定結果與安全統計， 不包含原始日誌、本機路徑或工具環境字串；完整報告保留於本機。 可取得的失敗報告也會獨立上傳。
-- 只有此模式在 `main` 設定 `create_draft=true`， 才能針對同一 Commit 建立 Draft Release。 既有 Tag／Release 不可覆寫， 正式發布仍需人工操作。
+- 只有此模式在 `main` 設定 `create_draft=true`， 才能針對同一 Commit 建立 Draft Release。 既有 Tag／Release 不可覆寫。Draft Job 重新下載原始報告與產物、驗證雜湊並確認遠端 `main` 未變更；正式發布仍需人工操作。
 
 ## 測試
 

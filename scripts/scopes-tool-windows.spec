@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PyInstaller.building.api import COLLECT, EXE, PYZ
 from PyInstaller.building.build_main import Analysis
-from PyInstaller.utils.hooks import collect_data_files, copy_metadata
+from PyInstaller.utils.hooks import copy_metadata
 
 
 REPO_ROOT = Path(SPECPATH).resolve().parent
@@ -17,8 +17,8 @@ METADATA = [
 ]
 # PyVISA loads backend modules dynamically; no upstream hook collects @py.
 BACKEND_IMPORTS = ["pyvisa_py"]
-CLI_HELP = collect_data_files("scopes_tool_cli", includes=["help/*"])
-WEBUI_STATIC = collect_data_files("scopes_tool_webui", includes=["static/*", "static/help/*"])
+CLI_HELP = [(str(SRC_ROOT / "scopes_tool_cli" / "help"), "scopes_tool_cli/help")]
+WEBUI_STATIC = [(str(SRC_ROOT / "scopes_tool_webui" / "static"), "scopes_tool_webui/static")]
 
 cli_analysis = Analysis(
     [str(SRC_ROOT / "scopes_tool_cli" / "cli.py")],

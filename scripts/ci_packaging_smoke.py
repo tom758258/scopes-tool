@@ -3,14 +3,23 @@
 from __future__ import annotations
 
 import argparse
+import configparser
+import email
 from email.parser import BytesParser
-import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import queue
+import threading
+import time
+import urllib.parse
+import urllib.request
+from contextlib import contextmanager
+
+from release_artifacts import extract_windows_zip, release_names, verify_assets
 import tarfile
 import zipfile
 
@@ -31,7 +40,7 @@ def _require_file(root: Path, relative: str) -> None:
 
 def _run(*command: str, env: dict[str, str] | None = None) -> str:
     result = subprocess.run(
-        command, cwd=ROOT, env=env, capture_output=True, text=True,
+        command, cwd=Path.cwd(), env=env, capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=90, check=False,
     )
     if result.returncode:
@@ -45,7 +54,8 @@ def _run(*command: str, env: dict[str, str] | None = None) -> str:
 def _check_bundle_contents(directory: Path) -> None:
     if not directory.is_dir():
         raise AssertionError(f"Missing Windows onedir output: {directory}")
-    for filename in BUNDLE_EXECUTABLES:
+    for filename in (*BUNDLE_EXECUTABLES, "LICENSE", "THIRD_PARTY_NOTICES.txt",
+                     "_internal/zeroconf-0.151.5.dist-info/licenses/COPYING"):
         _require_file(directory, filename)
     internal = directory / "_internal"
     if not internal.is_dir():
@@ -59,7 +69,8 @@ def _check_bundle_contents(directory: Path) -> None:
         raise AssertionError("Python runtime libraries must exist only in the shared _internal")
     if any("portable" in path.name.lower() for path in directory.rglob("*.exe")):
         raise AssertionError("Unexpected portable executable")
-    _require_file(directory, "_internal/scopes_tool_webui/static/index.html")
+    for filename in ("index.html", "styles.css", "app.js"):
+        _require_file(directory, f"_internal/scopes_tool_webui/static/{filename}")
     for owner, guide in (("scopes_tool_cli/help", "cli"),
                          ("scopes_tool_webui/static/help", "webui")):
         for filename in (f"{guide}.html", f"{guide}.zh-TW.html", "supported-models.html",
@@ -107,67 +118,74 @@ def _check_desktop(directory: Path) -> None:
         raise AssertionError("Desktop root must contain exactly the four application executables")
 
 
-def _check_distributions(directory: Path, version: str) -> None:
-    def check_metadata(data: bytes) -> None:
-        metadata = BytesParser().parsebytes(data)
-        if metadata["Name"] != "scopes-tool" or metadata["Version"] != version:
-            raise AssertionError("Distribution metadata does not match scopes-tool and release version")
+def project(root=None):
+    root = ROOT if root is None else root
+    try:
+        import tomllib
+    except ImportError:  # Python 3.10 development environment (build depends on tomli).
+        import tomli as tomllib
+    return tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
 
-    with zipfile.ZipFile(directory / f"scopes_tool-{version}-py3-none-any.whl") as wheel:
-        metadata = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]
-        if metadata != [f"scopes_tool-{version}.dist-info/METADATA"]:
-            raise AssertionError("Unexpected wheel metadata layout")
-        check_metadata(wheel.read(metadata[0]))
-    with tarfile.open(directory / f"scopes_tool-{version}.tar.gz") as sdist:
+
+def check_distribution_metadata(directory, version):
+    # Only build/packaging needs packaging; Draft verification runs without it.
+    from packaging.markers import Marker
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+
+    metadata = project()
+    extras = metadata.get("optional-dependencies", {})
+    expected_requirements = {Requirement(raw) for raw in metadata.get("dependencies", [])}
+    for extra, dependencies in extras.items():
+        for raw in dependencies:
+            requirement = Requirement(raw)
+            marker = f'extra == "{canonicalize_name(extra)}"'
+            if requirement.marker:
+                marker = f"({requirement.marker}) and {marker}"
+            requirement.marker = Marker(marker)
+            expected_requirements.add(requirement)
+    expected_extras = {canonicalize_name(extra) for extra in extras}
+    _, wheel, sdist, _ = release_names(version)
+    with zipfile.ZipFile(directory / wheel) as archive:
+        prefix = f"scopes_tool-{version}.dist-info/"
+        wheel_metadata = email.message_from_bytes(archive.read(prefix + "METADATA"))
+        entry_points = configparser.ConfigParser(interpolation=None)
+        entry_points.read_string(archive.read(prefix + "entry_points.txt").decode("utf-8"))
+        _require(dict(entry_points["console_scripts"]) == metadata["scripts"],
+                "Wheel entry points differ from project metadata")
+        _require(all(any(name.startswith(package + "/") for name in archive.namelist())
+                    for package in ("scopes_tool_core", "scopes_tool_cli", "scopes_tool_webui")),
+                "Wheel is missing an import package")
+    with tarfile.open(directory / sdist, "r:gz") as archive:
         root = f"scopes_tool-{version}"
-        if {name.split("/")[0] for name in sdist.getnames()} != {root}:
-            raise AssertionError("Unexpected sdist root")
-        package_info = sdist.extractfile(f"{root}/PKG-INFO")
-        if package_info is None:
-            raise AssertionError("Missing sdist metadata")
-        check_metadata(package_info.read())
+        _require({name.split("/")[0] for name in archive.getnames()} == {root},
+                 "Unexpected sdist root")
+        member = archive.getmember(f"{root}/PKG-INFO")
+        _require(member.isfile(), "Invalid sdist metadata member")
+        with archive.extractfile(member) as stream:
+            sdist_metadata = email.message_from_binary_file(stream)
+    for info in (wheel_metadata, sdist_metadata):
+        _require(info["Name"] == metadata["name"] and info["Version"] == version
+                and info["Requires-Python"] == metadata["requires-python"],
+                "Distribution metadata mismatch")
+        _require({Requirement(raw) for raw in info.get_all("Requires-Dist", [])}
+                == expected_requirements, "Distribution dependency metadata mismatch")
+        _require({canonicalize_name(extra) for extra in info.get_all("Provides-Extra", [])}
+                == expected_extras, "Distribution extra metadata mismatch")
+
+
+def _require(condition, message):
+    if not condition:
+        raise AssertionError(message)
 
 
 def _check_release(directory: Path, version: str, extract_dir: Path) -> Path:
-    names = {
-        f"scopes-tool-{version}-windows-x64.zip",
-        f"scopes_tool-{version}-py3-none-any.whl",
-        f"scopes_tool-{version}.tar.gz",
-    }
-    if {path.name for path in directory.iterdir()} != names | {"checksums.txt"}:
-        raise AssertionError("Release must contain exactly ZIP, wheel, sdist, and checksums.txt")
-    if any(not path.is_file() or not path.stat().st_size for path in directory.iterdir()):
-        raise AssertionError("Release artifacts must be non-empty files")
-    entries = {}
-    for line in (directory / "checksums.txt").read_text(encoding="utf-8").splitlines():
-        match = re.fullmatch(r"([0-9a-fA-F]{64})  (.+)", line)
-        if not match or match[2] in entries:
-            raise AssertionError("Malformed or duplicate checksum entry")
-        entries[match[2]] = match[1].lower()
-    if set(entries) != names:
-        raise AssertionError("Checksum entries must cover exactly the three distributables")
-    for name, expected in entries.items():
-        digest = hashlib.sha256()
-        with (directory / name).open("rb") as artifact:
-            for block in iter(lambda: artifact.read(1024 * 1024), b""):
-                digest.update(block)
-        if digest.hexdigest() != expected:
-            raise AssertionError(f"SHA-256 mismatch: {name}")
-    _check_distributions(directory, version)
+    verify_assets(directory, version)
+    check_distribution_metadata(directory, version)
     extract_dir = extract_dir.resolve()
     extract_dir.relative_to((ROOT / ".tmp_tests").resolve())
-    # A new directory prevents stale files from satisfying layout checks.
-    extract_dir.mkdir(parents=True, exist_ok=False)
-    root = f"scopes-tool-{version}"
-    with zipfile.ZipFile(directory / f"{root}-windows-x64.zip") as archive:
-        for member in archive.infolist():
-            parts = member.filename.replace("\\", "/").split("/")
-            if parts[0] != root or any(part in ("..", ".") or ":" in part for part in parts):
-                raise AssertionError("Windows ZIP must contain a single versioned application root")
-            if (member.external_attr >> 16) & 0o170000 == 0o120000:
-                raise AssertionError("Windows ZIP cannot contain symbolic links")
-        archive.extractall(extract_dir)
-    target = extract_dir / root
+    extract_dir.parent.mkdir(parents=True, exist_ok=True)
+    target = extract_windows_zip(directory / release_names(version)[0], extract_dir, version)
     _check_desktop(target)
     metadata_path = next((target / "_internal").glob("scopes_tool-*.dist-info/METADATA"))
     metadata = BytesParser().parsebytes(metadata_path.read_bytes())
@@ -196,6 +214,137 @@ print(json.dumps(str(files('scopes_tool_cli').joinpath('help'))))
     _require_file(python.parent, "scopes-tool-webui-launcher.exe")
 
 
+@contextmanager
+def process_events(args, work, label, env):
+    events = queue.Queue()
+    with (work / f"{label}.stderr.txt").open("w", encoding="utf-8") as stderr:
+        process = subprocess.Popen(
+            [str(arg) for arg in args], cwd=work, env=env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr,
+            text=True, encoding="utf-8", errors="replace",
+        )
+
+        def reader():
+            with (work / f"{label}.stdout.txt").open("w", encoding="utf-8") as log:
+                for line in process.stdout:
+                    log.write(line)
+                    log.flush()
+                    events.put(line)
+            events.put(None)
+
+        thread = threading.Thread(target=reader, daemon=True)
+        thread.start()
+
+        def event(name, timeout=30):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                try:
+                    line = events.get(timeout=max(0.01, deadline - time.monotonic()))
+                except queue.Empty:
+                    break
+                if line is None:
+                    break
+                payload = json.loads(line)
+                if payload.get("event") == name:
+                    return payload
+                if payload.get("event") in {"error", "shutdown_incomplete"}:
+                    raise RuntimeError(f"{label} reported an error")
+            raise RuntimeError(f"{label} did not emit {name}")
+
+        try:
+            yield process, event
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+            thread.join(timeout=5)
+            process.stdin.close()
+            process.stdout.close()
+
+
+def local_url(url):
+    parsed = urllib.parse.urlsplit(url)
+    _require(parsed.scheme == "http" and parsed.hostname == "127.0.0.1"
+            and parsed.port and not parsed.username and not parsed.password,
+            "Expected a loopback HTTP URL")
+    return url
+
+
+def request(url, payload=None, *, raw=False):
+    body = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(
+        local_url(url), data=body,
+        headers={"Content-Type": "application/json"} if body is not None else {},
+    )
+    # No ambient HTTP proxy or redirects for local subprocess control.
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    with opener.open(req, timeout=5) as response:
+        data = response.read()
+        return data if raw else json.loads(data)
+
+
+def smoke_runtime(bundle: Path, work: Path, version: str) -> None:
+    work.mkdir(parents=True, exist_ok=False)
+    cli = str(bundle / "scopes-tool.exe")
+    output = work / "擷取 data"
+    payload = json.loads(_run(cli, "acquisition-check", "--simulate", "--json",
+                              "--model", "keysight-dsox4024a", "--output-dir", str(output)))
+    _require(payload.get("ok") is True and payload.get("mode") == "simulate"
+             and payload["result"]["status"] == "completed", "Packaged acquisition failed")
+    report_path = Path(payload["result"]["report_path"])
+    _require(report_path.is_file() and report_path.resolve().is_relative_to(output.resolve()),
+             "Missing packaged simulator report")
+    _require(report_path.stat().st_size > 0, "Empty simulator output")
+    env = {**os.environ, "PYTHONUTF8": "1"}
+    with process_events([cli, "worker", "--simulate", "--model", "keysight-dsox4024a",
+                         "--host", "127.0.0.1", "--port", "0", "--format", "jsonl"],
+                        work, "worker", env) as (process, event):
+        ready = event("ready")
+        run_id = ready["run_id"]
+        _require(ready.get("schema_version") == 3 and run_id, "Worker ready contract")
+        status = request(ready["status_url"])
+        _require(status.get("run_id") == run_id and status.get("worker_state") == "running",
+                 "Worker status correlation")
+        accepted = request(ready["command_url"], {"schema_version": 3, "command": "identify",
+                                                   "arguments": {}, "job_id": "release-smoke"})
+        _require(accepted.get("status") == "accepted" and accepted.get("run_id") == run_id,
+                 "Worker command was not accepted")
+        finished = event("job_finished")
+        _require(finished.get("run_id") == run_id and finished.get("ok") is True
+                 and finished.get("worker_job_id") == accepted["worker_job_id"]
+                 and finished.get("state") == "succeeded", "Worker job failed")
+        stopped = request(ready["stop_url"], {"schema_version": 3})
+        _require(stopped.get("status") == "accepted", "Worker stop failed")
+        summary = event("summary")
+        _require(summary.get("ok") is True and summary.get("run_id") == run_id
+                 and process.wait(timeout=30) == 0, "Worker shutdown failed")
+    with process_events([bundle / "scopes-tool-webui-host.exe"], work, "host", env) as (process, event):
+        url = local_url(event("ready")["url"]).rstrip("/")
+        health = request(url + "/api/health")
+        _require(health == {"status": "ok", "package": "scopes-tool-webui", "version": version},
+                 "Desktop Host health mismatch")
+        _require(bool(request(url + "/", raw=True)) and bool(request(url + "/static/app.js", raw=True)),
+                 "Desktop Host static resources")
+        _require(bool(request(url + "/api/commands")), "Desktop Host command catalog")
+        process.stdin.write('{"command":"shutdown"}\n')
+        process.stdin.flush()
+        _require(process.wait(timeout=30) == 0, "Desktop Host shutdown failed")
+    # The Launcher is a GUI executable without a console or a self-test entry.
+    # Its existing version option exits without opening the GUI.
+    _run(str(bundle / "scopes-tool-webui-launcher.exe"), "--version")
+    moved = work / "released data"
+    output.rename(moved)
+    moved.rename(output)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -205,6 +354,7 @@ def main() -> int:
     parser.add_argument("--expected-version")
     parser.add_argument("--extract-dir", type=Path)
     parser.add_argument("--layout-only", action="store_true")
+    parser.add_argument("--full-runtime", action="store_true")
     args = parser.parse_args()
     if sys.platform != "win32":
         parser.error("real Windows packaging smoke requires Windows")
@@ -221,15 +371,18 @@ def main() -> int:
             if not args.layout_only:
                 _smoke_cli(str(target / "scopes-tool.exe"), target / "_internal/scopes_tool_cli/help",
                            args.expected_version)
+                if args.full_runtime:
+                    smoke_runtime(target, args.extract_dir.parent / "runtime", args.expected_version)
         print("Release packaging smoke passed (no hardware)")
         return 0
 
     bundle = ROOT / "dist" / "scopes-tool"
-    _check_bundle_contents(bundle)
     target = bundle
     if args.mode == "desktop":
         target = ROOT / "dist" / "desktop" / "win-unpacked"
         _check_desktop(target)
+    else:
+        _check_bundle_contents(target)
     if not args.layout_only:
         version = re.search(r'^version = "([^"]+)"',
                             (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.MULTILINE)[1]

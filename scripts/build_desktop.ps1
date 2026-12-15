@@ -1,18 +1,21 @@
+param([string]$SourceRoot)
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
-$DesktopRoot = Join-Path $RepoRoot "desktop"
-$SharedBundle = Join-Path $RepoRoot "dist\scopes-tool"
-$DesktopDist = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "dist\desktop"))
+$SourceRoot = if ($SourceRoot) { (Resolve-Path -LiteralPath $SourceRoot).Path } else { $RepoRoot }
+$DesktopRoot = Join-Path $SourceRoot "desktop"
+$SharedBundle = Join-Path $SourceRoot "dist\scopes-tool"
+$DesktopDist = [System.IO.Path]::GetFullPath((Join-Path $SourceRoot "dist\desktop"))
 $DesktopDirectory = Join-Path $DesktopDist "win-unpacked"
 
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build_windows_bundle.ps1")
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build_windows_bundle.ps1") -SourceRoot $SourceRoot
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$RepoPrefix = $RepoRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+$RepoPrefix = $SourceRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
 if (-not $DesktopDist.StartsWith($RepoPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw "Desktop build path must stay under the repository: $DesktopDist"
 }
@@ -58,7 +61,7 @@ if ($PythonLibraries.Count -eq 0 -or @($PythonLibraries | Where-Object { $_.Dire
 if (@(Get-ChildItem -LiteralPath $DesktopDist -Filter "*portable*.exe" -File -Recurse).Count -ne 0) {
     throw "Desktop directory build must not produce a portable executable."
 }
-foreach ($asset in Get-ChildItem -LiteralPath (Join-Path $RepoRoot "src\scopes_tool_webui\static") -File) {
+foreach ($asset in Get-ChildItem -LiteralPath (Join-Path $SourceRoot "src\scopes_tool_webui\static") -File) {
     if (-not (Test-Path -LiteralPath (Join-Path $InternalRoot "scopes_tool_webui\static\$($asset.Name)") -PathType Leaf)) {
         throw "Missing WebUI static asset: $($asset.Name)"
     }
