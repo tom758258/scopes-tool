@@ -340,19 +340,19 @@ explained in Jobs, results, and stopping below.</p>
 <td>Set voltage per division or full acquisition range where supported.</td>
 </tr>
 <tr>
-<td>Vertical Offset</td>
+<td>Channel Offset</td>
 <td>Adjust the channel's vertical voltage offset. Read first to use the division shortcuts based on the current scale.</td>
 </tr>
 <tr>
-<td>Coupling, Probe, Bandwidth limit</td>
+<td>Channel coupling, Channel probe ratio, Channel bandwidth limit</td>
 <td>Choose AC/DC coupling, probe attenuation and bandwidth limiting as supported. Match the actual probe and signal.</td>
 </tr>
 <tr>
-<td>Impedance, Invert, Units, Vernier, Probe skew, Label</td>
+<td>Channel impedance, Channel invert, Channel units, Channel vernier, Channel probe skew, Channel label</td>
 <td>Adjust additional supported channel settings; confirm safe input impedance before applying.</td>
 </tr>
 <tr>
-<td>Channel summary</td>
+<td>Read Channel Information</td>
 <td>Read the available settings for a selected channel.</td>
 </tr>
 <tr>
@@ -360,7 +360,7 @@ explained in Jobs, results, and stopping below.</p>
 <td>Adjust seconds per division.</td>
 </tr>
 <tr>
-<td>Time Offset</td>
+<td>Timebase position</td>
 <td>Shift horizontal position; read first to use division shortcuts based on current time/div.</td>
 </tr>
 <tr>
@@ -370,7 +370,7 @@ explained in Jobs, results, and stopping below.</p>
 </tbody>
 </table>
 <p>Choose the channel or timebase command, read the existing values, edit only
-the intended fields, Apply, then check the readback. TBS2074 Time Offset
+the intended fields, Apply, then check the readback. TBS2074 Timebase position
 requires Horizontal Delay Mode already ON; Scopes Tool does not switch it
 automatically. Tektronix does not expose the normalized full-range or
 timebase-reference settings. Use Supported Models for exact limits.</p>
@@ -410,7 +410,7 @@ every display setting is offered on every model.</p>
 </tr>
 <tr>
 <td>Advanced Measurement Statistics</td>
-<td>On supported 3000X/4000X models, read the settings, configure statistics display, Infinite or a maximum count of 2–2000, or relative standard deviation where offered. Apply, then use Read Statistics to read accumulated instrument statistics; Reset clears the accumulated statistics.</td>
+<td>On supported 3000X/4000X models, read the settings, configure statistics display, Infinite or a maximum count of 2–2000, or relative standard deviation where offered. Apply, then use Read statistics to read accumulated instrument statistics; Reset Statistics clears the accumulated statistics.</td>
 </tr>
 </tbody>
 </table>
@@ -438,8 +438,7 @@ Exact items and limits are listed in Supported Models.</p>
   instead of settings for the selected family. These use ordinary parameter
   forms, not a separate waveform analysis application.</li>
 <li>Reference waveform: select a supported reference slot and source, then use
-  Save and Display to save, display and read back the reference. Read Reference
-  State inspects the selected slot; Clear is separate. Reference Waveform Display
+  Save and display to save, display and read back the reference. Read reference state inspects the selected slot; Clear is separate. Reference waveform display
   controls visibility of slots 1 and 2 where supported. Reference labels edits
   the selected label; its label-visibility setting is global to the instrument,
   not just that reference. TDS2024B and TBS1052B do not expose Reference Memory.</li>
@@ -483,13 +482,13 @@ enable search or change decode mode. Switching Search commands or Bus
 discards unapplied edits; navigation alone does not query the instrument.</p>
 <h3 id="segmented-memory">Segmented Memory</h3>
 <p>Read the current segmented-memory state. Where supported, set the segment
-count and Enter or Apply to select segmented mode. Select a segment to inspect
+count and use Enter Segmented or Apply Count to select segmented mode. Select a segment to inspect
 its state and available time tag. Segmented capture uses the configured
 segment count in Live/Simulate, and starts and waits for its own acquisition.
 Choose channels, points and format and start the capture. Dry-run instead
-uses a planning count. Use Exit to return from segmented memory when finished;
+uses a planning count. Use Exit Segmented to return from segmented memory when finished;
 do not assume capture or cancellation automatically exits the mode.</p>
-<p>Setup Recall and arbitrary SCPI are not exposed in the Command Browser.</p>
+<p>Recall Setup and arbitrary SCPI are not exposed in the Command Browser.</p>
 <h2 id="output-folders-and-saved-data">Output folders and saved data</h2>
 <p>Set the shared <strong>PC output folder</strong> in Basic Controls. Blank means <code>data</code>.
 <strong>Select Folder</strong> uses the Windows folder picker; cancelling leaves the value
@@ -499,11 +498,11 @@ captured with each submitted job.</p>
 <p>Screenshot and waveform capture write host files under this root.</p>
 <ul>
 <li>Workflows use their own subdirectories.</li>
-<li>Serial Lister Export requires a filename and will not overwrite an existing file.</li>
+<li>Export Serial Lister requires a filename and will not overwrite an existing file.</li>
 <li>Output failures are reported instead of silently using another folder.</li>
 <li>Jobs without host artifacts do not create or validate the folder; Dry-run only plans paths.</li>
 </ul>
-<p>Save Image, Save Waveform, and Save Setup use instrument-side storage.</p>
+<p>Save image, Save waveform, and Save Setup use instrument-side storage.</p>
 <ul>
 <li>They do not create PC downloads and do not inherit the PC output folder.</li>
 <li>Image and waveform saves need explicit per-save filenames; setup saves use a slot or instrument-side
@@ -523,7 +522,7 @@ it does not start a new triggered acquisition or enable hidden channels.
 Review the actual versus requested points and file count in the result,
 then use Open Folder to inspect the PC files.</p>
 <h3 id="save-to-instrument-storage">Save to instrument storage</h3>
-<p>In Save / Export select Save Image, Save Waveform or Save Setup. Read the
+<p>In Save / Export select Save image, Save waveform or Save Setup. Read the
 available save settings, apply only needed settings, enter the explicit
 destination and review the preview before saving. Image and waveform use
 an instrument-side path and separate filename; extensions are not added
@@ -635,7 +634,7 @@ document; the sequence editor validates the document before execution.</p>
 <p>Sequence allows 1–255 steps, 1–255 loops, at most 65,025 step executions and
 at most 10 combined capture/screenshot steps per loop. The action choices
 depend on model capability. Save results to files is enabled by default;
-it cannot be disabled when capture or screenshot steps are present. Run
+it cannot be disabled when capture or screenshot steps are present. Execute
 submits the whole sequence as one job; review step progress and Result Detail.
 Use Dry-run to validate a plan without hardware. Sequence cannot execute
 arbitrary SCPI or automatically roll back all settings.</p>
@@ -648,7 +647,7 @@ arbitrary SCPI or automatically roll back all settings.</p>
 <li>Use Result Detail for complete structured payloads and raw diagnostics; use Open Folder to view files.
   The UI does not add artifact download links.</li>
 </ul>
-<p>Cancel removes queued jobs immediately.</p>
+<p>Cancel job removes queued jobs immediately.</p>
 <ul>
 <li>Running jobs accept a cooperative stop request and remain running until Core execution and cleanup
   finish.</li>
