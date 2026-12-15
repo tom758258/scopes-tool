@@ -236,7 +236,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-accept
 驗收檢查實際鎖定環境、工具及版本，從同一份追蹤來源快照建置一次 Wheel、Sdist 及 Desktop；檢查 ZIP 內容、Metadata 及 Checksum，再於各自鎖定的隔離環境安裝 Wheel／Sdist，不重新解析依賴。
 確認 Import、CLI Help、雙語離線 Help、模擬、封裝 Worker／Host Loopback 生命週期、Launcher 版本入口、中文路徑、無硬體 CLI Preflight 及 HEAD／工作樹未改變。
 
-- 步驟結果、測試嘗試來源與失敗類別、Exit Code、耗時與命令輸出記錄於 `.tmp_tests/release_acceptance/`。
+- 步驟結果、測試嘗試來源與失敗類別、Exit Code、耗時與命令輸出記錄於 `.tmp_tests/release_acceptance/`。封裝 CLI、Worker、Host、Launcher 結果分別記錄，後續失敗仍保留已完成的檢查。
 - `-OutputRoot` 必須位於 `.tmp_tests/`， 中間產物隔離於 Release 建置快照；不會存取實機、提交、建立 Tag 或發布。
 
 條件式打包 CI 每個 Job 只建置一次 Desktop 或 Release，並執行已封裝 CLI Smoke；

@@ -15,7 +15,9 @@ import time
 import zipfile
 from pathlib import Path
 
-from ci_packaging_smoke import _check_desktop, check_distribution_metadata, project
+from ci_packaging_smoke import (
+    RUNTIME_STEPS, _check_desktop, check_distribution_metadata, project, runtime_results,
+)
 from release_artifacts import (
     create_windows_zip, linked, release_names,
     verify_assets, write_checksums,
@@ -241,6 +243,11 @@ def summarize(report):
              "| --- | --- | --- | --- | --- |"]
     lines.extend(f"| {s['name']} | {s['result']} | {s['exit_code']} | {s['duration_ms']} | {s['error']} |"
                  for s in report["steps"])
+    lines.extend(["", "## Packaged runtime smoke", "",
+                  "| Check | Result | Exit code | Duration ms | Failure |",
+                  "| --- | --- | --- | --- | --- |"])
+    lines.extend(f"| {s['name']} | {s['result']} | {s['exit_code']} | {s['duration_ms']} | {s['error']} |"
+                 for s in report["runtime_steps"])
     lines.extend(["", "## Accepted artifact SHA-256"])
     lines.extend(f"- {name}: {digest}" for name, digest in (report["artifact_hashes"] or {}).items())
     return "\n".join(lines) + "\n"
@@ -252,6 +259,12 @@ def write_report(work, report):
         (directory / "summary.md").write_text(summarize(value), encoding="utf-8")
 
     write(work, report)
+    shareable = work / "shareable"
+    shareable.mkdir()
+    write(shareable, shareable_report(report))
+
+
+def shareable_report(report):
     # Keep the existing allowlisted shareable projection. No raw logs, argv,
     # arbitrary error text, local environment or absolute paths are uploaded.
     safe = {key: report[key] for key in (
@@ -269,13 +282,16 @@ def write_report(work, report):
             "source", "profile", "status", "commit_sha", "hardware_touched", "reused",
             "repository", "run_id", "run_attempt", "job_id", "environment_digest",
         ) if key in report["test_evidence"]}
-    safe["steps"] = [dict(item, error="See local report." if item["result"] == "FAIL" else None)
-                     for item in report["steps"]]
+    for field in ("steps", "runtime_steps"):
+        safe[field] = [
+            dict(name=item["name"], result=item["result"], exit_code=item["exit_code"],
+                 duration_ms=item["duration_ms"],
+                 error="See local report." if item["result"] == "FAIL" else None)
+            for item in report[field]
+        ]
     safe["commands"] = [{key: item[key] for key in ("name", "exit_code", "duration_ms", "success")}
                         for item in report["commands"]]
-    shareable = work / "shareable"
-    shareable.mkdir()
-    write(shareable, safe)
+    return safe
 
 
 def acceptance(output_root, mode):
@@ -290,6 +306,7 @@ def acceptance(output_root, mode):
         "source_commit": None, "final_source_commit": None, "project_version": None,
         "hardware_touched": False, "test_mode": mode, "test_evidence": None, "test_attempt": None,
         "duration_ms": 0, "artifact_hashes": None, "commands": invoke.commands,
+        "runtime_steps": runtime_results(),
         "steps": [{"name": name, "result": "NOT RUN", "exit_code": None,
                    "duration_ms": 0, "error": None} for name in STEPS],
     }
@@ -377,9 +394,20 @@ def acceptance(output_root, mode):
 
     def layout():
         report["artifact_hashes"] = verify_assets(directory, version)
-        invoke("release-smoke", sys.executable, ROOT / "scripts/ci_packaging_smoke.py",
-               "--release-dir", directory, "--expected-version", version,
-               "--extract-dir", work / "Windows 封裝測試", "--full-runtime", cwd=work)
+        try:
+            invoke("release-smoke", sys.executable, ROOT / "scripts/ci_packaging_smoke.py",
+                   "--release-dir", directory, "--expected-version", version,
+                   "--extract-dir", work / "Windows 封裝測試", "--full-runtime", cwd=work)
+        finally:
+            # Retain completed subchecks even when the child exits nonzero.
+            try:
+                results = json.loads((work / "runtime/results.json").read_text(encoding="utf-8"))
+                if valid_steps(results, RUNTIME_STEPS):
+                    report["runtime_steps"] = results
+            except (OSError, ValueError, TypeError):
+                pass
+        require(passed_steps(report["runtime_steps"], RUNTIME_STEPS),
+                "Missing or incomplete packaged runtime results")
         invoke("export-locked-runtime", "uv", "export", "--locked", "--extra", "all",
                "--no-dev", "--no-emit-project", "--format", "requirements-txt",
                "--output-file", work / "requirements.txt")
@@ -416,6 +444,37 @@ def acceptance(output_root, mode):
     require(report["ok"], "Release acceptance failed")
 
 
+def nonnegative_integer(value):
+    return type(value) is int and value >= 0
+
+
+def valid_steps(items, names):
+    if not isinstance(items, list) or len(items) != len(names):
+        return False
+    for item, name in zip(items, names, strict=True):
+        if (not isinstance(item, dict) or item.get("name") != name
+                or not nonnegative_integer(item.get("duration_ms"))
+                or not {"result", "exit_code", "error"} <= item.keys()):
+            return False
+        result, code, error = item["result"], item["exit_code"], item["error"]
+        if result == "PASS":
+            if type(code) is not int or code != 0 or error is not None:
+                return False
+        elif result == "FAIL":
+            if type(code) is not int or code == 0 or not isinstance(error, str) or not error:
+                return False
+        elif result == "NOT RUN":
+            if code is not None or error is not None or item["duration_ms"] != 0:
+                return False
+        else:
+            return False
+    return True
+
+
+def passed_steps(items, names):
+    return valid_steps(items, names) and all(item["result"] == "PASS" for item in items)
+
+
 def validate_report(report, version, commit, mode, *, actions=False, repository=None):
     require(type(report.get("schema_version")) is int and report["schema_version"] == 1
             and report.get("ok") is True and report.get("hardware_touched") is False
@@ -424,10 +483,17 @@ def validate_report(report, version, commit, mode, *, actions=False, repository=
                 "source_commit": commit, "final_source_commit": commit,
                 "project_version": version, "test_mode": mode,
             }.items()), "Acceptance report does not match this release")
-    require([(item["name"], item["result"], item["exit_code"]) for item in report["steps"]]
-            == [(name, "PASS", 0) for name in STEPS]
-            and all(type(item["exit_code"]) is int for item in report["steps"]),
-            "All acceptance steps must pass")
+    require(passed_steps(report.get("steps"), STEPS), "All acceptance steps must pass")
+    require(passed_steps(report.get("runtime_steps"), RUNTIME_STEPS),
+            "All packaged runtime checks must pass")
+    commands = report.get("commands")
+    require(nonnegative_integer(report.get("duration_ms"))
+            and isinstance(commands, list) and bool(commands)
+            and all(isinstance(item, dict) and isinstance(item.get("name"), str)
+                    and bool(item["name"]) and item.get("success") is True
+                    and type(item.get("exit_code")) is int and item["exit_code"] == 0
+                    and nonnegative_integer(item.get("duration_ms")) for item in commands),
+            "Missing or invalid acceptance diagnostics")
     evidence = report["test_evidence"]
     require(valid_evidence(evidence, commit, mode, repository=repository, actions=actions),
             "Invalid release test evidence")
@@ -460,31 +526,51 @@ def stage(output_root, destination, version, commit, mode):
     report_path = output_path(reports[0], TMP)
     require(git("rev-parse", "HEAD") == commit, "Checkout commit mismatch")
     source = output_path(report_path.parent / "release" / version, TMP)
-    hashes = verify_accepted(source, report_path, version, commit, mode)
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    shared_path = output_path(report_path.parent / "shareable/report.json", TMP)
+    shared = json.loads(shared_path.read_text(encoding="utf-8"))
+    context = dict(actions=os.environ.get("GITHUB_ACTIONS") == "true",
+                   repository=os.environ.get("GITHUB_REPOSITORY"))
+    hashes = validate_report(report, version, commit, mode, **context)
+    require(shared == shareable_report(report), "Shareable report differs from original acceptance report")
+    validate_report(shared, version, commit, mode, **context)
+    verify_assets(source, version, accepted_hashes=hashes)
     destination = output_path(destination)
     destination.mkdir(parents=True, exist_ok=False)
     for name in release_names(version):
         shutil.copy2(source / name, destination / name)
     verify_assets(destination, version, accepted_hashes=hashes)
-    verify_accepted(destination, report_path.parent / "shareable/report.json",
-                    version, commit, mode)
 
 
 def stage_build(mode, destination, version):
     destination = output_path(destination)
-    destination.mkdir(parents=True, exist_ok=False)
     if mode == "release":
         source = output_path(ROOT / "release" / version)
         hashes = verify_assets(source, version)
+        destination.mkdir(parents=True, exist_ok=False)
         for name in release_names(version):
             shutil.copy2(source / name, destination / name)
         verify_assets(destination, version, accepted_hashes=hashes)
     else:
-        source = ROOT / ("dist/scopes-tool" if mode == "bundle" else "dist/desktop/win-unpacked")
+        source = output_path(ROOT / ("dist/scopes-tool" if mode == "bundle" else "dist/desktop/win-unpacked"))
+        require(source.is_dir(), "Missing Windows build output")
+
+        def entries(directory):
+            for path in sorted(directory.iterdir()):
+                require(not linked(path) and path.resolve().is_relative_to(source.resolve()),
+                        "Linked Windows build output is not allowed")
+                require(path.is_dir() or path.is_file(), "Unexpected Windows build output")
+                yield path
+                if path.is_dir():
+                    yield from entries(path)
+
+        paths = list(entries(source))
+        require(any(path.is_file() for path in paths), "Empty Windows build output")
+        destination.mkdir(parents=True, exist_ok=False)
         with zipfile.ZipFile(destination / f"scopes-tool-{mode}-windows-x64.zip", "x",
                              compression=zipfile.ZIP_DEFLATED) as archive:
             archive.write(source, "scopes-tool")
-            for path in sorted(source.rglob("*")):
+            for path in paths:
                 archive.write(path, f"scopes-tool/{path.relative_to(source).as_posix()}")
 
 

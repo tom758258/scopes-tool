@@ -103,7 +103,9 @@ examples, and internal structure require a clear maintenance benefit.
   smoke before uploading; Release mode checks distributions, checksums, and the
   extracted Desktop/CLI. The fourth mode, `release-acceptance`, runs the full
   ten-step acceptance once and verifies its test evidence, report, commit, version, and
-  no-hardware result before staging assets from that same run. Auto reuses
+  no-hardware result before staging assets from that same run. Staging checks the
+  shareable report against the original report's allowlisted projection.
+  Runtime subchecks retain their own outcomes even when a later check fails. Auto reuses
   successful exact-SHA main-push Tests CI only with a completed **Full release test
   evidence** step in **Release Acceptance validation**. Missing, pending,
   cancelled, skipped, or unavailable evidence falls back to full local tests on the

@@ -230,13 +230,19 @@ def _report(hashes, mode="Auto"):
                 test_attempt=dict(source="local", status="passed", failure_kind=None,
                                   fallback=False), artifact_hashes=hashes,
                 steps=[dict(name=name, result="PASS", exit_code=0, duration_ms=1, error=None)
-                       for name in release.STEPS], commands=[], duration_ms=10)
+                       for name in release.STEPS],
+                runtime_steps=[dict(name=name, result="PASS", exit_code=0, duration_ms=1, error=None)
+                               for name in smoke.RUNTIME_STEPS],
+                commands=[dict(name="test-evidence", exit_code=0, duration_ms=1, success=True)],
+                duration_ms=10)
 
 
 @pytest.mark.parametrize("fault", [
     "ok", "hardware", "commit", "version", "mode", "failed-step", "missing-step",
     "reordered", "bool-exit", "float-exit", "evidence-commit", "evidence-profile",
     "evidence-digest", "attempt-source", "attempt-fallback", "attempt-failed", "missing-hash",
+    "missing-duration", "missing-commands", "missing-step-time", "missing-step-error",
+    "runtime-not-run", "missing-runtime",
 ])
 def test_report_gate_rejects_inconsistent_acceptance(fault):
     hashes = dict.fromkeys(assets.release_names(VERSION), "a" * 64)
@@ -263,6 +269,18 @@ def test_report_gate_rejects_inconsistent_acceptance(fault):
                       "attempt-fallback": ("fallback", True),
                       "attempt-failed": ("status", "failed")}[fault]
         report["test_attempt"][key] = value
+    elif fault == "missing-duration":
+        report.pop("duration_ms")
+    elif fault == "missing-commands":
+        report.pop("commands")
+    elif fault == "missing-step-time":
+        report["steps"][0].pop("duration_ms")
+    elif fault == "missing-step-error":
+        report["steps"][0].pop("error")
+    elif fault == "runtime-not-run":
+        report["runtime_steps"][-1] = smoke.runtime_results()[-1]
+    elif fault == "missing-runtime":
+        report.pop("runtime_steps")
     else:
         hashes.pop("checksums.txt")
     with pytest.raises(RuntimeError):
@@ -287,9 +305,59 @@ def test_stage_binds_original_report_and_all_four_files(repo, monkeypatch, mode)
         release.verify_accepted(staged, run / "shareable/report.json", VERSION, COMMIT, mode)
 
 
+def test_stage_rejects_different_valid_shareable_evidence(repo, monkeypatch):
+    run = repo / ".tmp_tests/acceptance/run-1"
+    hashes = _release(run / "release" / VERSION, repo)
+    report = _report(hashes)
+    report["test_attempt"]["fallback"] = True
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/scopes-tool")
+    release.write_report(run, report)
+    shared_path = run / "shareable/report.json"
+    shared = json.loads(shared_path.read_text())
+    shared["test_evidence"] = dict(commit_sha=COMMIT, source="github",
+                                   profile="github-tests-v2", status="passed",
+                                   hardware_touched=False, reused=True,
+                                   repository="owner/scopes-tool", run_id=1, run_attempt=1, job_id=2)
+    shared["test_attempt"].update(source="github", fallback=False)
+    shared_path.write_text(json.dumps(shared))
+    assert release.validate_report(shared, VERSION, COMMIT, "Auto",
+                                   actions=True, repository="owner/scopes-tool") == hashes
+    monkeypatch.setattr(release, "git", lambda *_: COMMIT)
+    destination = repo / ".tmp_tests/staged"
+    with pytest.raises(RuntimeError, match="Shareable report differs"):
+        release.stage(run.parent, destination, VERSION, COMMIT, "Auto")
+    assert not destination.exists()
+
+
+def test_packaged_runtime_retains_cli_pass_when_worker_fails(repo, monkeypatch):
+    bundle = repo / "bundle"
+    work = repo / ".tmp_tests/runtime"
+    monkeypatch.setattr(smoke, "_smoke_cli", lambda *_: None)
+
+    def acquisition(*args):
+        output = Path(args[args.index("--output-dir") + 1])
+        output.mkdir()
+        report = output / "report.json"
+        report.write_text("{}")
+        return json.dumps(dict(ok=True, mode="simulate",
+                               result=dict(status="completed", report_path=str(report))))
+
+    def worker_failure(*_):
+        raise RuntimeError("worker failed")
+
+    monkeypatch.setattr(smoke, "_run", acquisition)
+    monkeypatch.setattr(smoke, "process_events", worker_failure)
+    with pytest.raises(RuntimeError, match="worker failed"):
+        smoke.smoke_runtime(bundle, work, VERSION)
+    results = json.loads((work / "results.json").read_text())
+    assert [item["result"] for item in results] == ["PASS", "FAIL", "NOT RUN", "NOT RUN"]
+    assert release.valid_steps(results, smoke.RUNTIME_STEPS)
+
+
 @pytest.mark.parametrize("fault", ["", "git-source", "required-tools", "tests", "build-release",
-                                  "release-layout", "wheel-install", "sdist-install", "preflight",
-                                  "source-unchanged"])
+                                  "release-layout", "runtime-failure", "missing-runtime-results",
+                                  "wheel-install", "sdist-install", "preflight", "source-unchanged"])
 def test_acceptance_records_gates_and_preserves_shareable_privacy(repo, monkeypatch, fault):
     monkeypatch.setattr(release, "windows", lambda: None)
     monkeypatch.setattr(sys, "prefix", str(repo / ".venv"))
@@ -311,7 +379,16 @@ def test_acceptance_records_gates_and_preserves_shareable_privacy(repo, monkeypa
             step = {"git-version": "required-tools", "test-evidence": "tests",
                     "release-smoke": "release-layout", "wheel_venv": "wheel-install",
                     "sdist_venv": "sdist-install", "preflight": "preflight"}.get(name)
-            failed = fault and fault == step
+            failed = bool(fault and (fault == step
+                          or (fault == "runtime-failure" and name == "release-smoke")))
+            if (name == "release-smoke" and fault != "missing-runtime-results"
+                    and (not failed or fault == "runtime-failure")):
+                results = _report({})["runtime_steps"]
+                if failed:
+                    results[1].update(result="FAIL", exit_code=1, error="private fixture path")
+                    results[2:] = smoke.runtime_results()[2:]
+                (self.work / "runtime").mkdir()
+                (self.work / "runtime/results.json").write_text(json.dumps(results))
             self.commands.append(dict(name=name, exit_code=1 if failed else 0,
                                       success=not failed, duration_ms=1,
                                       arguments=["private fixture path"]))
@@ -346,15 +423,95 @@ def test_acceptance_records_gates_and_preserves_shareable_privacy(repo, monkeypa
     assert report["ok"] is (not fault)
     expected = ["PASS"] * len(release.STEPS)
     if fault:
-        index = release.STEPS.index(fault)
+        failed_step = "release-layout" if fault in ("runtime-failure", "missing-runtime-results") else fault
+        index = release.STEPS.index(failed_step)
         expected[index:] = ["FAIL"] + ["NOT RUN"] * (len(expected) - index - 1)
     assert [step["result"] for step in report["steps"]] == expected
+    if fault == "runtime-failure":
+        assert [item["result"] for item in report["runtime_steps"]] == [
+            "PASS", "FAIL", "NOT RUN", "NOT RUN"
+        ]
+        shared = json.loads(safe)
+        assert shared["runtime_steps"][0]["result"] == "PASS"
+        assert shared["runtime_steps"][1]["error"] == "See local report."
+    elif fault == "missing-runtime-results":
+        assert report["runtime_steps"] == smoke.runtime_results()
+    elif not fault:
+        assert release.validate_report(report, VERSION, COMMIT, "Auto") == report["artifact_hashes"]
 
 
-@pytest.mark.parametrize("value", ["../outside", ".", ".git/output", ".venv/output"])
-def test_release_output_rejects_unsafe_paths(repo, value):
+@pytest.mark.parametrize("release_root", ["release", ".tmp_tests/releases", ".github/releases",
+                                          "artifacts/releases"])
+def test_release_build_preserves_existing_version(repo, monkeypatch, release_root):
+    fixture = repo / ".tmp_tests/fixture"
+    _release(fixture, repo)
+    monkeypatch.setattr(release, "windows", lambda: None)
+
+    def snapshot(destination):
+        shutil.copy2(repo / "pyproject.toml", destination)
+        shutil.copytree(repo / "desktop", destination / "desktop")
+
+    monkeypatch.setattr(release, "snapshot", snapshot)
+    calls = []
+
+    def invoke(name, *args):
+        calls.append(name)
+        if name == "build_distributions":
+            destination = Path(args[-1])
+            for filename in assets.release_names(VERSION)[1:3]:
+                shutil.copy2(fixture / filename, destination)
+        elif name == "build_desktop":
+            _bundle(Path(args[-1]) / "dist/desktop/win-unpacked", repo)
+
+    directory = release.build(Path(release_root), invoke=invoke)
+    original = assets.verify_assets(directory, VERSION)
+    assert directory == repo / release_root / VERSION
+    assert calls == ["build_distributions", "build_desktop"]
+    with pytest.raises(FileExistsError):
+        release.build(Path(release_root), invoke=invoke)
+    assert calls == ["build_distributions", "build_desktop"]
+    assert assets.verify_assets(directory, VERSION) == original
+
+
+@pytest.mark.parametrize("fault", ["version", "../outside", ".", ".git/output", ".venv/output",
+                                  ".GIT/unused/../releases", ".VeNv/releases"])
+def test_release_build_rejects_unsafe_inputs_before_building(repo, monkeypatch, fault):
+    if fault in (".GIT/unused/../releases", ".VeNv/releases") and sys.platform != "win32":
+        pytest.skip("Case-insensitive Windows path check")
+    monkeypatch.setattr(release, "windows", lambda: None)
+    if fault == "version":
+        (repo / "desktop/package.json").write_text('{"version":"9.9.9"}')
+
+    def unexpected(*_):
+        pytest.fail("Invalid release input reached a builder")
+
     with pytest.raises(RuntimeError):
-        release.output_path(value)
+        release.build(Path("release" if fault == "version" else fault), invoke=unexpected)
+    assert not (repo / "release").exists()
+    assert not (repo / "dist").exists()
+
+
+@pytest.mark.parametrize("mode, source_path", [
+    ("bundle", "dist/scopes-tool"), ("desktop", "dist/desktop/win-unpacked"),
+])
+def test_ordinary_stage_rejects_links_and_keeps_zip_root(repo, mode, source_path):
+    source = repo / source_path
+    source.mkdir(parents=True)
+    (source / "test.exe").write_bytes(b"fixture")
+    destination = repo / ".tmp_tests/staged"
+    release.stage_build(mode, destination, VERSION)
+    with zipfile.ZipFile(destination / f"scopes-tool-{mode}-windows-x64.zip") as archive:
+        assert archive.read("scopes-tool/test.exe") == b"fixture"
+    outside = repo / "outside.txt"
+    outside.write_text("outside fixture")
+    try:
+        (source / "link.txt").symlink_to(outside)
+    except OSError:
+        pytest.skip("Creating symbolic links requires permission")
+    rejected = repo / ".tmp_tests/rejected"
+    with pytest.raises(RuntimeError, match="Linked Windows build output"):
+        release.stage_build(mode, rejected, VERSION)
+    assert not rejected.exists()
 
 
 @WINDOWS

@@ -265,7 +265,8 @@ and installs the final wheel/sdist in separate locked environments without re-re
 - It verifies imports, CLI Help, bilingual offline Help, simulation, no-hardware CLI preflight, and
   packaged Worker/Host loopback lifecycle, Launcher version exit, Unicode paths, and unchanged HEAD/worktree.
 - Reports record step results, test attempt source and failure category, exit codes, timings, and command
-  output under `.tmp_tests/release_acceptance/`.
+  output under `.tmp_tests/release_acceptance/`. Packaged CLI, Worker, Host, and Launcher results are
+  recorded separately, retaining completed checks on later failure.
 - `-OutputRoot` must stay inside `.tmp_tests/`; intermediates are isolated in the release build snapshot. No live VISA
   access, commits, tags, or publication occur.
 

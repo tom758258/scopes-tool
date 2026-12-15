@@ -291,58 +291,92 @@ def request(url, payload=None, *, raw=False):
         return data if raw else json.loads(data)
 
 
+RUNTIME_STEPS = ("cli", "worker", "host", "launcher")
+
+
+def runtime_results():
+    return [
+        dict(name=name, result="NOT RUN", exit_code=None, duration_ms=0, error=None)
+        for name in RUNTIME_STEPS
+    ]
+
+
+@contextmanager
+def runtime_step(path, results, name):
+    item = next(item for item in results if item["name"] == name)
+    started = time.monotonic()
+    try:
+        yield
+    except Exception:
+        item.update(result="FAIL", exit_code=1, error="See local runtime logs.")
+        raise
+    else:
+        item.update(result="PASS", exit_code=0)
+    finally:
+        item["duration_ms"] = round((time.monotonic() - started) * 1000)
+        path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+
+
 def smoke_runtime(bundle: Path, work: Path, version: str) -> None:
     work.mkdir(parents=True, exist_ok=False)
+    results_path = work / "results.json"
+    results = runtime_results()
+    results_path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     cli = str(bundle / "scopes-tool.exe")
     output = work / "擷取 data"
-    payload = json.loads(_run(cli, "acquisition-check", "--simulate", "--json",
-                              "--model", "keysight-dsox4024a", "--output-dir", str(output)))
-    _require(payload.get("ok") is True and payload.get("mode") == "simulate"
-             and payload["result"]["status"] == "completed", "Packaged acquisition failed")
-    report_path = Path(payload["result"]["report_path"])
-    _require(report_path.is_file() and report_path.resolve().is_relative_to(output.resolve()),
-             "Missing packaged simulator report")
-    _require(report_path.stat().st_size > 0, "Empty simulator output")
+    with runtime_step(results_path, results, "cli"):
+        _smoke_cli(cli, bundle / "_internal/scopes_tool_cli/help", version)
+        payload = json.loads(_run(cli, "acquisition-check", "--simulate", "--json",
+                                  "--model", "keysight-dsox4024a", "--output-dir", str(output)))
+        _require(payload.get("ok") is True and payload.get("mode") == "simulate"
+                 and payload["result"]["status"] == "completed", "Packaged acquisition failed")
+        report_path = Path(payload["result"]["report_path"])
+        _require(report_path.is_file() and report_path.resolve().is_relative_to(output.resolve()),
+                 "Missing packaged simulator report")
+        _require(report_path.stat().st_size > 0, "Empty simulator output")
+        moved = work / "released data"
+        output.rename(moved)
+        moved.rename(output)
     env = {**os.environ, "PYTHONUTF8": "1"}
-    with process_events([cli, "worker", "--simulate", "--model", "keysight-dsox4024a",
-                         "--host", "127.0.0.1", "--port", "0", "--format", "jsonl"],
-                        work, "worker", env) as (process, event):
-        ready = event("ready")
-        run_id = ready["run_id"]
-        _require(ready.get("schema_version") == 3 and run_id, "Worker ready contract")
-        status = request(ready["status_url"])
-        _require(status.get("run_id") == run_id and status.get("worker_state") == "running",
-                 "Worker status correlation")
-        accepted = request(ready["command_url"], {"schema_version": 3, "command": "identify",
-                                                   "arguments": {}, "job_id": "release-smoke"})
-        _require(accepted.get("status") == "accepted" and accepted.get("run_id") == run_id,
-                 "Worker command was not accepted")
-        finished = event("job_finished")
-        _require(finished.get("run_id") == run_id and finished.get("ok") is True
-                 and finished.get("worker_job_id") == accepted["worker_job_id"]
-                 and finished.get("state") == "succeeded", "Worker job failed")
-        stopped = request(ready["stop_url"], {"schema_version": 3})
-        _require(stopped.get("status") == "accepted", "Worker stop failed")
-        summary = event("summary")
-        _require(summary.get("ok") is True and summary.get("run_id") == run_id
-                 and process.wait(timeout=30) == 0, "Worker shutdown failed")
-    with process_events([bundle / "scopes-tool-webui-host.exe"], work, "host", env) as (process, event):
-        url = local_url(event("ready")["url"]).rstrip("/")
-        health = request(url + "/api/health")
-        _require(health == {"status": "ok", "package": "scopes-tool-webui", "version": version},
-                 "Desktop Host health mismatch")
-        _require(bool(request(url + "/", raw=True)) and bool(request(url + "/static/app.js", raw=True)),
-                 "Desktop Host static resources")
-        _require(bool(request(url + "/api/commands")), "Desktop Host command catalog")
-        process.stdin.write('{"command":"shutdown"}\n')
-        process.stdin.flush()
-        _require(process.wait(timeout=30) == 0, "Desktop Host shutdown failed")
-    # The Launcher is a GUI executable without a console or a self-test entry.
-    # Its existing version option exits without opening the GUI.
-    _run(str(bundle / "scopes-tool-webui-launcher.exe"), "--version")
-    moved = work / "released data"
-    output.rename(moved)
-    moved.rename(output)
+    with runtime_step(results_path, results, "worker"):
+        with process_events([cli, "worker", "--simulate", "--model", "keysight-dsox4024a",
+                             "--host", "127.0.0.1", "--port", "0", "--format", "jsonl"],
+                            work, "worker", env) as (process, event):
+            ready = event("ready")
+            run_id = ready["run_id"]
+            _require(ready.get("schema_version") == 3 and run_id, "Worker ready contract")
+            status = request(ready["status_url"])
+            _require(status.get("run_id") == run_id and status.get("worker_state") == "running",
+                     "Worker status correlation")
+            accepted = request(ready["command_url"], {"schema_version": 3, "command": "identify",
+                                                       "arguments": {}, "job_id": "release-smoke"})
+            _require(accepted.get("status") == "accepted" and accepted.get("run_id") == run_id,
+                     "Worker command was not accepted")
+            finished = event("job_finished")
+            _require(finished.get("run_id") == run_id and finished.get("ok") is True
+                     and finished.get("worker_job_id") == accepted["worker_job_id"]
+                     and finished.get("state") == "succeeded", "Worker job failed")
+            stopped = request(ready["stop_url"], {"schema_version": 3})
+            _require(stopped.get("status") == "accepted", "Worker stop failed")
+            summary = event("summary")
+            _require(summary.get("ok") is True and summary.get("run_id") == run_id
+                     and process.wait(timeout=30) == 0, "Worker shutdown failed")
+    with runtime_step(results_path, results, "host"):
+        with process_events([bundle / "scopes-tool-webui-host.exe"], work, "host", env) as (process, event):
+            url = local_url(event("ready")["url"]).rstrip("/")
+            health = request(url + "/api/health")
+            _require(health == {"status": "ok", "package": "scopes-tool-webui", "version": version},
+                     "Desktop Host health mismatch")
+            _require(bool(request(url + "/", raw=True)) and bool(request(url + "/static/app.js", raw=True)),
+                     "Desktop Host static resources")
+            _require(bool(request(url + "/api/commands")), "Desktop Host command catalog")
+            process.stdin.write('{"command":"shutdown"}\n')
+            process.stdin.flush()
+            _require(process.wait(timeout=30) == 0, "Desktop Host shutdown failed")
+    with runtime_step(results_path, results, "launcher"):
+        # The Launcher is a GUI executable without a console or a self-test entry.
+        # Its existing version option exits without opening the GUI.
+        _run(str(bundle / "scopes-tool-webui-launcher.exe"), "--version")
 
 
 def main() -> int:
@@ -369,10 +403,11 @@ def main() -> int:
                 parser.error("--extract-dir under .tmp_tests is required for release checks")
             target = _check_release(args.release_dir, args.expected_version, args.extract_dir)
             if not args.layout_only:
-                _smoke_cli(str(target / "scopes-tool.exe"), target / "_internal/scopes_tool_cli/help",
-                           args.expected_version)
                 if args.full_runtime:
                     smoke_runtime(target, args.extract_dir.parent / "runtime", args.expected_version)
+                else:
+                    _smoke_cli(str(target / "scopes-tool.exe"), target / "_internal/scopes_tool_cli/help",
+                               args.expected_version)
         print("Release packaging smoke passed (no hardware)")
         return 0
 
