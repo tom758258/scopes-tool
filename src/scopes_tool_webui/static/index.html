@@ -156,7 +156,7 @@
             </strong>
           </div>
           <div class="live-state-field">
-            <span data-i18n="live_data.live_state">Live State</span>
+            <span id="live-state-label" data-i18n="live_data.live_state">Live State</span>
             <strong id="live-state" class="state-indicator state-warning">
               <span class="state-dot" aria-hidden="true"></span>
               <span class="state-text" data-i18n="live_data.noResource">No resource</span>
@@ -192,6 +192,7 @@
               <dl class="live-summary-fields">
                 <dt data-i18n="live_data.mode">Memory mode</dt><dd id="live-acquisition-mode">—</dd>
                 <dt data-i18n="live_data.acquisitionType">Acquisition type</dt><dd id="live-acquisition-type">—</dd>
+                <dt id="live-run-state-label" data-i18n="live_data.runState" hidden>Run state</dt><dd id="live-run-state" hidden>—</dd>
               </dl>
               <p id="live-acquisition-segmented-hint" class="compact-note" data-i18n="live_data.segmentedHint" hidden>If segmented memory is no longer needed, switch back to realtime mode manually.</p>
             </section>

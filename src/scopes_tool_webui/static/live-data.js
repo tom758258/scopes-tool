@@ -52,6 +52,9 @@ export function renderInstrumentSummary(elements, snapshot, translate, status = 
   elements.triggerSweep.textContent = enumLabel("sweep", snapshot?.trigger?.sweep, translate);
   elements.acquisitionMode.textContent = enumLabel("mode", snapshot?.acquisition?.mode, translate);
   elements.acquisitionType.textContent = enumLabel("acquisition_type", snapshot?.acquisition?.type, translate);
+  if (elements.acquisitionRunState) {
+    elements.acquisitionRunState.textContent = enumLabel("run_state", snapshot?.run_state, translate);
+  }
   elements.acquisitionSegmentedHint.hidden = snapshot?.acquisition?.mode !== "segmented";
 }
 
