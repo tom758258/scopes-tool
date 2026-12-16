@@ -187,7 +187,7 @@ def test_release_layout_checks_distributions_and_unified_desktop(tmp_path):
     ("checksum", "SHA-256 mismatch"), ("duplicate-checksum", "duplicate checksum"),
     ("extra-file", "exactly ZIP"), ("duplicate-backend", "one shared _internal"),
     ("zip-root", "single versioned"), ("zip-traversal", "single versioned"),
-    ("version", "Distribution metadata"), ("extra-exe", "root must contain exactly"),
+    ("version", "Distribution metadata"), ("extra-exe", "exactly the four"),
     ("checksums-tampered", "SHA-256 mismatch"),
 ])
 def test_release_layout_rejects_invalid_artifacts(tmp_path, fault, message):
@@ -966,10 +966,17 @@ def test_bundle_layout_rejects_incomplete_or_extra_members(tmp_path, fault):
         smoke._check_bundle_contents(bundle, ROOT)
 
 
-def test_desktop_layout_rejects_extra_root_member(tmp_path):
+def test_desktop_layout_allows_electron_root_files_but_not_extra_exe(tmp_path):
     bundle = _bundle(tmp_path / "desktop", "0.1.0")
-    (bundle / "evil.txt").write_bytes(b"x")
-    with pytest.raises(ValueError, match="root must contain exactly"):
+    # Electron win-unpacked carries its own root files; Meters rigor does
+    # not require an exact Desktop root member list.
+    for name in ("icudtl.dat", "resources.pak", "locales/en-US.pak"):
+        path = bundle / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x")
+    artifacts.validate_desktop_directory(bundle, "0.1.0")
+    (bundle / "evil.exe").write_bytes(b"x")
+    with pytest.raises(ValueError, match="exactly the four"):
         artifacts.validate_desktop_directory(bundle, "0.1.0")
 
 

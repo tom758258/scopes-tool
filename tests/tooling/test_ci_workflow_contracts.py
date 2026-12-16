@@ -399,7 +399,8 @@ def test_action_acceptance_report_gate_and_same_run_assets(tmp_path, fault):
     version = "1.0.0"
     names = [
         "git-source", "required-tools", "versions", "tests", "build-release",
-        "release-layout", "wheel-install", "sdist-install", "preflight",
+        "release-layout", "wheel-install", "sdist-install", "packaged-smoke",
+        "preflight",
         "source-unchanged",
     ]
     (tmp_path / "scripts").mkdir()
@@ -450,9 +451,37 @@ def test_action_acceptance_report_gate_and_same_run_assets(tmp_path, fault):
         "hardware_touched": False,
         "test_result": {
             "status": "PASS",
-            "checks": [{"name": "pytest", "result": "PASS", "exit_code": 0,
-                        "summary": ["1 passed"]}],
+            "checks": [
+                {"name": name, "result": "PASS", "exit_code": 0, "summary": []}
+                for name in (
+                    "pytest", "desktop-node", "ruff", "text-hygiene",
+                    "whitespace", "webui-js-syntax",
+                )
+            ],
         },
+        "duration_ms": 1,
+        "commands": [
+            {
+                "name": name,
+                "command": "python.exe",
+                "arguments": (
+                    ["-E", "-s", "-m", "pytest", "tests", "-q", "-rs", "-m",
+                     "not hardware", "-p", "no:cacheprovider", "--basetemp",
+                     ".tmp_tests/actions-release-acceptance/run-current/"
+                     "pytest-no-hardware"]
+                    if name == "pytest" else []
+                ),
+                "exit_code": 0,
+                "duration_ms": 1,
+                "success": True,
+                "stdout": f"{name}.stdout.txt",
+                "stderr": f"{name}.stderr.txt",
+            }
+            for name in (
+                "pytest", "desktop-node", "ruff", "text-hygiene",
+                "whitespace", "webui-js-syntax",
+            )
+        ],
         "artifact_hashes": {
             name: hashlib.sha256((artifacts_dir / name).read_bytes()).hexdigest()
             for name in expected

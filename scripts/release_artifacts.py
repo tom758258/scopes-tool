@@ -162,20 +162,32 @@ def _validate_layout(files, dirs, *, desktop, version, metadata):
         raise ValueError(f"Missing packaged file: {missing[0]}")
     if FORBIDDEN_DESKTOP_FILES & files.keys():
         raise ValueError("CLI and WebUI Help must stay in their own directories")
-    root_files = {name for name in files if "/" not in name}
-    expected_root = {
-        *(DESKTOP_EXECUTABLES if desktop else BUNDLE_EXECUTABLES),
-        "LICENSE",
-        "THIRD_PARTY_NOTICES.txt",
-    }
-    if root_files != expected_root:
-        raise ValueError(
-            "Windows output root must contain exactly the application "
-            "executables and license notices"
-        )
-    root_dirs = {name for name in dirs if "/" not in name}
-    if root_dirs != ({"_internal", "resources"} if desktop else {"_internal"}):
-        raise ValueError("Windows output root contains an unexpected directory")
+    if desktop:
+        # Meters rigor: the Electron win-unpacked root also carries
+        # Electron's own files (locales, .pak, icudtl.dat, ...), so only
+        # the application executables are exact at the root.
+        root_executables = {
+            name for name in files
+            if "/" not in name and name.casefold().endswith(".exe")
+        }
+        if root_executables != set(DESKTOP_EXECUTABLES):
+            raise ValueError(
+                "Desktop root must contain exactly the four application executables"
+            )
+        if "resources" not in dirs:
+            raise ValueError("Desktop output is missing resources")
+    else:
+        root_files = {name for name in files if "/" not in name}
+        if root_files != {
+            *BUNDLE_EXECUTABLES, "LICENSE", "THIRD_PARTY_NOTICES.txt",
+        }:
+            raise ValueError(
+                "Windows bundle root must contain exactly the application "
+                "executables and license notices"
+            )
+        root_dirs = {name for name in dirs if "/" not in name}
+        if root_dirs != {"_internal"}:
+            raise ValueError("Windows bundle root contains an unexpected directory")
     internal_dirs = {
         name for name in dirs if name.split("/")[-1].casefold() == "_internal"
     }
