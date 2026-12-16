@@ -67,6 +67,21 @@ def _check_help(directory: Path, source_root: Path) -> None:
                 )
 
 
+def _check_packaged_metadata(directory: Path, version: str) -> None:
+    metadata_paths = list(
+        (directory / "_internal").glob("scopes_tool-*.dist-info/METADATA")
+    )
+    if len(metadata_paths) != 1:
+        raise AssertionError(
+            "Missing or duplicate scopes-tool distribution metadata"
+        )
+    metadata = BytesParser().parsebytes(metadata_paths[0].read_bytes())
+    if metadata["Name"] != "scopes-tool" or metadata["Version"] != version:
+        raise AssertionError(
+            "Packaged distribution metadata does not match release version"
+        )
+
+
 def _check_bundle_contents(directory: Path, source_root: Path = ROOT) -> None:
     if not directory.is_dir():
         raise AssertionError(f"Missing Windows onedir output: {directory}")
@@ -88,8 +103,7 @@ def _check_bundle_contents(directory: Path, source_root: Path = ROOT) -> None:
         raise AssertionError("Unexpected portable executable")
     _require_file(directory, "_internal/scopes_tool_webui/static/index.html")
     _check_help(directory, source_root)
-    if len(list(internal.glob("scopes_tool-*.dist-info/METADATA"))) != 1:
-        raise AssertionError("Missing or duplicate scopes-tool distribution metadata")
+    _check_packaged_metadata(directory, version_of(source_root))
 
 
 def _smoke_cli(cli: str, help_root: Path, version: str) -> None:
@@ -102,6 +116,7 @@ def _smoke_cli(cli: str, help_root: Path, version: str) -> None:
 def _check_desktop(directory: Path, source_root: Path = ROOT) -> None:
     validate_desktop_directory(directory)
     _check_help(directory, source_root)
+    _check_packaged_metadata(directory, version_of(source_root))
 
 
 def _check_distributions(directory: Path, version: str) -> None:
@@ -149,10 +164,7 @@ def _check_release(
     except ValueError as exc:
         raise AssertionError(str(exc)) from exc
     _check_help(target, source_root)
-    metadata_path = next((target / "_internal").glob("scopes_tool-*.dist-info/METADATA"))
-    metadata = BytesParser().parsebytes(metadata_path.read_bytes())
-    if metadata["Name"] != "scopes-tool" or metadata["Version"] != version:
-        raise AssertionError("Desktop distribution metadata does not match release version")
+    _check_packaged_metadata(target, version)
     return target
 
 

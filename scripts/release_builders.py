@@ -492,6 +492,10 @@ def build_bundle(source_root=None, *, invoke=None, require_windows=True) -> Path
         f"Installed zeroconf version '{zeroconf_version}' does not match "
         f"THIRD_PARTY_NOTICES.txt ({REVIEWED_ZEROCONF_VERSION}).",
     )
+    # Do not put source/src on PYTHONPATH: building the distributions first
+    # leaves src/*.egg-info there, and copy_metadata in the spec would then
+    # prefer that egg-info (PKG-INFO only, no METADATA) over the installed
+    # dist-info. The spec pathex already points at src for imports.
     invoke(
         "build_windows_bundle",
         sys.executable,
@@ -507,7 +511,6 @@ def build_bundle(source_root=None, *, invoke=None, require_windows=True) -> Path
         "--",
         "--source-root",
         source,
-        env={"PYTHONPATH": str(source / "src")},
     )
     require(bundle.is_dir(), f"Windows bundle directory not found: {bundle}")
     copying = (
@@ -530,6 +533,16 @@ def build_bundle(source_root=None, *, invoke=None, require_windows=True) -> Path
 def _validate_desktop_against_source(directory: Path, source: Path) -> None:
     validate_desktop_directory(directory)
     internal = directory / "_internal"
+    metadata_paths = list(internal.glob("scopes_tool-*.dist-info/METADATA"))
+    require(
+        len(metadata_paths) == 1,
+        "Missing or duplicate scopes-tool distribution metadata",
+    )
+    info = email.message_from_bytes(metadata_paths[0].read_bytes())
+    require(
+        info["Name"] == "scopes-tool" and info["Version"] == version_of(source),
+        "Desktop distribution metadata does not match release version",
+    )
     for asset in sorted((source / "src/scopes_tool_webui/static").iterdir()):
         if asset.is_file():
             require(

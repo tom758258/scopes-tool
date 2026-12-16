@@ -275,8 +275,14 @@ def test_bundle_builder_copies_notices_and_requires_bundled_license(tmp_path, mo
     bundle = builders.build_bundle(source, invoke=invoke, require_windows=False)
     assert (bundle / "LICENSE").read_text() == "fixture\n"
     assert (bundle / "THIRD_PARTY_NOTICES.txt").is_file()
-    pyinstaller = next(args for name, args, _ in commands if name == "build_windows_bundle")
+    pyinstaller, pyinstaller_kwargs = next(
+        (args, kwargs) for name, args, kwargs in commands
+        if name == "build_windows_bundle"
+    )
     assert "--source-root" in pyinstaller and str(source) in map(str, pyinstaller)
+    # src on PYTHONPATH would let a leftover src/*.egg-info shadow the
+    # installed dist-info for copy_metadata; the spec pathex covers imports.
+    assert "PYTHONPATH" not in pyinstaller_kwargs.get("env", {})
 
     shutil.rmtree(source / "dist")
     def invoke_without_license(name, *args, **kwargs):
@@ -803,6 +809,29 @@ def test_powershell_entries_forward_arguments_and_exit_code(
     assert json.loads((repo / "calls.json").read_text()) == expected
     assert "fixture stdout" in result.stdout
     assert "fixture stderr" in result.stderr
+
+
+@WINDOWS
+@pytest.mark.parametrize("script", [
+    "build_windows_bundle.ps1", "build_desktop.ps1", "build_release.ps1",
+    "release-acceptance.ps1",
+])
+def test_powershell_entries_reject_unknown_parameters(tmp_path, script):
+    repo = _repository(tmp_path)
+    (repo / "scripts/release_tool.py").write_text(
+        "from pathlib import Path\nPath('calls.json').write_text('called')\n",
+        encoding="utf-8",
+    )
+    result = _run_script(repo, script, "-UnknownParameter", "x")
+    assert result.returncode != 0, result.stdout + result.stderr
+    assert not (repo / "calls.json").exists()
+
+
+def test_desktop_check_rejects_wrong_packaged_metadata_version(tmp_path):
+    source = _source_fixture(tmp_path)
+    directory = _bundle(tmp_path / "desktop", version="9.9.9")
+    with pytest.raises(AssertionError, match="metadata does not match"):
+        smoke._check_desktop(directory, source)
 
 
 @WINDOWS
