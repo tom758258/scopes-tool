@@ -534,6 +534,13 @@ def _acceptance_fixture(monkeypatch, fault=None):
         return directory
 
     monkeypatch.setattr(acceptance, "snapshot_head", snapshot)
+    # The fixture must not depend on the checkout containing HEAD's first
+    # parent (daily CI uses a shallow checkout); whitespace_command itself
+    # is covered by test_whitespace_command_requires_first_parent.
+    monkeypatch.setattr(
+        acceptance, "whitespace_command",
+        lambda: ("git", "-C", ROOT, "diff", "--check", COMMIT + "^", COMMIT),
+    )
     if fault == "version":
         monkeypatch.setattr(
             acceptance, "version_of",
@@ -749,6 +756,9 @@ def _run_script(repo, name, *arguments, env=None):
     environment = {key: value for key, value in os.environ.items()
                    if key.upper() != "PSMODULEPATH"}
     environment.update(env or {})
+    # Importing the shared scripts must not leave __pycache__ in the
+    # fixture repository; snapshot comparisons assert it is unmodified.
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
     return subprocess.run(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
          str(repo / "scripts" / name), *map(str, arguments)],
