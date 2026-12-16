@@ -1,5 +1,6 @@
 """Release builders, acceptance, layout and handoff contracts; no hardware."""
 
+import hashlib
 import io
 import json
 import os
@@ -756,9 +757,6 @@ def _run_script(repo, name, *arguments, env=None):
     environment = {key: value for key, value in os.environ.items()
                    if key.upper() != "PSMODULEPATH"}
     environment.update(env or {})
-    # Importing the shared scripts must not leave __pycache__ in the
-    # fixture repository; snapshot comparisons assert it is unmodified.
-    environment["PYTHONDONTWRITEBYTECODE"] = "1"
     return subprocess.run(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
          str(repo / "scripts" / name), *map(str, arguments)],
@@ -866,6 +864,20 @@ def test_acceptance_rejects_output_escape_before_creating_directory(tmp_path):
     assert "must stay under" in result.stderr
 
 
+def _repository_snapshot(repo):
+    # The entry points run python -E, so PYTHONDONTWRITEBYTECODE cannot
+    # stop imports from leaving __pycache__ in the fixture repository;
+    # exclude it. Hash contents so a mismatch does not dump raw bytes.
+    return {
+        path.relative_to(repo): (
+            hashlib.sha256(path.read_bytes()).hexdigest()
+            if path.is_file() else None
+        )
+        for path in repo.rglob("*")
+        if ".venv" not in path.parts and "__pycache__" not in path.parts
+    }
+
+
 @WINDOWS
 @pytest.mark.parametrize("fault", [
     "version", "outside", ".", ".git", ".GIT/unused/../releases", ".venv",
@@ -878,10 +890,7 @@ def test_release_build_rejects_unsafe_inputs_before_building(tmp_path, fault):
     (repo / ".git").mkdir()
     (repo / ".git/keep.txt").write_bytes(b"preserve git data")
     (repo / ".venv/keep.txt").write_bytes(b"preserve environment data")
-    original = {
-        path.relative_to(repo): path.read_bytes() if path.is_file() else None
-        for path in repo.rglob("*") if ".venv" not in path.parts
-    }
+    original = _repository_snapshot(repo)
     if fault == "version":
         result = _run_script(repo, "build_release.ps1")
         assert "must match" in result.stderr
@@ -893,9 +902,6 @@ def test_release_build_rejects_unsafe_inputs_before_building(tmp_path, fault):
         result = _run_script(repo, "build_release.ps1", "-ReleaseRoot", fault)
         assert "ReleaseRoot cannot be" in result.stderr
     assert result.returncode != 0
-    assert original == {
-        path.relative_to(repo): path.read_bytes() if path.is_file() else None
-        for path in repo.rglob("*") if ".venv" not in path.parts
-    }
+    assert original == _repository_snapshot(repo)
     assert not (repo / "release").exists()
     assert not (repo / "dist").exists()
