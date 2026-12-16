@@ -251,8 +251,8 @@ Checksum 與 Desktop 結構，並以鎖定依賴集合分別在乾淨環境安�
 模式僅執行建置、封裝 Smoke 並上傳產物。
 
 - `release-acceptance` 會在 `.tmp_tests/actions-release-acceptance/` 執行一次
-  相同的十步驟無硬體驗收，包含完整測試。
-- 只有 Exit Code 為零、十步驟全數 PASS、HEAD 乾淨且已提交、Commit／版本
+  相同的十一步驟無硬體驗收，包含完整測試。
+- 只有 Exit Code 為零、十一步驟全數 PASS、HEAD 乾淨且已提交、Commit／版本
   相符，才能交接該次驗收的四個原始發行產物；staging 後與 Draft 下載後都會
   再次核對雜湊。
 - 驗收會 Checkout HEAD 與第一父 Commit，供空白檢查使用。

@@ -278,7 +278,7 @@ is available locally or through the manual Action.
 The manual **Build Windows** Action defaults to `release` with `create_draft=false`.
 
 - Its `bundle`, `desktop`, and `release` modes upload build and packaging-smoke artifacts only.
-- `release-acceptance` runs the same ten-step no-hardware gate once under
+- `release-acceptance` runs the same eleven-step no-hardware gate once under
   `.tmp_tests/actions-release-acceptance/`, including the complete test suite.
 - Only a zero-exit, all-PASS report with clean committed HEAD and matching
   commit/version allows staging of that run's four original release assets;

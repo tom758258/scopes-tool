@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import email
 import hashlib
 import ntpath
 import re
@@ -23,11 +24,10 @@ HELP_FILES = {
     "webui": ("webui.html", "webui.zh-TW.html", "supported-models.html",
               "supported-models.zh-TW.html", "help.css"),
 }
-REQUIRED_DESKTOP_FILES = {
-    *DESKTOP_EXECUTABLES,
+REQUIRED_BUNDLE_FILES = {
+    *BUNDLE_EXECUTABLES,
     "LICENSE",
     "THIRD_PARTY_NOTICES.txt",
-    "resources/app.asar",
     "_internal/scopes_tool_webui/static/index.html",
     "_internal/scopes_tool_webui/static/styles.css",
     *{
@@ -37,6 +37,11 @@ REQUIRED_DESKTOP_FILES = {
         f"_internal/scopes_tool_webui/static/help/{name}"
         for name in HELP_FILES["webui"]
     },
+}
+REQUIRED_DESKTOP_FILES = {
+    *REQUIRED_BUNDLE_FILES,
+    "Scopes Tool.exe",
+    "resources/app.asar",
 }
 FORBIDDEN_DESKTOP_FILES = {
     "_internal/scopes_tool_cli/help/webui.html",
@@ -150,24 +155,32 @@ def _member_parts(name: str) -> tuple[str, ...]:
     return parts
 
 
-def _validate_layout(files: dict[str, str], dirs: set[str]) -> None:
-    missing = sorted(REQUIRED_DESKTOP_FILES - files.keys())
+def _validate_layout(files, dirs, *, desktop, version, metadata):
+    required = REQUIRED_DESKTOP_FILES if desktop else REQUIRED_BUNDLE_FILES
+    missing = sorted(required - files.keys())
     if missing:
         raise ValueError(f"Missing packaged file: {missing[0]}")
     if FORBIDDEN_DESKTOP_FILES & files.keys():
         raise ValueError("CLI and WebUI Help must stay in their own directories")
-    root_executables = {
-        name for name in files if "/" not in name and name.casefold().endswith(".exe")
+    root_files = {name for name in files if "/" not in name}
+    expected_root = {
+        *(DESKTOP_EXECUTABLES if desktop else BUNDLE_EXECUTABLES),
+        "LICENSE",
+        "THIRD_PARTY_NOTICES.txt",
     }
-    if root_executables != set(DESKTOP_EXECUTABLES):
-        raise ValueError("Desktop root must contain exactly the four application executables")
+    if root_files != expected_root:
+        raise ValueError(
+            "Windows output root must contain exactly the application "
+            "executables and license notices"
+        )
+    root_dirs = {name for name in dirs if "/" not in name}
+    if root_dirs != ({"_internal", "resources"} if desktop else {"_internal"}):
+        raise ValueError("Windows output root contains an unexpected directory")
     internal_dirs = {
         name for name in dirs if name.split("/")[-1].casefold() == "_internal"
     }
     if internal_dirs != {"_internal"}:
         raise ValueError("Windows output must have exactly one shared _internal")
-    if "resources" not in dirs:
-        raise ValueError("Desktop output is missing resources")
     for name in files.keys() | dirs:
         folded = name.casefold()
         if folded == "resources/backend" or folded.startswith("resources/backend/"):
@@ -184,25 +197,31 @@ def _validate_layout(files: dict[str, str], dirs: set[str]) -> None:
         Path(name).parent.as_posix() != "_internal" for name in python_libraries
     ):
         raise ValueError("Python runtime libraries must exist only in the shared _internal")
-    if not any(
-        re.fullmatch(
+    copying = [
+        name for name in files
+        if re.fullmatch(
             r"_internal/zeroconf-[^/]+\.dist-info/licenses/COPYING", name
         )
-        for name in files
-    ):
+    ]
+    if len(copying) != 1:
         raise ValueError("Required bundled zeroconf LGPL license not found")
     for distribution in METADATA_DISTRIBUTIONS:
-        metadata = [
+        found = [
             name for name in files
             if re.fullmatch(
                 rf"_internal/{re.escape(distribution)}-[^/]+\.dist-info/METADATA", name
             )
         ]
-        if len(metadata) != 1:
+        if len(found) != 1:
             raise ValueError(f"Missing or duplicate package metadata: {distribution}")
+    info = email.message_from_bytes(metadata)
+    if info["Name"] != "scopes-tool" or info["Version"] != version:
+        raise ValueError(
+            "Packaged distribution metadata does not match release version"
+        )
 
 
-def _tree_manifest(root: Path) -> tuple[dict[str, str], set[str]]:
+def _tree_manifest(root: Path, version: str, *, desktop=True):
     if linked(root) or not root.is_dir():
         raise ValueError(f"Missing Windows onedir output: {root}")
     files: dict[str, str] = {}
@@ -218,12 +237,25 @@ def _tree_manifest(root: Path) -> tuple[dict[str, str], set[str]]:
             files[name] = sha256_file(path)
         else:
             raise ValueError(f"Unexpected build output: {name}")
-    _validate_layout(files, dirs)
+    metadata_paths = list(
+        (root / "_internal").glob("scopes_tool-*.dist-info/METADATA")
+    )
+    _validate_layout(
+        files,
+        dirs,
+        desktop=desktop,
+        version=version,
+        metadata=metadata_paths[0].read_bytes() if len(metadata_paths) == 1 else b"",
+    )
     return files, dirs
 
 
-def validate_desktop_directory(directory: Path) -> None:
-    _tree_manifest(Path(directory))
+def validate_bundle_directory(directory: Path, version: str) -> None:
+    _tree_manifest(Path(directory), version, desktop=False)
+
+
+def validate_desktop_directory(directory: Path, version: str) -> None:
+    _tree_manifest(Path(directory), version)
 
 
 def _zip_manifest(archive: zipfile.ZipFile, version: str):
@@ -232,6 +264,7 @@ def _zip_manifest(archive: zipfile.ZipFile, version: str):
     dirs: set[str] = set()
     index: dict[str, tuple[str, bool]] = {}
     members = []
+    metadata = b""
     for member in archive.infolist():
         parts = _member_parts(member.orig_filename)
         if parts[0] != root:
@@ -252,16 +285,24 @@ def _zip_manifest(archive: zipfile.ZipFile, version: str):
                 dirs.add("/".join(parts[1:count]))
         if not directory:
             with archive.open(member) as stream:
-                files["/".join(parts[1:])] = _hash(stream)
+                data = stream.read()
+            files["/".join(parts[1:])] = hashlib.sha256(data).hexdigest()
+            if re.fullmatch(
+                r"_internal/scopes_tool-[^/]+\.dist-info/METADATA",
+                "/".join(parts[1:]),
+            ):
+                metadata = data
         members.append((member, parts))
-    _validate_layout(files, dirs)
+    _validate_layout(
+        files, dirs, desktop=True, version=version, metadata=metadata
+    )
     return files, dirs, members
 
 
 def create_windows_zip(source: Path, destination: Path, version: str) -> None:
     release_names(version)
     source = Path(source)
-    expected = _tree_manifest(source)
+    expected = _tree_manifest(source, version)
     root = f"scopes-tool-{version}"
     with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.write(source, root)
@@ -288,6 +329,6 @@ def extract_windows_zip(path: Path, destination: Path, version: str) -> Path:
                 with archive.open(member) as source, target.open("xb") as output:
                     shutil.copyfileobj(source, output)
     root = destination / f"scopes-tool-{version}"
-    if _tree_manifest(root) != (files, dirs):
+    if _tree_manifest(root, version) != (files, dirs):
         raise ValueError("Extracted files differ from ZIP contents")
     return root

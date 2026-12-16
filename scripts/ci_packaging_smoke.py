@@ -14,9 +14,9 @@ import zipfile
 
 from desktop_bundle_smoke import smoke_cli, smoke_host, smoke_launcher, smoke_worker
 from release_artifacts import (
-    BUNDLE_EXECUTABLES,
     HELP_FILES,
     extract_windows_zip,
+    validate_bundle_directory,
     validate_desktop_directory,
     verify_assets,
 )
@@ -83,27 +83,11 @@ def _check_packaged_metadata(directory: Path, version: str) -> None:
 
 
 def _check_bundle_contents(directory: Path, source_root: Path = ROOT) -> None:
-    if not directory.is_dir():
-        raise AssertionError(f"Missing Windows onedir output: {directory}")
-    for filename in BUNDLE_EXECUTABLES:
-        _require_file(directory, filename)
-    internal = directory / "_internal"
-    if not internal.is_dir():
-        raise AssertionError(f"Missing shared _internal: {internal}")
-    if len([path for path in directory.rglob("_internal") if path.is_dir()]) != 1:
-        raise AssertionError("Windows output must have exactly one shared _internal")
-    if (directory / "resources" / "backend").exists():
-        raise AssertionError("Unexpected duplicate Python backend")
-    libraries = list(directory.rglob("python*.dll"))
-    if not libraries or any(path.parent != internal for path in libraries):
-        raise AssertionError(
-            "Python runtime libraries must exist only in the shared _internal"
-        )
-    if any("portable" in path.name.lower() for path in directory.rglob("*.exe")):
-        raise AssertionError("Unexpected portable executable")
-    _require_file(directory, "_internal/scopes_tool_webui/static/index.html")
+    try:
+        validate_bundle_directory(directory, version_of(source_root))
+    except ValueError as exc:
+        raise AssertionError(str(exc)) from exc
     _check_help(directory, source_root)
-    _check_packaged_metadata(directory, version_of(source_root))
 
 
 def _smoke_cli(cli: str, help_root: Path, version: str) -> None:
@@ -114,9 +98,11 @@ def _smoke_cli(cli: str, help_root: Path, version: str) -> None:
 
 
 def _check_desktop(directory: Path, source_root: Path = ROOT) -> None:
-    validate_desktop_directory(directory)
+    try:
+        validate_desktop_directory(directory, version_of(source_root))
+    except ValueError as exc:
+        raise AssertionError(str(exc)) from exc
     _check_help(directory, source_root)
-    _check_packaged_metadata(directory, version_of(source_root))
 
 
 def _check_distributions(directory: Path, version: str) -> None:

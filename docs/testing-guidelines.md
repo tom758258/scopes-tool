@@ -98,7 +98,7 @@ examples, and internal structure require a clear maintenance benefit.
   or versioned Release artifacts. It runs the corresponding hardware-free packaging
   smoke before uploading; Release mode checks distributions, checksums, and the
   extracted Desktop/CLI. The fourth mode, `release-acceptance`, runs the full
-  ten-step acceptance once, including the complete no-hardware test suite, and
+  eleven-step acceptance once, including the complete no-hardware test suite, and
   verifies the report, commit, version, no-hardware result, and four artifact
   hashes before staging assets from that same run. Acceptance uses checkout
   depth two for the whitespace check. Shareable reports and test diagnostics

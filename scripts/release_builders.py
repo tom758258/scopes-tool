@@ -28,6 +28,7 @@ from release_artifacts import (
     create_windows_zip,
     linked,
     release_names,
+    validate_bundle_directory,
     validate_desktop_directory,
     write_checksums,
 )
@@ -521,28 +522,31 @@ def build_bundle(source_root=None, *, invoke=None, require_windows=True) -> Path
         / "COPYING"
     )
     require(copying.is_file(), f"Required bundled zeroconf LGPL license not found: {copying}")
+    zeroconf_dirs = list((bundle / "_internal").glob("zeroconf-*.dist-info"))
+    require(
+        [path.name for path in zeroconf_dirs]
+        == [f"zeroconf-{REVIEWED_ZEROCONF_VERSION}.dist-info"],
+        "Bundled zeroconf version does not match THIRD_PARTY_NOTICES.txt",
+    )
     for notice in LICENSE_NOTICES:
         target = bundle / notice
         require(not linked(target), f"Linked build output: {target}")
         shutil.copy2(source / notice, target)
         require(target.is_file(), f"License notice was not copied into the Windows bundle: {target}")
+    try:
+        validate_bundle_directory(bundle, version_of(source))
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
     print(f"Windows onedir bundle: {bundle}")
     return bundle
 
 
 def _validate_desktop_against_source(directory: Path, source: Path) -> None:
-    validate_desktop_directory(directory)
+    try:
+        validate_desktop_directory(directory, version_of(source))
+    except ValueError as exc:
+        raise RuntimeError(str(exc)) from exc
     internal = directory / "_internal"
-    metadata_paths = list(internal.glob("scopes_tool-*.dist-info/METADATA"))
-    require(
-        len(metadata_paths) == 1,
-        "Missing or duplicate scopes-tool distribution metadata",
-    )
-    info = email.message_from_bytes(metadata_paths[0].read_bytes())
-    require(
-        info["Name"] == "scopes-tool" and info["Version"] == version_of(source),
-        "Desktop distribution metadata does not match release version",
-    )
     for asset in sorted((source / "src/scopes_tool_webui/static").iterdir()):
         if asset.is_file():
             require(

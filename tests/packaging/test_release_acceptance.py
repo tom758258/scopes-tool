@@ -187,7 +187,7 @@ def test_release_layout_checks_distributions_and_unified_desktop(tmp_path):
     ("checksum", "SHA-256 mismatch"), ("duplicate-checksum", "duplicate checksum"),
     ("extra-file", "exactly ZIP"), ("duplicate-backend", "one shared _internal"),
     ("zip-root", "single versioned"), ("zip-traversal", "single versioned"),
-    ("version", "Distribution metadata"), ("extra-exe", "four application"),
+    ("version", "Distribution metadata"), ("extra-exe", "root must contain exactly"),
     ("checksums-tampered", "SHA-256 mismatch"),
 ])
 def test_release_layout_rejects_invalid_artifacts(tmp_path, fault, message):
@@ -267,10 +267,11 @@ def test_bundle_builder_copies_notices_and_requires_bundled_license(tmp_path, mo
     def invoke(name, *args, **kwargs):
         commands.append((name, args, kwargs))
         if name == "build_windows_bundle":
-            bundle = source / "dist/scopes-tool"
-            copying = bundle / "_internal/zeroconf-0.151.5.dist-info/licenses/COPYING"
-            copying.parent.mkdir(parents=True)
-            copying.write_text("license", encoding="utf-8")
+            bundle = _bundle(source / "dist/scopes-tool", "0.1.0")
+            (bundle / "Scopes Tool.exe").unlink()
+            shutil.rmtree(bundle / "resources")
+            (bundle / "LICENSE").unlink()
+            (bundle / "THIRD_PARTY_NOTICES.txt").unlink()
         return ""
 
     bundle = builders.build_bundle(source, invoke=invoke, require_windows=False)
@@ -585,7 +586,8 @@ def test_acceptance_records_gates_failures_and_unexecuted_steps(monkeypatch, fau
             assert sensitive not in (run_dir / "shareable/test-summary.txt").read_text()
         if fault is None:
             assert report["ok"] is True
-            assert [step["result"] for step in report["steps"]] == ["PASS"] * 10
+            assert [step["name"] for step in report["steps"]] == list(acceptance.STEPS)
+            assert [step["result"] for step in report["steps"]] == ["PASS"] * 11
             assert report["test_result"]["status"] == "PASS"
             assert report["test_result"]["checks"][0]["summary"] == [
                 "10 passed, 1 skipped", "SKIPPED: Windows PowerShell required",
@@ -613,6 +615,27 @@ def test_acceptance_records_gates_failures_and_unexecuted_steps(monkeypatch, fau
 
 
 def _valid_report(directory, version="1.0.0", commit=COMMIT):
+    checks = [
+        {"name": name, "result": "PASS", "exit_code": 0, "summary": []}
+        for name in acceptance.TEST_CHECKS
+    ]
+    commands = [
+        {
+            "name": name,
+            "command": "python.exe",
+            "arguments": (
+                [*acceptance.FULL_TEST_COMMAND, "--basetemp",
+                 ".tmp_tests/release_acceptance/run-fixture/pytest-no-hardware"]
+                if name == "pytest" else []
+            ),
+            "exit_code": 0,
+            "duration_ms": 1,
+            "success": True,
+            "stdout": f"{name}.stdout.txt",
+            "stderr": f"{name}.stderr.txt",
+        }
+        for name in acceptance.TEST_CHECKS
+    ]
     return {
         "schema_version": 1,
         "kind": "scopes-tool-release-acceptance",
@@ -621,17 +644,15 @@ def _valid_report(directory, version="1.0.0", commit=COMMIT):
         "source_commit": commit,
         "project_version": version,
         "hardware_touched": False,
-        "test_result": {
-            "status": "PASS",
-            "checks": [{"name": "pytest", "result": "PASS", "exit_code": 0,
-                        "summary": ["1 passed"]}],
-        },
+        "test_result": {"status": "PASS", "checks": checks},
         "artifact_hashes": artifacts.verify_assets(directory, version),
+        "duration_ms": 1,
         "steps": [
             {"name": name, "result": "PASS", "exit_code": 0,
              "duration_ms": 1, "error": None}
             for name in acceptance.STEPS
         ],
+        "commands": commands,
     }
 
 
@@ -704,11 +725,16 @@ def test_safe_test_summary_keeps_only_statistics_and_safe_skip_reasons():
     output = (
         "FAILED tests/x.py::test_y - C:/Users/Private Name/secret.txt\n"
         "SKIPPED [2] tests/x.py: Windows PowerShell required\n"
+        "SKIPPED [130] tests/x.py: requires Windows PowerShell\n"
+        "SKIPPED [16] tests/x.py: requires PowerShell\n"
         "SKIPPED [1] tests/y.py: private reason\n"
         "3 passed, 1 failed, 3 skipped in 1.0s\n"
     )
     assert acceptance.safe_test_summary("pytest", output) == [
-        "3 passed, 1 failed, 3 skipped", "SKIPPED: Windows PowerShell required",
+        "3 passed, 1 failed, 3 skipped",
+        "SKIPPED: Windows PowerShell required",
+        "SKIPPED: requires Windows PowerShell",
+        "SKIPPED: requires PowerShell",
     ]
 
 
@@ -905,3 +931,120 @@ def test_release_build_rejects_unsafe_inputs_before_building(tmp_path, fault):
     assert original == _repository_snapshot(repo)
     assert not (repo / "release").exists()
     assert not (repo / "dist").exists()
+
+
+@pytest.mark.parametrize("fault", [
+    "extra-root-file", "extra-root-exe", "missing-exe", "missing-license",
+    "missing-metadata", "wrong-metadata-version", "extra-zeroconf",
+])
+def test_bundle_layout_rejects_incomplete_or_extra_members(tmp_path, fault):
+    bundle = _bundle(tmp_path / "bundle", "0.1.0")
+    (bundle / "Scopes Tool.exe").unlink()
+    shutil.rmtree(bundle / "resources")
+    if fault == "extra-root-file":
+        (bundle / "evil.txt").write_bytes(b"x")
+    elif fault == "extra-root-exe":
+        (bundle / "evil.exe").write_bytes(b"x")
+    elif fault == "missing-exe":
+        (bundle / artifacts.BUNDLE_EXECUTABLES[0]).unlink()
+    elif fault == "missing-license":
+        (bundle / "LICENSE").unlink()
+    elif fault == "missing-metadata":
+        shutil.rmtree(bundle / "_internal/scopes_tool-0.1.0.dist-info")
+    elif fault == "wrong-metadata-version":
+        metadata = bundle / "_internal/scopes_tool-0.1.0.dist-info/METADATA"
+        metadata.write_text(
+            metadata.read_text().replace("Version: 0.1.0", "Version: 9.9.9")
+        )
+    elif fault == "extra-zeroconf":
+        copying = bundle / "_internal/zeroconf-0.1.dist-info/licenses/COPYING"
+        copying.parent.mkdir(parents=True)
+        copying.write_bytes(b"x")
+    with pytest.raises(ValueError):
+        artifacts.validate_bundle_directory(bundle, "0.1.0")
+    with pytest.raises(AssertionError):
+        smoke._check_bundle_contents(bundle, ROOT)
+
+
+def test_desktop_layout_rejects_extra_root_member(tmp_path):
+    bundle = _bundle(tmp_path / "desktop", "0.1.0")
+    (bundle / "evil.txt").write_bytes(b"x")
+    with pytest.raises(ValueError, match="root must contain exactly"):
+        artifacts.validate_desktop_directory(bundle, "0.1.0")
+
+
+@pytest.mark.parametrize("fault", [
+    "checks-truncated", "checks-extra", "check-name-int", "commands-missing",
+    "commands-empty", "pytest-subset", "command-failed", "duration-negative",
+    "redaction-false", "extra-field",
+])
+def test_validate_report_rejects_tampered_checks_and_commands(tmp_path, fault):
+    directory = _release(tmp_path)
+    report = _valid_report(directory, "0.1.0")
+    if fault == "checks-truncated":
+        report["test_result"]["checks"] = report["test_result"]["checks"][:1]
+    elif fault == "checks-extra":
+        report["test_result"]["checks"].append(
+            {"name": "fake", "result": "PASS", "exit_code": 0, "summary": []}
+        )
+    elif fault == "check-name-int":
+        report["test_result"]["checks"][0]["name"] = 1
+    elif fault == "commands-missing":
+        del report["commands"]
+    elif fault == "commands-empty":
+        report["commands"] = []
+    elif fault == "pytest-subset":
+        report["commands"][0]["arguments"] = ["-m", "pytest", "tests/test_one.py"]
+    elif fault == "command-failed":
+        report["commands"][0]["success"] = False
+    elif fault == "duration-negative":
+        report["duration_ms"] = -1
+    elif fault == "redaction-false":
+        report["redaction_applied"] = False
+    elif fault == "extra-field":
+        report["unexpected"] = True
+    with pytest.raises(RuntimeError):
+        acceptance.validate_report(report, "0.1.0", COMMIT)
+
+
+def test_stage_copy_failure_leaves_no_destination_and_can_retry(
+    tmp_path, monkeypatch
+):
+    output = ROOT / ".tmp_tests" / f"stage-atomic-{uuid.uuid4().hex}"
+    destination = ROOT / ".tmp_tests" / f"stage-atomic-dest-{uuid.uuid4().hex}"
+    try:
+        run = output / "run-current"
+        directory = run / "release/1.0.0"
+        directory.mkdir(parents=True)
+        _distributions(directory, "1.0.0")
+        bundle = _bundle(tmp_path / "bundle", "1.0.0")
+        artifacts.create_windows_zip(
+            bundle, directory / artifacts.release_names("1.0.0")[0], "1.0.0"
+        )
+        artifacts.write_checksums(directory, "1.0.0")
+        (run / "report.json").write_text(
+            json.dumps(_valid_report(directory)), encoding="utf-8"
+        )
+        monkeypatch.setattr(acceptance, "git", lambda *args: COMMIT)
+        real_copy2 = shutil.copy2
+        calls = {"count": 0}
+
+        def failing_copy2(source, target):
+            calls["count"] += 1
+            if calls["count"] == 2:
+                raise OSError("fixture copy failure")
+            return real_copy2(source, target)
+
+        monkeypatch.setattr(acceptance.shutil, "copy2", failing_copy2)
+        with pytest.raises(OSError, match="fixture copy failure"):
+            acceptance.stage(output, destination, "1.0.0", COMMIT)
+        assert not destination.exists()
+        assert not list(destination.parent.glob(f".{destination.name}.staging-*"))
+        monkeypatch.setattr(acceptance.shutil, "copy2", real_copy2)
+        staged = acceptance.stage(output, destination, "1.0.0", COMMIT)
+        assert {path.name for path in staged.iterdir()} == set(
+            artifacts.release_names("1.0.0")
+        )
+    finally:
+        shutil.rmtree(output, ignore_errors=True)
+        shutil.rmtree(destination, ignore_errors=True)

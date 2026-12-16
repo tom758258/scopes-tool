@@ -19,7 +19,12 @@ import time
 import uuid
 
 from desktop_bundle_smoke import smoke_cli, smoke_desktop_bundle, smoke_launcher
-from release_artifacts import extract_windows_zip, release_names, verify_assets
+from release_artifacts import (
+    extract_windows_zip,
+    linked,
+    release_names,
+    verify_assets,
+)
 from release_builders import (
     ROOT,
     TMP,
@@ -49,6 +54,7 @@ STEPS = (
     "release-layout",
     "wheel-install",
     "sdist-install",
+    "packaged-smoke",
     "preflight",
     "source-unchanged",
 )
@@ -64,6 +70,15 @@ FULL_TEST_COMMAND = (
     "not hardware",
     "-p",
     "no:cacheprovider",
+)
+
+TEST_CHECKS = (
+    "pytest",
+    "desktop-node",
+    "ruff",
+    "text-hygiene",
+    "whitespace",
+    "webui-js-syntax",
 )
 
 INSTALL_CHECK = """
@@ -109,7 +124,13 @@ def safe_test_summary(name, output):
             if match:
                 summary.append(match[1])
                 break
-        for reason in ("Windows PowerShell required", "Windows only"):
+        for reason in (
+            "Windows PowerShell required",
+            "requires Windows PowerShell",
+            "requires PowerShell",
+            "symlink creation is not available",
+            "Windows only",
+        ):
             if any(
                 line.startswith("SKIPPED ") and line.endswith(": " + reason)
                 for line in output.splitlines()
@@ -457,23 +478,9 @@ def acceptance(output_root=".tmp_tests/release_acceptance", *, _test_hooks=None)
         hashes = verify_assets(directory, version)
         report["artifact_hashes"] = hashes
         check_distribution_metadata(directory, version, run_dir / "source")
-        extracted = extract_windows_zip(
+        state["extracted"] = extract_windows_zip(
             directory / release_names(version)[0], run_dir / "windows", version
         )
-        metadata = next(
-            (extracted / "_internal").glob("scopes_tool-*.dist-info/METADATA")
-        )
-        import email
-
-        info = email.message_from_bytes(metadata.read_bytes())
-        require(
-            info["Name"] == "scopes-tool" and info["Version"] == version,
-            "Desktop distribution metadata does not match release version",
-        )
-        if hooks.get("skip_packaged_smoke"):
-            print("[skipped by test hook] packaged smoke", flush=True)
-        else:
-            smoke_desktop_bundle(extracted, version, invoke, extended=True)
         requirements = run_dir / "requirements.txt"
         invoke(
             "export-locked-runtime",
@@ -523,6 +530,14 @@ def acceptance(output_root=".tmp_tests/release_acceptance", *, _test_hooks=None)
                "--help", timeout=90, cwd=run_dir)
         smoke_launcher(scripts / f"scopes-tool-webui-launcher{suffix}", version, invoke, name_prefix=kind)
 
+    def packaged_smoke():
+        if hooks.get("skip_packaged_smoke"):
+            print("[skipped by test hook] packaged smoke", flush=True)
+            return
+        smoke_desktop_bundle(
+            state["extracted"], state["version"], invoke, extended=True
+        )
+
     def preflight():
         invoke(
             "preflight",
@@ -564,6 +579,7 @@ def acceptance(output_root=".tmp_tests/release_acceptance", *, _test_hooks=None)
         step("release-layout", layout)
         step("wheel-install", lambda: installed("wheel"))
         step("sdist-install", lambda: installed("sdist"))
+        step("packaged-smoke", packaged_smoke)
         step("preflight", preflight)
         step("source-unchanged", unchanged)
         report["ok"] = True
@@ -606,9 +622,31 @@ def acceptance(output_root=".tmp_tests/release_acceptance", *, _test_hooks=None)
     return run_dir
 
 
+def _valid_duration(value):
+    return type(value) is int and value >= 0
+
+
 def validate_report(report, version, commit):
     """Validate a full or shareable report for one version and commit."""
     require(isinstance(report, dict), "Acceptance report must be an object")
+    private_keys = {
+        "schema_version", "kind", "ok", "acceptance_mode", "source_commit",
+        "project_version", "hardware_touched", "test_result",
+        "artifact_hashes", "duration_ms", "steps", "commands",
+    }
+    require(
+        set(report) in (private_keys, private_keys | {"redaction_applied"}),
+        "Acceptance report fields are incomplete or unexpected",
+    )
+    if "redaction_applied" in report:
+        require(
+            report["redaction_applied"] is True,
+            "Shareable acceptance report must record redaction",
+        )
+    require(
+        _valid_duration(report.get("duration_ms")),
+        "Acceptance report duration is invalid",
+    )
     expected = {
         "schema_version": 1,
         "kind": "scopes-tool-release-acceptance",
@@ -626,23 +664,77 @@ def validate_report(report, version, commit):
         )
     test_result = report.get("test_result")
     require(
-        isinstance(test_result, dict) and test_result.get("status") == "PASS",
+        isinstance(test_result, dict)
+        and set(test_result) == {"status", "checks"}
+        and test_result.get("status") == "PASS",
         "Acceptance report does not record a passing full test run",
     )
     checks = test_result.get("checks")
+    require(isinstance(checks, list), "Acceptance test checks are incomplete")
+    check_names = [
+        check.get("name") if isinstance(check, dict) else None
+        for check in checks
+    ]
     require(
-        isinstance(checks, list)
-        and checks
-        and checks[0].get("name") == "pytest"
+        check_names[: len(TEST_CHECKS) - 1] == list(TEST_CHECKS[:-1])
+        and len(check_names) >= len(TEST_CHECKS)
+        and all(name == TEST_CHECKS[-1] for name in check_names[len(TEST_CHECKS) - 1 :])
         and all(
-            isinstance(check, dict)
-            and check.get("result") == "PASS"
-            and type(check.get("exit_code")) is int
+            set(check) == {"name", "result", "exit_code", "summary"}
+            and check["result"] == "PASS"
+            and type(check["exit_code"]) is int
             and check["exit_code"] == 0
+            and isinstance(check["summary"], list)
+            and all(isinstance(line, str) for line in check["summary"])
             for check in checks
         ),
         "Acceptance test checks are incomplete",
     )
+    commands = report.get("commands")
+    require(
+        isinstance(commands, list) and commands,
+        "Acceptance report commands are incomplete",
+    )
+    for command in commands:
+        require(
+            isinstance(command, dict)
+            and isinstance(command.get("name"), str)
+            and command.get("success") is True
+            and type(command.get("exit_code")) is int
+            and command["exit_code"] == 0
+            and _valid_duration(command.get("duration_ms")),
+            "Acceptance report commands are incomplete",
+        )
+    command_names = [command["name"] for command in commands]
+    for name in TEST_CHECKS[:-1]:
+        require(
+            command_names.count(name) == 1,
+            "Acceptance report commands are incomplete",
+        )
+    require(
+        command_names.count(TEST_CHECKS[-1])
+        == check_names.count(TEST_CHECKS[-1]),
+        "Acceptance report commands are incomplete",
+    )
+    pytest_commands = [
+        command for command in commands if command["name"] == "pytest"
+    ]
+    if "arguments" in pytest_commands[0]:
+        # Private report: prove the recorded run is the fixed full command,
+        # not a subset. The shareable report omits arguments by design and
+        # is bound by the checks/commands names above plus artifact hashes.
+        arguments = pytest_commands[0]["arguments"]
+        require(
+            isinstance(arguments, list)
+            and len(arguments) == len(FULL_TEST_COMMAND) + 2
+            and tuple(arguments[: len(FULL_TEST_COMMAND)]) == FULL_TEST_COMMAND
+            and arguments[-2] == "--basetemp"
+            and isinstance(arguments[-1], str)
+            and arguments[-1].replace("\\", "/").endswith(
+                "/pytest-no-hardware"
+            ),
+            "Acceptance report does not record the fixed full test command",
+        )
     steps = report.get("steps")
     require(
         isinstance(steps, list)
@@ -653,7 +745,13 @@ def validate_report(report, version, commit):
             for item in steps
         ]
         == [(name, "PASS", 0) for name in STEPS]
-        and all(type(item["exit_code"]) is int for item in steps),
+        and all(
+            set(item) == {"name", "result", "exit_code", "duration_ms", "error"}
+            and type(item["exit_code"]) is int
+            and _valid_duration(item["duration_ms"])
+            and item["error"] is None
+            for item in steps
+        ),
         "Acceptance steps are incomplete",
     )
     hashes = report.get("artifact_hashes")
@@ -693,10 +791,22 @@ def stage(output_root, destination, version, commit):
     )
     verify_assets(source, version, accepted_hashes=hashes)
     destination = output_path(destination, TMP, label="Staging destination")
-    destination.mkdir(parents=False, exist_ok=False)
-    for name in release_names(version):
-        target = destination / name
-        require(not target.exists(), f"Staging destination is not fresh: {target}")
-        shutil.copy2(source / name, target)
-    verify_assets(destination, version, accepted_hashes=hashes)
+    require(
+        not destination.exists() and not linked(destination),
+        f"Staging destination is not fresh: {destination}",
+    )
+    temporary = destination.with_name(
+        f".{destination.name}.staging-{uuid.uuid4().hex}"
+    )
+    temporary = output_path(temporary, TMP, label="Staging destination")
+    try:
+        temporary.mkdir(parents=False, exist_ok=False)
+        for name in release_names(version):
+            shutil.copy2(source / name, temporary / name)
+        verify_assets(temporary, version, accepted_hashes=hashes)
+        temporary.rename(destination)
+    except BaseException:
+        if temporary.is_dir() and not linked(temporary):
+            shutil.rmtree(temporary, ignore_errors=True)
+        raise
     return destination

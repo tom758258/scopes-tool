@@ -58,9 +58,9 @@
 - Preserve completed workflow artifacts and terminal state when later manifest
   writes fail, and classify manifest I/O errors consistently.
 - Add `release-acceptance` to the manual Build Windows workflow. It builds once
-  through the formal nine-step acceptance gate, verifies the report against
+  through the formal eleven-step acceptance gate, verifies the report against
   the release version and source commit, and stages only that run's assets.
-  Evidence reports remain separate from distributables. Only a successful
+  Acceptance reports remain separate from distributables. Only a successful
   acceptance on `main` can optionally create a Draft Release; existing tags
   and releases cannot be overwritten and publishing remains manual.
 - Check the actual packaged and installed CLI Manifest for release-version and

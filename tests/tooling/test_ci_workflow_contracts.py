@@ -188,12 +188,14 @@ def test_release_changes_select_contracts_and_a_single_packaging_build():
         assert _changed_categories(path) == {
             "packaging", "release_layout", "release_contracts",
         }, path
+    # Maintainer decision: these four keep their base trigger scope; the
+    # migration must not widen daily CI beyond directly migrated paths.
     for path in ("scripts/build_windows_bundle.ps1", "scripts/build_desktop.ps1"):
-        assert _changed_categories(path) == {"packaging", "release_contracts"}, path
+        assert _changed_categories(path) == {"packaging"}, path
     assert _changed_categories("desktop/package-lock.json") == {
-        "packaging", "release_layout", "release_contracts",
+        "packaging", "release_layout",
     }
-    assert "release_contracts" in _changed_categories("uv.lock")
+    assert "release_contracts" not in _changed_categories("uv.lock")
     assert "release_contracts" in _changed_categories(".github/workflows/build-windows.yml")
     assert _changed_categories("tests/tooling/test_ci_workflow_contracts.py") == {
         "release_contracts"

@@ -343,7 +343,7 @@ def smoke_host(host, invoke=None, *, timeout=20):
 def smoke_desktop_bundle(directory, version, invoke=None, *, extended=False):
     """Validate layout and run packaged smoke checks for one Desktop tree."""
     directory = Path(directory)
-    validate_desktop_directory(directory)
+    validate_desktop_directory(directory, version)
     invoke = invoke or _default_invoke()
     smoke_cli(
         directory / "scopes-tool.exe",
