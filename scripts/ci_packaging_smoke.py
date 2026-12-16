@@ -4,23 +4,26 @@ from __future__ import annotations
 
 import argparse
 from email.parser import BytesParser
-import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 import tarfile
 import zipfile
 
+from desktop_bundle_smoke import smoke_cli, smoke_host, smoke_launcher, smoke_worker
+from release_artifacts import (
+    HELP_FILES,
+    extract_windows_zip,
+    validate_bundle_directory,
+    validate_desktop_directory,
+    verify_assets,
+)
+from release_builders import Runner, version_of
+
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE_EXECUTABLES = (
-    "scopes-tool.exe",
-    "scopes-tool-webui-launcher.exe",
-    "scopes-tool-webui-host.exe",
-)
 
 
 def _require_file(root: Path, relative: str) -> None:
@@ -42,76 +45,73 @@ def _run(*command: str, env: dict[str, str] | None = None) -> str:
     return result.stdout
 
 
-def _check_bundle_contents(directory: Path) -> None:
-    if not directory.is_dir():
-        raise AssertionError(f"Missing Windows onedir output: {directory}")
-    for filename in BUNDLE_EXECUTABLES:
-        _require_file(directory, filename)
-    internal = directory / "_internal"
-    if not internal.is_dir():
-        raise AssertionError(f"Missing shared _internal: {internal}")
-    if len([path for path in directory.rglob("_internal") if path.is_dir()]) != 1:
-        raise AssertionError("Windows output must have exactly one shared _internal")
-    if (directory / "resources" / "backend").exists():
-        raise AssertionError("Unexpected duplicate Python backend")
-    libraries = list(directory.rglob("python*.dll"))
-    if not libraries or any(path.parent != internal for path in libraries):
-        raise AssertionError("Python runtime libraries must exist only in the shared _internal")
-    if any("portable" in path.name.lower() for path in directory.rglob("*.exe")):
-        raise AssertionError("Unexpected portable executable")
-    _require_file(directory, "_internal/scopes_tool_webui/static/index.html")
+class _Invoke:
+    """Adapt the shared smoke functions to this script's command runner."""
+
+    def __call__(self, name, *args, timeout=None, env=None, cwd=None):
+        merged = {**os.environ, **env} if env is not None else None
+        return _run(*[str(arg) for arg in args], env=merged)
+
+
+def _check_help(directory: Path, source_root: Path) -> None:
     for owner, guide in (("scopes_tool_cli/help", "cli"),
                          ("scopes_tool_webui/static/help", "webui")):
-        for filename in (f"{guide}.html", f"{guide}.zh-TW.html", "supported-models.html",
-                         "supported-models.zh-TW.html", "help.css"):
+        for filename in HELP_FILES[guide]:
             relative = f"_internal/{owner}/{filename}"
             _require_file(directory, relative)
-            if (directory / relative).read_bytes() != (ROOT / "src" / owner / filename).read_bytes():
-                raise AssertionError(f"Packaged Help differs from runtime source: {relative}")
-    if len(list(internal.glob("scopes_tool-*.dist-info/METADATA"))) != 1:
-        raise AssertionError("Missing or duplicate scopes-tool distribution metadata")
+            if (directory / relative).read_bytes() != (
+                source_root / "src" / owner / filename
+            ).read_bytes():
+                raise AssertionError(
+                    f"Packaged Help differs from runtime source: {relative}"
+                )
+
+
+def _check_packaged_metadata(directory: Path, version: str) -> None:
+    metadata_paths = list(
+        (directory / "_internal").glob("scopes_tool-*.dist-info/METADATA")
+    )
+    if len(metadata_paths) != 1:
+        raise AssertionError(
+            "Missing or duplicate scopes-tool distribution metadata"
+        )
+    metadata = BytesParser().parsebytes(metadata_paths[0].read_bytes())
+    if metadata["Name"] != "scopes-tool" or metadata["Version"] != version:
+        raise AssertionError(
+            "Packaged distribution metadata does not match release version"
+        )
+
+
+def _check_bundle_contents(directory: Path, source_root: Path = ROOT) -> None:
+    try:
+        validate_bundle_directory(directory, version_of(source_root))
+    except ValueError as exc:
+        raise AssertionError(str(exc)) from exc
+    _check_help(directory, source_root)
 
 
 def _smoke_cli(cli: str, help_root: Path, version: str) -> None:
-    _run(cli, "--help")
-    manifest = json.loads(_run(cli, "manifest", "--json"))
-    protocol = manifest.get("worker_protocol", {})
-    async_jobs = manifest.get("features", {}).get("common.async_jobs", {})
-    if (manifest.get("tool_version") != version
-            or type(manifest.get("schema_version")) is not int
-            or manifest["schema_version"] != 2
-            or protocol.get("schema_versions") != [3]
-            or type(protocol["schema_versions"][0]) is not int
-            or protocol.get("compatibility_policy") != "v3-only"
-            or async_jobs.get("contract_version") != 1
-            or type(async_jobs["contract_version"]) is not int):
-        raise AssertionError("Packaged Manifest must match the release version and Common v3")
-    # Echo the browser URI from a child process instead of opening a GUI.
-    browser = f'"{Path(sys.executable).as_posix()}" -c "print(__import__(\'sys\').argv[1])" %s'
-    browser_env = {**os.environ, "BROWSER": browser}
-    for options, filename in (((), "cli.html"), (("--lang", "zh-TW"), "cli.zh-TW.html")):
-        uri = _run(cli, "user-guide", *options, env=browser_env).strip()
-        expected = (help_root / filename).as_uri()
-        if uri != expected:
-            raise AssertionError(f"Packaged User Guide URI differs: {uri!r} != {expected!r}")
-    result = json.loads(_run(cli, "identify", "--simulate", "--json"))
-    if result.get("ok") is not True:
-        raise AssertionError(f"Packaged simulator identify did not succeed: {result!r}")
+    try:
+        smoke_cli(cli, help_root, version, _Invoke())
+    except RuntimeError as exc:
+        raise AssertionError(str(exc)) from exc
 
 
-def _check_desktop(directory: Path) -> None:
-    _check_bundle_contents(directory)
-    _require_file(directory, "Scopes Tool.exe")
-    _require_file(directory, "resources/app.asar")
-    if {path.name for path in directory.glob("*.exe")} != {*BUNDLE_EXECUTABLES, "Scopes Tool.exe"}:
-        raise AssertionError("Desktop root must contain exactly the four application executables")
+def _check_desktop(directory: Path, source_root: Path = ROOT) -> None:
+    try:
+        validate_desktop_directory(directory, version_of(source_root))
+    except ValueError as exc:
+        raise AssertionError(str(exc)) from exc
+    _check_help(directory, source_root)
 
 
 def _check_distributions(directory: Path, version: str) -> None:
     def check_metadata(data: bytes) -> None:
         metadata = BytesParser().parsebytes(data)
         if metadata["Name"] != "scopes-tool" or metadata["Version"] != version:
-            raise AssertionError("Distribution metadata does not match scopes-tool and release version")
+            raise AssertionError(
+                "Distribution metadata does not match scopes-tool and release version"
+            )
 
     with zipfile.ZipFile(directory / f"scopes_tool-{version}-py3-none-any.whl") as wheel:
         metadata = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]
@@ -128,72 +128,47 @@ def _check_distributions(directory: Path, version: str) -> None:
         check_metadata(package_info.read())
 
 
-def _check_release(directory: Path, version: str, extract_dir: Path) -> Path:
-    names = {
-        f"scopes-tool-{version}-windows-x64.zip",
-        f"scopes_tool-{version}-py3-none-any.whl",
-        f"scopes_tool-{version}.tar.gz",
-    }
-    if {path.name for path in directory.iterdir()} != names | {"checksums.txt"}:
-        raise AssertionError("Release must contain exactly ZIP, wheel, sdist, and checksums.txt")
-    if any(not path.is_file() or not path.stat().st_size for path in directory.iterdir()):
-        raise AssertionError("Release artifacts must be non-empty files")
-    entries = {}
-    for line in (directory / "checksums.txt").read_text(encoding="utf-8").splitlines():
-        match = re.fullmatch(r"([0-9a-fA-F]{64})  (.+)", line)
-        if not match or match[2] in entries:
-            raise AssertionError("Malformed or duplicate checksum entry")
-        entries[match[2]] = match[1].lower()
-    if set(entries) != names:
-        raise AssertionError("Checksum entries must cover exactly the three distributables")
-    for name, expected in entries.items():
-        digest = hashlib.sha256()
-        with (directory / name).open("rb") as artifact:
-            for block in iter(lambda: artifact.read(1024 * 1024), b""):
-                digest.update(block)
-        if digest.hexdigest() != expected:
-            raise AssertionError(f"SHA-256 mismatch: {name}")
+def _check_release(
+    directory: Path,
+    version: str,
+    extract_dir: Path,
+    source_root: Path = ROOT,
+) -> Path:
+    try:
+        verify_assets(directory, version)
+    except ValueError as exc:
+        raise AssertionError(str(exc)) from exc
     _check_distributions(directory, version)
     extract_dir = extract_dir.resolve()
     extract_dir.relative_to((ROOT / ".tmp_tests").resolve())
-    # A new directory prevents stale files from satisfying layout checks.
-    extract_dir.mkdir(parents=True, exist_ok=False)
-    root = f"scopes-tool-{version}"
-    with zipfile.ZipFile(directory / f"{root}-windows-x64.zip") as archive:
-        for member in archive.infolist():
-            parts = member.filename.replace("\\", "/").split("/")
-            if parts[0] != root or any(part in ("..", ".") or ":" in part for part in parts):
-                raise AssertionError("Windows ZIP must contain a single versioned application root")
-            if (member.external_attr >> 16) & 0o170000 == 0o120000:
-                raise AssertionError("Windows ZIP cannot contain symbolic links")
-        archive.extractall(extract_dir)
-    target = extract_dir / root
-    _check_desktop(target)
-    metadata_path = next((target / "_internal").glob("scopes_tool-*.dist-info/METADATA"))
-    metadata = BytesParser().parsebytes(metadata_path.read_bytes())
-    if metadata["Name"] != "scopes-tool" or metadata["Version"] != version:
-        raise AssertionError("Desktop distribution metadata does not match release version")
+    try:
+        target = extract_windows_zip(
+            directory / f"scopes-tool-{version}-windows-x64.zip",
+            extract_dir,
+            version,
+        )
+    except ValueError as exc:
+        raise AssertionError(str(exc)) from exc
+    _check_help(target, source_root)
+    _check_packaged_metadata(target, version)
     return target
 
 
 def _smoke_installed(python: Path, version: str) -> None:
     # Isolated imports must resolve inside the new environment, never src/.
-    code = """
-import importlib, importlib.metadata, json, pathlib, sys
-assert importlib.metadata.version('scopes-tool') == sys.argv[1]
-for name in ('scopes_tool_core', 'scopes_tool_cli', 'scopes_tool_webui'):
-    pathlib.Path(importlib.import_module(name).__file__).resolve().relative_to(pathlib.Path(sys.prefix).resolve())
-from importlib.resources import files
-for package, relative, guide in (('scopes_tool_cli', 'help', 'cli'), ('scopes_tool_webui', 'static/help', 'webui')):
-    root = files(package).joinpath(relative)
-    for name in (guide + '.html', guide + '.zh-TW.html', 'supported-models.html', 'supported-models.zh-TW.html', 'help.css'):
-        assert root.joinpath(name).is_file(), name
-print(json.dumps(str(files('scopes_tool_cli').joinpath('help'))))
-"""
-    help_root = Path(json.loads(_run(str(python), "-I", "-c", code, version)))
+    from release_acceptance import INSTALL_CHECK
+
+    help_root = Path(json.loads(_run(str(python), "-I", "-c", INSTALL_CHECK, version)))
     _smoke_cli(str(python.parent / "scopes-tool.exe"), help_root, version)
     _run(str(python.parent / "scopes-tool-webui.exe"), "--help")
-    _require_file(python.parent, "scopes-tool-webui-launcher.exe")
+    smoke_launcher(python.parent / "scopes-tool-webui-launcher.exe", version, _Invoke())
+
+
+def _extended(target: Path, version: str) -> None:
+    invoke = Runner()
+    smoke_launcher(target / "scopes-tool-webui-launcher.exe", version, invoke)
+    smoke_worker(target / "scopes-tool.exe", invoke)
+    smoke_host(target / "scopes-tool-webui-host.exe", invoke)
 
 
 def main() -> int:
@@ -205,8 +180,11 @@ def main() -> int:
     parser.add_argument("--expected-version")
     parser.add_argument("--extract-dir", type=Path)
     parser.add_argument("--layout-only", action="store_true")
+    parser.add_argument("--extended", action="store_true")
+    parser.add_argument("--source-root", type=Path, default=ROOT)
     args = parser.parse_args()
-    if sys.platform != "win32":
+    source_root = args.source_root.resolve()
+    if sys.platform != "win32" and not args.layout_only:
         parser.error("real Windows packaging smoke requires Windows")
 
     if args.release_dir or args.installed_python:
@@ -217,23 +195,35 @@ def main() -> int:
         else:
             if not args.extract_dir:
                 parser.error("--extract-dir under .tmp_tests is required for release checks")
-            target = _check_release(args.release_dir, args.expected_version, args.extract_dir)
+            target = _check_release(
+                args.release_dir, args.expected_version, args.extract_dir, source_root
+            )
             if not args.layout_only:
-                _smoke_cli(str(target / "scopes-tool.exe"), target / "_internal/scopes_tool_cli/help",
-                           args.expected_version)
+                _smoke_cli(
+                    str(target / "scopes-tool.exe"),
+                    target / "_internal/scopes_tool_cli/help",
+                    args.expected_version,
+                )
+                if args.extended:
+                    _extended(target, args.expected_version)
         print("Release packaging smoke passed (no hardware)")
         return 0
 
-    bundle = ROOT / "dist" / "scopes-tool"
-    _check_bundle_contents(bundle)
-    target = bundle
+    target = source_root / "dist" / "scopes-tool"
     if args.mode == "desktop":
-        target = ROOT / "dist" / "desktop" / "win-unpacked"
-        _check_desktop(target)
+        target = source_root / "dist" / "desktop" / "win-unpacked"
+        _check_desktop(target, source_root)
+    else:
+        _check_bundle_contents(target, source_root)
     if not args.layout_only:
-        version = re.search(r'^version = "([^"]+)"',
-                            (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.MULTILINE)[1]
-        _smoke_cli(str(target / "scopes-tool.exe"), target / "_internal/scopes_tool_cli/help", version)
+        version = version_of(source_root)
+        _smoke_cli(
+            str(target / "scopes-tool.exe"),
+            target / "_internal/scopes_tool_cli/help",
+            version,
+        )
+        if args.extended:
+            _extended(target, version)
     print(f"Windows {args.mode} packaging smoke passed (no hardware)")
     return 0
 

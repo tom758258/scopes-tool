@@ -89,6 +89,10 @@ jobs:
               - 'src/**'
               - 'desktop/**'
               - 'scripts/build*.ps1'
+              - 'scripts/release_tool.py'
+              - 'scripts/release_builders.py'
+              - 'scripts/release_artifacts.py'
+              - 'scripts/desktop_bundle_smoke.py'
               - 'scripts/scopes-tool-windows.spec'
               - 'scripts/windows_*_entry.py'
               - 'scripts/ci_packaging_smoke.py'
@@ -100,6 +104,10 @@ jobs:
               - '.github/workflows/build-windows.yml'
             release_layout:
               - 'scripts/build_release.ps1'
+              - 'scripts/release_tool.py'
+              - 'scripts/release_builders.py'
+              - 'scripts/release_artifacts.py'
+              - 'scripts/desktop_bundle_smoke.py'
               - 'scripts/ci_packaging_smoke.py'
               - 'desktop/package.json'
               - 'desktop/package-lock.json'
@@ -110,7 +118,11 @@ jobs:
               - 'tests/tooling/test_ci_workflow_contracts.py'
               - 'scripts/build_release.ps1'
               - 'scripts/release-acceptance.ps1'
-              - 'scripts/release_test_evidence.py'
+              - 'scripts/release_tool.py'
+              - 'scripts/release_builders.py'
+              - 'scripts/release_artifacts.py'
+              - 'scripts/desktop_bundle_smoke.py'
+              - 'scripts/release_acceptance.py'
               - 'scripts/ci_packaging_smoke.py'
               - 'scripts/_validation_helpers.ps1'
               - 'tests/packaging/**'
@@ -321,7 +333,7 @@ jobs:
         run: >-
           .\.venv\Scripts\python.exe -m pytest -q -rs
           --basetemp .tmp_tests/ci-release-contracts tests/packaging/test_release_acceptance.py
-          tests/packaging/test_release_test_evidence.py tests/tooling/test_ci_workflow_contracts.py
+          tests/tooling/test_ci_workflow_contracts.py
 
   windows-validation-shared:
     name: Windows validation shared Python 3.13

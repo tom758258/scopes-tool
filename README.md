@@ -244,28 +244,32 @@ From a clean, fully committed HEAD, run the no-hardware acceptance gate:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-acceptance.ps1
 ```
 
-Before packaging, acceptance requires no-hardware test evidence for the same clean commit.
+Every acceptance run first executes the complete no-hardware pytest suite
+once, together with the Desktop Node runtime, JavaScript syntax, Ruff, text
+hygiene and first-parent whitespace checks. Earlier test results are never
+reused.
 
-- The default `-TestMode Auto` reuses a matching local record or runs the local Windows test profile
-  (pytest excluding hardware, Node runtime and syntax checks, Ruff, and text/whitespace checks).
-- Local testing requires PowerShell 7 (`pwsh`) as well as the existing Windows build tools, but no GitHub
-  account, token, CLI, or GitHub connection. `-TestMode Full` reruns local tests even if evidence exists.
-- The record under the acceptance output root is reusable only for the same commit, profile, and recorded
-  tool/package environment (including Node and both PowerShell executable paths and versions).
-- Local tests require Python optimization to be disabled and the first parent of HEAD to be available
-  (unless HEAD is the initial commit). No Git fetch is performed automatically. Local results do not
-  claim cross-platform CI coverage.
+- Acceptance requires Windows x64, the project `.venv` matching `uv.lock`,
+  PowerShell 7 (`pwsh`) and the existing Windows build tools, but no GitHub
+  account, token, CLI, or GitHub connection.
+- Python optimization must be disabled and the first parent of HEAD must be
+  available (unless HEAD is the initial commit). No Git fetch is performed
+  automatically. Local results do not claim cross-platform CI coverage.
 - Package installation and building may still require dependency downloads.
 
-Acceptance checks tools, `uv.lock`, versions, artifact metadata, checksums, and Desktop layout, builds
-once, and installs the final wheel/sdist in separate clean environments.
+Acceptance then builds once from a snapshot of the same committed HEAD and
+checks versions, artifact metadata, checksums, and Desktop layout. It installs
+the final wheel and sdist in separate clean environments using the locked
+dependency set.
 
-- It verifies imports, CLI Help, bilingual offline Help, simulation, no-hardware CLI preflight, and
-  unchanged HEAD/worktree.
-- Reports record step results, test attempt source and failure category, exit codes, timings, and command
-  output under `.tmp_tests/release_acceptance/`.
-- `-OutputRoot` must stay inside `.tmp_tests/`; intermediates use `build/` and `dist/`. No live VISA
-  access, commits, tags, or publication occur.
+- It verifies imports, entry points, CLI Help, bilingual offline Help,
+  simulation, the packaged Launcher, simulated Worker and Desktop Host
+  lifecycles, no-hardware CLI preflight, unchanged HEAD/worktree, and the
+  SHA-256 of all four original artifacts.
+- Reports record step results, this run's test results, exit codes, timings,
+  artifact hashes, and command output under `.tmp_tests/release_acceptance/`.
+- `-OutputRoot` must stay inside `.tmp_tests/`. No live VISA access, commits,
+  tags, or publication occur.
 
 Conditional packaging CI builds Desktop or the release layout once per job and
 runs packaged CLI smoke, not GUI or live-instrument validation. Full acceptance
@@ -274,18 +278,16 @@ is available locally or through the manual Action.
 The manual **Build Windows** Action defaults to `release` with `create_draft=false`.
 
 - Its `bundle`, `desktop`, and `release` modes upload build and packaging-smoke artifacts only.
-- `release-acceptance` runs the same ten-step no-hardware gate once under
-  `.tmp_tests/actions-release-acceptance/`.
-- In Actions, Auto checks the exact commit's latest main-push Tests workflow and required jobs using the
-  built-in read-only token; a successful applicable run avoids rerunning local tests.
-- Missing, pending, cancelled, or unavailable evidence falls back to local tests unless a completed CI
-  run or job has explicitly failed.
-- Only a zero-exit, all-PASS report with clean committed HEAD and matching commit/version allows upload
-  of that run's four original release assets.
-- Acceptance checks out HEAD and its first parent for the fallback whitespace check.
-- Shareable reports and test diagnostics contain selected results and safe test statistics, not raw logs,
-  local paths or tool environment strings; full reports remain local. Available failure reports are
-  uploaded separately.
+- `release-acceptance` runs the same eleven-step no-hardware gate once under
+  `.tmp_tests/actions-release-acceptance/`, including the complete test suite.
+- Only a zero-exit, all-PASS report with clean committed HEAD and matching
+  commit/version allows staging of that run's four original release assets;
+  their hashes are rechecked after staging and after Draft download.
+- Acceptance checks out HEAD and its first parent for the whitespace check.
+- Shareable reports and test diagnostics contain selected results, safe test
+  statistics, and artifact hashes, not raw logs, local paths or tool
+  environment strings; full reports remain local. Available failure reports
+  are uploaded separately.
 - Only this mode with `create_draft=true` on `main` may create a Draft Release for that commit. Existing
   tags/releases are rejected; publishing remains manual.
 

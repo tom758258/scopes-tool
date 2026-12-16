@@ -57,9 +57,10 @@ failed, was skipped, was blocked, or was not run. Documentation-only changes
 normally need relevant document checks, not hardware or release builds.
 
 For formal Windows release acceptance, use `scripts/release-acceptance.ps1`
-from clean committed HEAD. Its default Auto mode uses valid local test evidence
-or runs the local test profile without GitHub; Full forces a rerun. See the
-[root README](../README.md) for prerequisites and the Tests CI reuse policy.
+from clean committed HEAD. Every run executes the complete no-hardware test
+suite once before building from a snapshot of that commit; earlier results are
+never reused and no GitHub connection is required. See the
+[root README](../README.md) for prerequisites and artifact handoff rules.
 
 ## Real-Instrument Validation
 
