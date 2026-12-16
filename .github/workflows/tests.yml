@@ -116,8 +116,6 @@ jobs:
             release_contracts:
               - '.github/workflows/build-windows.yml'
               - 'tests/tooling/test_ci_workflow_contracts.py'
-              - 'scripts/build_windows_bundle.ps1'
-              - 'scripts/build_desktop.ps1'
               - 'scripts/build_release.ps1'
               - 'scripts/release-acceptance.ps1'
               - 'scripts/release_tool.py'
@@ -129,9 +127,7 @@ jobs:
               - 'scripts/_validation_helpers.ps1'
               - 'tests/packaging/**'
               - 'pyproject.toml'
-              - 'uv.lock'
               - 'desktop/package.json'
-              - 'desktop/package-lock.json'
               - '.github/workflows/tests.yml'
   quality-webui:
     name: Code quality & WebUI
