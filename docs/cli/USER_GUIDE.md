@@ -48,7 +48,8 @@ For a Python installation, replace `.\scopes-tool.exe` with `scopes-tool`.
 | Dry-run | `--dry-run` validates and plans supported operations without opening an instrument session or creating output files. Availability is command-specific. |
 | Live | A one-shot Live command requires your explicit `--resource` or `SCOPES_TOOL_RESOURCE`. `--model` cannot replace detected Live identity. |
 
-In simulation and planning, `--model` selects a registered canonical model ID.
+In simulation and planning, `--model` selects a registered canonical model ID
+and defaults to `keysight-dsox4024a` when omitted.
 
 Start without hardware:
 
@@ -157,7 +158,9 @@ Finite workflows include `measure-log`, `measure-until`, `capture-batch`, `captu
 `sequence` where supported.
 
 - Choose finite counts, timeouts, and output destinations.
-- Some workflows offer `--no-save`; standalone `capture` always produces artifacts.
+- `capture-monitor`, `measure-log`, `measure-until`, `triggered-measure-loop`,
+  and `sequence` offer `--no-save` to skip host-side result files; standalone
+  `capture` always produces artifacts.
 
 Generic Sequence supports `wait`, `single`, `wait-trigger`, `measure`, `capture`, `screenshot`, and
 `cleanup`, subject to model capabilities.
@@ -194,12 +197,23 @@ Live Workers require both `--live --resource <RESOURCE>` and the correct expecte
   final summary before treating shutdown as complete. Do not expose Worker or WebUI ports to untrusted
   networks.
 
-For optional read-only numeric Measure Streaming, start a separate Worker with `--streaming` (for
-example, `scopes-tool worker --simulate --model keysight-dsox4024a --streaming --format jsonl`).
+For optional read-only numeric Measure Streaming, start a separate Worker
+with `--streaming`:
 
-- After any setup jobs finish, send the one-time `measure-stream-start` control via `POST /command`. It
-  supports finite cycles or unlimited cycles until `POST /stop`; it does not stream waveforms, persist
-  samples, or support restart/pause/resume.
+```powershell
+.\scopes-tool.exe worker --simulate --model keysight-dsox4024a --streaming --port 8765 --format jsonl
+```
+
+- After any setup jobs finish, send the one-time `measure-stream-start`
+  control. A minimal finite example through `send-command`:
+
+```powershell
+.\scopes-tool.exe send-command --port 8765 --command measure-stream-start --arguments-json '{"measurements":[{"id":"ch1_vpp","channel":1,"item":"vpp"}],"count":3,"interval_seconds":1.0}' --json
+```
+
+- `count` is the number of complete measurement cycles; omit it (or use
+  `null`) for unlimited cycles until `POST /stop`. Streaming does not stream
+  waveforms, persist samples, or support restart/pause/resume.
 - This opt-in mode is distinct from ordinary queued Async Jobs.
 
 ## Errors and troubleshooting

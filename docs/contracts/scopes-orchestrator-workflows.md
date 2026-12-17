@@ -7,7 +7,8 @@ Manifest schema version: `2`; ordinary CLI schema version: `2`.
 Compatibility policy: `v3-only`
 
 This document gives Scopes-specific workflows for agents that drive the
-Keysight oscilloscope CLI and worker. Shared lifecycle ordering is defined in
+vendor-neutral oscilloscope CLI and worker (Keysight and Tektronix profiles
+alike; model-specific limits remain in the Supported Models guide). Shared lifecycle ordering is defined in
 [Common Orchestrator Workflows](common-orchestrator-workflows.md). Shared event
 envelope rules are defined in
 [Common CLI JSON / JSONL Contract](common-cli-jsonl-contract.md). Worker
@@ -22,7 +23,9 @@ schema 2 declares `v3-only`, `[3]`, `multi_job`/`startup`,
 `common.async_jobs` version 1, plus optional `common.streaming` version 1
 with `deferred_start`. Ordinary Workers still adopt only Async Jobs. With
 `worker --streaming --format jsonl`, the one-time
-`measure-stream-start` command is a control, not a Job. Existing
+`measure-stream-start` command is a control, not a Job; its response `kind`
+is `control` even when sent to a Worker without `--streaming`, which rejects
+it with HTTP `400`. Existing
 `stop-acquisition` and all inventory commands remain Async Jobs;
 lifecycle `POST /stop` is separate. Ordinary CLI JSON, capabilities, and
 domain artifacts retain their independent contracts.
@@ -225,17 +228,24 @@ resource are fixed at Worker startup. A top-level `context` field is not
 allowed, and command arguments cannot override startup mode, model, or
 resource.
 
-Start a worker in simulator mode:
+Start a worker in simulator mode, requesting an available port with
+`--port 0` so a stale or foreign process on a fixed port is never mistaken
+for this Worker:
 
 ```text
-scopes-tool worker --simulate --model keysight-dsox4024a --port 8765 --format jsonl
+scopes-tool worker --simulate --model keysight-dsox4024a --port 0 --format jsonl
 ```
 
 For live mode, require an operator-selected resource:
 
 ```text
-scopes-tool worker --live --resource USB0::...::INSTR --model keysight-dsox4024a --port 8765 --format jsonl
+scopes-tool worker --live --resource USB0::...::INSTR --model keysight-dsox4024a --port 0 --format jsonl
 ```
+
+Read the actual bound port from the `ready` event and use it in place of
+`<PORT>` in the client examples below; verify the `run_id` matches the
+`ready` event before sending commands or stop, so another process that later
+takes the port is never stopped by mistake.
 
 Wait for the Common control-plane readiness signal: read the worker stdout
 JSONL `ready` event or poll `GET /status` until a valid Common Status has
@@ -248,70 +258,70 @@ independent CLI host options retain their existing behavior.
 The Scopes CLI helper for polling is:
 
 ```text
-scopes-tool wait-ready --port 8765 --json
+scopes-tool wait-ready --port <PORT> --json
 ```
 
 After readiness, submit Scopes domain work with the Common `/command` envelope
 through `scopes-tool send-command`:
 
 ```text
-scopes-tool send-command --port 8765 --command identify --arguments-json "{}" --json
-scopes-tool send-command --port 8765 --command capture --arguments-json "{\"channel\":[1],\"points\":1000,\"csv\":\"C:/results/capture.csv\",\"meta\":\"C:/results/capture_meta.json\"}" --json
-scopes-tool send-command --port 8765 --command capture --arguments-json "{\"channel\":[1],\"points\":1000,\"csv\":\"C:/results/capture.csv\",\"meta\":\"C:/results/capture_meta.json\",\"wait_trigger\":true,\"trigger_timeout_ms\":5000,\"trigger_poll_interval_ms\":100}" --json
-scopes-tool send-command --port 8765 --command sample-rate --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command sample-rate --arguments-json "{\"query\":true,\"maximum\":true}" --json
-scopes-tool send-command --port 8765 --command acquisition-points --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command record-length --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command segmented-memory --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command force-trigger --arguments-json "{}" --json
-scopes-tool send-command --port 8765 --command dvm-enable --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command dvm-source --arguments-json "{\"channel\":1}" --json
-scopes-tool send-command --port 8765 --command dvm-mode --arguments-json "{\"mode\":\"dc-rms\"}" --json
-scopes-tool send-command --port 8765 --command dvm-auto-range --arguments-json "{\"enabled\":true}" --json
-scopes-tool send-command --port 8765 --command dvm-current --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command dvm-query --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command demo-query --arguments-json "{}" --json
-scopes-tool send-command --port 8765 --command demo-output --arguments-json "{\"enabled\":true}" --json
-scopes-tool send-command --port 8765 --command demo-function --arguments-json "{\"function\":\"runt\"}" --json
-scopes-tool send-command --port 8765 --command demo-phase --arguments-json "{\"degrees\":90}" --json
-scopes-tool send-command --port 8765 --command wgen-query --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command wgen-output --arguments-json "{\"enabled\":true}" --json
-scopes-tool send-command --port 8765 --command wgen-function --arguments-json "{\"function\":\"sine\"}" --json
-scopes-tool send-command --port 8765 --command wgen-frequency --arguments-json "{\"hz\":1000}" --json
-scopes-tool send-command --port 8765 --command wgen-voltage --arguments-json "{\"amplitude\":0.5}" --json
-scopes-tool send-command --port 8765 --command wgen-offset --arguments-json "{\"volts\":0}" --json
-scopes-tool send-command --port 8765 --command wgen-load --arguments-json "{\"load\":\"one-meg\"}" --json
-scopes-tool send-command --port 8765 --command search-state --arguments-json "{\"enabled\":true}" --json
-scopes-tool send-command --port 8765 --command search-mode --arguments-json "{\"mode\":\"edge\"}" --json
-scopes-tool send-command --port 8765 --command search-count --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-edge --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-edge --arguments-json "{\"source_channel\":1,\"level\":0.5,\"slope\":\"positive\"}" --json
-scopes-tool send-command --port 8765 --command trigger-sweep --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-sweep --arguments-json "{\"mode\":\"normal\"}" --json
-scopes-tool send-command --port 8765 --command trigger-noise-reject --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-noise-reject --arguments-json "{\"enabled\":false}" --json
-scopes-tool send-command --port 8765 --command trigger-hf-reject --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-hf-reject --arguments-json "{\"enabled\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-pulse-width --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-pulse-width --arguments-json "{\"channel\":1,\"polarity\":\"positive\",\"qualifier\":\"less_than\",\"time_seconds\":0.000001}" --json
-scopes-tool send-command --port 8765 --command trigger-runt --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-runt --arguments-json "{\"channel\":1,\"polarity\":\"either\",\"qualifier\":\"none\",\"low_level_volts\":-0.5,\"high_level_volts\":0.5}" --json
-scopes-tool send-command --port 8765 --command trigger-transition --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-transition --arguments-json "{\"channel\":1,\"slope\":\"positive\",\"qualifier\":\"greater_than\",\"time_seconds\":0.000005,\"low_level_volts\":-0.5,\"high_level_volts\":0.5}" --json
-scopes-tool send-command --port 8765 --command trigger-delay --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-delay --arguments-json "{\"arm_channel\":1,\"arm_slope\":\"positive\",\"trigger_channel\":2,\"trigger_slope\":\"negative\",\"time_seconds\":0.000001,\"count\":2}" --json
-scopes-tool send-command --port 8765 --command trigger-edge-burst --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-edge-burst --arguments-json "{\"source_channel\":1,\"slope\":\"positive\",\"count\":3,\"idle_time\":0.000001}" --json
-scopes-tool send-command --port 8765 --command trigger-tv --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-tv --arguments-json "{\"source_channel\":1,\"standard\":\"ntsc\",\"mode\":\"line-field1\",\"line\":20,\"polarity\":\"negative\"}" --json
-scopes-tool send-command --port 8765 --command trigger-pattern --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-pattern --arguments-json "{\"pattern\":\"XXX1\"}" --json
-scopes-tool send-command --port 8765 --command trigger-or --arguments-json "{\"query\":true}" --json
-scopes-tool send-command --port 8765 --command trigger-or --arguments-json "{\"pattern\":\"XXXR\"}" --json
-scopes-tool send-command --port 8765 --command channel-impedance --arguments-json "{\"channel\":1,\"impedance\":\"one-meg\"}" --json
-scopes-tool send-command --port 8765 --command channel-impedance --arguments-json "{\"channel\":1,\"impedance\":\"fifty\",\"allow_50_ohm\":true}" --json
-scopes-tool send-command --port 8765 --command channel-range --arguments-json "{\"channel\":1,\"volts_full_scale\":4}" --json
-scopes-tool send-command --port 8765 --command channel-vernier --arguments-json "{\"channel\":1,\"off\":true}" --json
+scopes-tool send-command --port <PORT> --command identify --arguments-json "{}" --json
+scopes-tool send-command --port <PORT> --command capture --arguments-json "{\"channel\":[1],\"points\":1000,\"csv\":\"C:/results/capture.csv\",\"meta\":\"C:/results/capture_meta.json\"}" --json
+scopes-tool send-command --port <PORT> --command capture --arguments-json "{\"channel\":[1],\"points\":1000,\"csv\":\"C:/results/capture.csv\",\"meta\":\"C:/results/capture_meta.json\",\"wait_trigger\":true,\"trigger_timeout_ms\":5000,\"trigger_poll_interval_ms\":100}" --json
+scopes-tool send-command --port <PORT> --command sample-rate --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command sample-rate --arguments-json "{\"query\":true,\"maximum\":true}" --json
+scopes-tool send-command --port <PORT> --command acquisition-points --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command record-length --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command segmented-memory --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command force-trigger --arguments-json "{}" --json
+scopes-tool send-command --port <PORT> --command dvm-enable --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command dvm-source --arguments-json "{\"channel\":1}" --json
+scopes-tool send-command --port <PORT> --command dvm-mode --arguments-json "{\"mode\":\"dc-rms\"}" --json
+scopes-tool send-command --port <PORT> --command dvm-auto-range --arguments-json "{\"enabled\":true}" --json
+scopes-tool send-command --port <PORT> --command dvm-current --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command dvm-query --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command demo-query --arguments-json "{}" --json
+scopes-tool send-command --port <PORT> --command demo-output --arguments-json "{\"enabled\":true}" --json
+scopes-tool send-command --port <PORT> --command demo-function --arguments-json "{\"function\":\"runt\"}" --json
+scopes-tool send-command --port <PORT> --command demo-phase --arguments-json "{\"degrees\":90}" --json
+scopes-tool send-command --port <PORT> --command wgen-query --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command wgen-output --arguments-json "{\"enabled\":true}" --json
+scopes-tool send-command --port <PORT> --command wgen-function --arguments-json "{\"function\":\"sine\"}" --json
+scopes-tool send-command --port <PORT> --command wgen-frequency --arguments-json "{\"hz\":1000}" --json
+scopes-tool send-command --port <PORT> --command wgen-voltage --arguments-json "{\"amplitude\":0.5}" --json
+scopes-tool send-command --port <PORT> --command wgen-offset --arguments-json "{\"volts\":0}" --json
+scopes-tool send-command --port <PORT> --command wgen-load --arguments-json "{\"load\":\"one-meg\"}" --json
+scopes-tool send-command --port <PORT> --command search-state --arguments-json "{\"enabled\":true}" --json
+scopes-tool send-command --port <PORT> --command search-mode --arguments-json "{\"mode\":\"edge\"}" --json
+scopes-tool send-command --port <PORT> --command search-count --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-edge --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-edge --arguments-json "{\"source_channel\":1,\"level\":0.5,\"slope\":\"positive\"}" --json
+scopes-tool send-command --port <PORT> --command trigger-sweep --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-sweep --arguments-json "{\"mode\":\"normal\"}" --json
+scopes-tool send-command --port <PORT> --command trigger-noise-reject --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-noise-reject --arguments-json "{\"enabled\":false}" --json
+scopes-tool send-command --port <PORT> --command trigger-hf-reject --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-hf-reject --arguments-json "{\"enabled\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-pulse-width --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-pulse-width --arguments-json "{\"channel\":1,\"polarity\":\"positive\",\"qualifier\":\"less_than\",\"time_seconds\":0.000001}" --json
+scopes-tool send-command --port <PORT> --command trigger-runt --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-runt --arguments-json "{\"channel\":1,\"polarity\":\"either\",\"qualifier\":\"none\",\"low_level_volts\":-0.5,\"high_level_volts\":0.5}" --json
+scopes-tool send-command --port <PORT> --command trigger-transition --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-transition --arguments-json "{\"channel\":1,\"slope\":\"positive\",\"qualifier\":\"greater_than\",\"time_seconds\":0.000005,\"low_level_volts\":-0.5,\"high_level_volts\":0.5}" --json
+scopes-tool send-command --port <PORT> --command trigger-delay --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-delay --arguments-json "{\"arm_channel\":1,\"arm_slope\":\"positive\",\"trigger_channel\":2,\"trigger_slope\":\"negative\",\"time_seconds\":0.000001,\"count\":2}" --json
+scopes-tool send-command --port <PORT> --command trigger-edge-burst --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-edge-burst --arguments-json "{\"source_channel\":1,\"slope\":\"positive\",\"count\":3,\"idle_time\":0.000001}" --json
+scopes-tool send-command --port <PORT> --command trigger-tv --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-tv --arguments-json "{\"source_channel\":1,\"standard\":\"ntsc\",\"mode\":\"line-field1\",\"line\":20,\"polarity\":\"negative\"}" --json
+scopes-tool send-command --port <PORT> --command trigger-pattern --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-pattern --arguments-json "{\"pattern\":\"XXX1\"}" --json
+scopes-tool send-command --port <PORT> --command trigger-or --arguments-json "{\"query\":true}" --json
+scopes-tool send-command --port <PORT> --command trigger-or --arguments-json "{\"pattern\":\"XXXR\"}" --json
+scopes-tool send-command --port <PORT> --command channel-impedance --arguments-json "{\"channel\":1,\"impedance\":\"one-meg\"}" --json
+scopes-tool send-command --port <PORT> --command channel-impedance --arguments-json "{\"channel\":1,\"impedance\":\"fifty\",\"allow_50_ohm\":true}" --json
+scopes-tool send-command --port <PORT> --command channel-range --arguments-json "{\"channel\":1,\"volts_full_scale\":4}" --json
+scopes-tool send-command --port <PORT> --command channel-vernier --arguments-json "{\"channel\":1,\"off\":true}" --json
 ```
 
 The accepted response only means the Common envelope was accepted and the
@@ -319,7 +329,7 @@ Scopes job was enqueued. It is not command success, trigger success, or query
 success. Poll status or consume the worker JSONL events:
 
 ```text
-scopes-tool status --port 8765 --json
+scopes-tool status --port <PORT> --json
 ```
 
 Use the `job_finished` event's state, `ok`, `exit_code`, `result`, `files`,
@@ -338,7 +348,7 @@ poll state. `timeout` and `unknown` outcomes do not produce capture artifacts.
 Use cooperative cleanup:
 
 ```text
-scopes-tool stop --port 8765 --json
+scopes-tool stop --port <PORT> --json
 ```
 
 ## Subprocess Example
@@ -374,7 +384,7 @@ worker = subprocess.Popen(
         "--model",
         "keysight-dsox4024a",
         "--port",
-        "8765",
+        "0",
         "--format",
         "jsonl",
     ],
@@ -441,7 +451,8 @@ try:
     assert ready["run_id"]
     assert ready["features"] == {"common.async_jobs": {"contract_version": 1}}
     assert ready["host"] == "127.0.0.1"
-    assert ready["port"] == 8765
+    assert isinstance(ready["port"], int) and ready["port"] > 0
+    port = str(ready["port"])
     assert ready["mode"] == "simulate"
     assert ready["model"] == "keysight-dsox4024a"
     assert ready["resource"] is None
@@ -457,7 +468,7 @@ try:
             "scopes_tool_cli.cli",
             "wait-ready",
             "--port",
-            "8765",
+            port,
             "--json",
         ],
         text=True,
@@ -490,7 +501,7 @@ try:
             "scopes_tool_cli.cli",
             "send-command",
             "--port",
-            "8765",
+            port,
             "--command",
             "identify",
             "--arguments-json",
@@ -536,22 +547,44 @@ try:
 except Exception as exc:
     workflow_error = exc
 finally:
-    stop = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "scopes_tool_cli.cli",
-            "stop",
-            "--port",
-            "8765",
-            "--json",
-        ],
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    if stop.stdout:
-        json.loads(stop.stdout)
+    # Stop only the Worker this process started: confirm the process now
+    # answering on the port still reports the ready event's run_id.
+    if ready is not None:
+        status = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "scopes_tool_cli.cli",
+                "status",
+                "--port",
+                str(ready["port"]),
+                "--json",
+            ],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        try:
+            status_payload = json.loads(status.stdout)
+        except (ValueError, TypeError):
+            status_payload = {}
+        if status_payload.get("run_id") == ready["run_id"]:
+            stop = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "scopes_tool_cli.cli",
+                    "stop",
+                    "--port",
+                    str(ready["port"]),
+                    "--json",
+                ],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            if stop.stdout:
+                json.loads(stop.stdout)
     if ready is not None:
         try:
             summary = wait_event(
@@ -610,11 +643,12 @@ The CLI still supports single-response JSON for one-shot work:
 ```python
 import json
 import subprocess
+import sys
 
 
 def run_scope_json(args):
     proc = subprocess.run(
-        ["python", "-m", "scopes_tool_cli.cli", *args, "--json"],
+        [sys.executable, "-m", "scopes_tool_cli.cli", *args, "--json"],
         text=True,
         capture_output=True,
         check=False,
@@ -688,7 +722,9 @@ selecting the resource.
 Prefer `scopes-tool stop` for worker cleanup. Stop accepts an empty body, `{}`,
 or optional schema 3 and string reason, acknowledging with HTTP 202 and
 `error: null`; clients also accept Common HTTP 200 acknowledgements. Repeated
-stop is harmless. Acceptance does not establish job or cleanup completion.
+stop does not repeat side effects, and because the first stop begins server
+shutdown a repeated stop may receive no acknowledgement at all; that missing
+acknowledgement is normal, not a cleanup failure. Acceptance does not establish job or cleanup completion.
 Wait for summary, any later observable cleanup/error evidence, stdout EOF, and
 actual process exit. Preserve known failure even after a successful summary
 or exit 0. Keep confirmed job results separately. Natural completion requires

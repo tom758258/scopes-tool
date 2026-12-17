@@ -80,7 +80,14 @@ Capability Profile 僅描述可用功能，不代表儀器已安裝對應選配�
 <li><a href="#system-diagnostics-workflows-and-host-functions">系統、診斷、工作流程與主機功能</a></li>
 <li><a href="#other-unsupported-feature-families">其他不支援的功能</a></li>
 <li><a href="#keysight-infiniivision-model-support">Keysight InfiniiVision 型號支援</a></li>
+<li><a href="#acquisition">擷取</a></li>
 <li><a href="#instrument-side-math-matrix">儀器端 Math 矩陣</a></li>
+<li><a href="#waveform-measurement-and-display">波形、量測與顯示</a></li>
+<li><a href="#reference-dvm-demo-and-wgen">Reference、DVM、Demo 與 WGEN</a></li>
+<li><a href="#serial-search-and-save">Serial、Search 與 Save</a></li>
+<li><a href="#series-differences">系列差異</a></li>
+<li><a href="#screenshot-search-labels-and-annotation">截圖、Search、標籤與 Annotation</a></li>
+<li><a href="#segmented-memory-and-serial-details">Segmented Memory 與 Serial 細節</a></li>
 </ul>
 <p><a id="canonical-physical-model-identity"></a></p>
 <h2 id="標準實體型號身分">標準實體型號身分</h2>
@@ -211,9 +218,11 @@ Live 操作以連接儀器的識別結果為準。</p>
 <p>Tektronix Profile 僅允許下方型號支援章節記載的既有操作子集。</p>
 <ul>
 <li>三者皆支援 BYTE 波形擷取、 型號專屬單來源量測、通道電壓 Offset、原生狀態工作流程、依能力限制的擷取檢查與清理， 以及型號專屬 Sequence 子集。</li>
-<li>TBS2074 支援原生黑底 PNG 截圖、Smoke 流程及儀器端 Setup／Reference／檔案儲存；TDS2024B 支援明確 BMP 截圖，TBS1052B 支援透過 USBTMC 的明確
-  JPEG 截圖。 TDS2024B 與 TBS1052B 不提供 Setup、Reference Memory 或儀器端儲存公開操作。 三者均不支援正規化的 <code>check-error</code>。 Tek
-  工作流程狀態與 Keysight 正規化 System Error Queue 分開。</li>
+<li>TBS2074 支援原生黑底 PNG 截圖、Smoke 流程及儀器端 Setup／Reference／檔案儲存。</li>
+<li>TDS2024B 支援明確 BMP 截圖；TBS1052B 支援透過 USBTMC 的明確 JPEG 截圖。</li>
+<li>TDS2024B 與 TBS1052B 不提供 Setup、Reference Memory 或儀器端儲存公開操作。</li>
+<li>三者均不支援正規化的 <code>check-error</code>。</li>
+<li>Tek 工作流程狀態與 Keysight 正規化 System Error Queue 分開。</li>
 </ul>
 <p>模擬不能證明實機支援；這些型號也不提供訊號 Preset 或 System Error Queue 注入。</p>
 <p><a id="tektronix-model-support"></a></p>
@@ -826,7 +835,7 @@ CH3+CH4、CH3-CH4、CH4-CH3、CH3</em>CH4；TBS1052B 僅 CH1/CH2。
 <td>SUPPORTED</td>
 <td>UNSUPPORTED</td>
 <td>UNSUPPORTED</td>
-<td>TBS2074 公開子集為 CSV/SPREADSheet 並有回讀；B1 CSV 匯出無獨立 Format Setter/Readback。</td>
+<td>TBS2074 唯一公開可設定值為 <code>csv</code>（原生 SPREADSheet）；Query 可能回讀 <code>internal</code>，但該值無法透過公開介面設定。B1 CSV 匯出無獨立 Format Setter/Readback。</td>
 </tr>
 <tr>
 <td><code>save-waveform</code></td>
@@ -1126,6 +1135,8 @@ Dry-run 與模擬器輸出不代表 Live 支援。</p>
 並在 Backend 存取前拒絕自我參考或向前參考。既有 <code>fft</code> CLI 與 Worker 命令維持跨 Profile 相容。</p>
 <p>因無必要 MSO／數位通道基礎，不支援 Bus Timing 與 Bus State；它們不在已啟用能力操作、
 CLI 選項、Worker 命令、Core Builder 或模擬器行為內。</p>
+<p><a id="waveform-measurement-and-display"></a></p>
+<h3 id="波形量測與顯示">波形、量測與顯示</h3>
 <ul>
 <li>BYTE 與 WORD 波形擷取，保守安全上限 10,000 點。</li>
 <li>唯讀量測 Helper 與截圖擷取。</li>
@@ -1133,7 +1144,11 @@ CLI 選項、Worker 命令、Core Builder 或模擬器行為內。</p>
   視窗。ZOOM 要求已顯示 Zoomed Timebase，未知時 AUTO 較安全。僅寫 source1 時，回讀可保留 source2。</li>
 <li>進階量測統計限 3000X/4000X。Core 查詢儀器累積的 Current/Minimum/Maximum/Mean/
   Standard-deviation/Count，並控制 Statistics Mode、LCD Display、Maximum Count、
-  Relative Standard Deviation、Reset、Manual Increment；2000X 不宣告此能力。</li>
+  Relative Standard Deviation、Reset、Manual Increment；2000X 不宣告此能力。
+<a id="reference-dvm-demo-and-wgen"></a></li>
+</ul>
+<h3 id="referencedvmdemo-與-wgen">Reference、DVM、Demo 與 WGEN</h3>
+<ul>
 <li>Reference Waveform Helper 管理槽位 1、2；啟用一槽時儀器可能關閉另一槽顯示。</li>
 <li>DVM 支援 Enable、類比來源、<code>dc</code>/<code>dc-rms</code>/<code>ac-rms</code> 電壓模式、Auto Range、目前電壓與彙總查詢。
   DVM 可能需要選配／授權；不支援 DVM Frequency、獨立 <code>:COUNter</code> 或 <code>:MEASure:COUNter</code>。</li>
@@ -1141,10 +1156,14 @@ CLI 選項、Worker 命令、Core Builder 或模擬器行為內。</p>
   前限制手冊 Function 名稱，缺少選配／硬體仍以實機錯誤為準。</li>
 <li>WGEN Output/Function/Frequency/Amplitude/Offset/Load 與彙總查詢。
   2000X/3000X 用 <code>:WGEN</code>，4000X 僅 Generator 1 的 <code>:WGEN1</code>。
-  可設 Function：<code>sine</code>、<code>square</code>、<code>ramp</code>、<code>pulse</code>、<code>noise</code>、<code>dc</code>。</li>
+  可設 Function：<code>sine</code>、<code>square</code>、<code>ramp</code>、<code>pulse</code>、<code>noise</code>、<code>dc</code>。
+<a id="serial-search-and-save"></a></li>
+</ul>
+<h3 id="serialsearch-與-save">Serial、Search 與 Save</h3>
+<ul>
 <li>Serial Bus 彙總 Query、Mode、Display 與 UART/I2C/SPI/CAN 基本協定設定。
   Profile 限制 Bus 數與可設模式。Decode 可能需授權，Core 不偵測授權，保留選配／硬體不可用錯誤。</li>
-<li>Serial Trigger 在相同 Profile 提供手冊共用 I2C/SPI/CAN 子集，不新增 Capability 欄位；
+<li>Serial Trigger 在相同 Profile 提供手冊共用 UART/I2C/SPI/CAN 子集，不新增 Capability 欄位；
   Profile 仍限制 Bus 數與協定可用性。</li>
 <li>Waveform Search State/Count Query 與 Profile 限制的 Mode 設定；不支援模式在送 Search SCPI 前拒絕。</li>
 <li>儀器端 SAVE 提供目前目錄／Base Name、Image 設定／啟動、Waveform 設定／啟動。
@@ -1153,7 +1172,8 @@ CLI 選項、Worker 命令、Core Builder 或模擬器行為內。</p>
 <li>Core/CLI/Simulator/Worker 支援已記載單次觸發命令，包括 <code>trigger-tv</code> 基本 TV/Video Set/Query。</li>
 <li>DSO-X 2000X/3000X/4000X 依 Operation Status Condition Run Bit 判定觸發擷取等待。</li>
 </ul>
-<p>系列差異：</p>
+<p><a id="series-differences"></a></p>
+<h3 id="系列差異">系列差異</h3>
 <table>
 <thead>
 <tr>
@@ -1196,6 +1216,8 @@ CLI 選項、Worker 命令、Core Builder 或模擬器行為內。</p>
 <code>harmonics</code>、<code>coupling</code>、<code>ringing</code>、<code>single</code>、<code>clock</code>、<code>runt</code>、<code>transition</code>、<code>setup-hold</code>、
 <code>mso</code>、<code>burst</code>、<code>glitch</code>、<code>edge-then-edge</code>、<code>i2c</code>、<code>uart</code>、<code>spi</code>、<code>can</code>、<code>lin</code>。
 記載的 DEMO Function 集合不含額外 4000X 專屬功能，不含 WGEN 行為，也不新增 WebUI Runtime 行為。</p>
+<p><a id="screenshot-search-labels-and-annotation"></a></p>
+<h3 id="截圖search標籤與-annotation">截圖、Search、標籤與 Annotation</h3>
 <p>明確截圖格式僅開放 4000X，因其格式傳輸使用手冊的 <code>:HCOPY:SDUMp</code> 命令族。</p>
 <p>三種 Profile 皆支援 <code>search-state</code> 與唯讀 <code>search-count</code>。
 <code>search-mode</code> 先啟用 Search 再設 Mode；4000X 可用 <code>search-event</code> 導覽事件。
@@ -1208,6 +1230,8 @@ Serial Search 提供 UART/I2C/SPI/CAN 專屬搜尋控制；2000X 支援 Bus 1，
 <li>4000X Annotation 支援索引槽位 1–10 與 X/Y 位置。</li>
 <li>4000X 支援受限制的 <code>delay</code> 配對量測；2000X/3000X 因 Delay Query 依賴量測定義狀態，不公開此 Helper。</li>
 </ul>
+<p><a id="segmented-memory-and-serial-details"></a></p>
+<h3 id="segmented-memory-與-serial-細節">Segmented Memory 與 Serial 細節</h3>
 <p>Raw Waveform Points Mode 維持停用。</p>
 <ul>
 <li>已註冊 2000X/3000X/4000X Profile 可查詢 Segmented Memory、 明確設定模式／次數，並執行有限次單通道 <code>segmented-capture</code>。

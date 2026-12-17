@@ -54,10 +54,15 @@ control, or WebUI presentation.
 
 VISA library selectors are normalized to these Core identities:
 
-- unset or blank selector → `system_visa`
-- `@py` → `pyvisa_py`
-- `@bt` → `pyvisa_bt`
+- unset, blank, or `system_visa` selector → `system_visa`
+- `@py` or `pyvisa_py` → `pyvisa_py`
+- `@bt` or `pyvisa_bt` → `pyvisa_bt`
 - any other explicit selector → `custom_visa`
+
+`pyvisa_py` and `pyvisa_bt` are the canonical backend identities and are
+accepted as selector aliases for normalization and policy checks. To open
+those backends, pass the PyVISA selectors `@py` and `@bt` respectively; the
+identity strings themselves are not PyVISA library selectors.
 
 System VISA (unset, blank, or `system_visa`) explicitly opens `@ivi` and checks the loaded library
 against PyVISA's `IVIVisaLibrary` type.
@@ -183,7 +188,14 @@ they are importable; README cleanup does not expand that boundary.
 ## Model Profiles and Tektronix Implementation Boundaries
 
 The user-facing model and connection support matrix is in
-[Supported Models](supported-models.md). Core uses the registered profiles
+[Supported Models](supported-models.md). This section is the implementation
+boundary guide for the Tektronix profiles: [aggregate
+projections](#aggregate-projections) define the partial read-only views, the
+[Tek post-command status boundary](#tek-post-command-status-boundary) and
+[native workflow status](#native-workflow-status) define the two SESR-based
+status paths, and [manual ambiguities and excluded
+interpretations](#manual-ambiguities-and-excluded-interpretations) record
+what the manuals do not authorize. Core uses the registered profiles
 below; the registered driver IDs are `keysight-infiniivision` for Keysight and
 `tektronix` for Tektronix. Profile selection uses the actual `*IDN?`
 identity for Live; a requested planning or expected model never overrides it.

@@ -83,6 +83,58 @@ it is not an operator guide.
 - Do not translate command IDs, model IDs, VISA resources, SCPI, protocol
   tokens, artifact filenames, or raw instrument values.
 
+
+## HTTP Endpoints
+
+The WebUI backend (`app.py`) exposes these routes; keep the bilingual README
+HTTP API section in sync when adding, removing, or changing one:
+
+- `GET /api/health`, `GET /api/commands` (`include_hidden`), `GET /api/models`,
+  `GET /api/supported-devices` (`backend`)
+- `POST /api/sequence/validate`, `POST /api/sequence/validate-text`
+- `POST /api/pc-output/select-folder`, `POST /api/pc-output/open-folder`
+  (Windows-only; unavailable facilities return `503`)
+- `POST /api/jobs` (`202` on acceptance; payload fields `command`, `mode`
+  defaulting to `live`, `parameters`, `resource`, `model_id` defaulting to
+  `keysight-dsox4024a` for Simulate/Dry-run, `pc_output_dir`, `visa_library`)
+- `GET /api/jobs/{job_id}` (`after_sequence`, `release_monitor`),
+  `POST /api/jobs/{job_id}/cancel`, `GET /api/jobs/{job_id}/events` (SSE),
+  `GET /api/jobs/{job_id}/artifacts/{name}`
+- `GET /static/...`, including offline Help under `/static/help/`
+
+Preserve the established status-code meanings: `400` invalid request or
+validation failure, `404` unknown job or artifact, `409` cancellation not
+accepted, `503` local facility unavailable. New endpoints need the same
+admission, capability, and no-hardware test treatment as existing routes; do
+not add a parallel route for behavior an existing endpoint already owns.
+
+## DOM IDs
+
+- Contract DOM IDs in `index.html` and the static JavaScript are stable
+  machine identifiers, written in kebab-case (for example `locale-toggle`,
+  `supported-devices-panel`). Do not rename one for localization, wording, or
+  cosmetic reasons.
+- Renaming or removing an ID is a contract change: update every
+  `querySelector`/`getElementById` caller and the frontend contract tests in
+  the same change, and prefer adding a new ID over repurposing an existing one
+  with different meaning.
+- New IDs describe the control or region they identify, stay unique in the
+  document, and must not encode translated text, model IDs, or other values
+  that change with locale or selection.
+
+## Documentation Sync
+
+- Update English and Traditional Chinese documentation together and keep them
+  semantically aligned: `README.md` with `README.zh-TW.md`, and
+  `USER_GUIDE.md` with `USER_GUIDE.zh-TW.md`.
+- `USER_GUIDE.md` / `USER_GUIDE.zh-TW.md` are offline Help sources. After
+  changing them, regenerate the bundled Help HTML following
+  [Help Maintenance](../help/README.md) and commit the regenerated outputs in
+  the same change. Never hand-edit the generated Help HTML.
+- Endpoint, command-exposure, mode-availability (including the Dry-run
+  command list), and folder-action platform changes must be reflected in both
+  READMEs; operator-visible behavior changes also belong in both user guides.
+
 ## Testing
 
 - Test WebUI-only changes with no-hardware API, simulator, and frontend
@@ -98,3 +150,13 @@ it is not an operator guide.
   assets.
 - Tests should protect durable ownership and behavior, not incidental prose,
   private helper names, or visual pixel details.
+- Name the focused test files for the surface you changed, for example:
+  `tests/webui/test_webui_api.py` (HTTP routes and job payloads),
+  `tests/webui/test_pc_output.py` (folder actions),
+  `tests/webui/test_i18n_contract.py` (locale catalogs and bindings),
+  `tests/webui/test_frontend_state_catalog.py`,
+  `tests/webui/test_frontend_state_forms.py`,
+  `tests/webui/test_frontend_state_workspaces.py`, and
+  `tests/webui/test_frontend_state_results.py` (browser state and DOM
+  contracts), `tests/webui/test_workbench_consistency.py` (command exposure),
+  and `tests/webui/test_webui_docs_ownership.py` (documentation layout).

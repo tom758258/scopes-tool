@@ -42,7 +42,10 @@ Human diagnostics belong on stderr or in text mode. The worker emits:
 - `ready`: emitted after `/command`, `/status`, and `/stop` are reachable.
 - `job_started`: emitted when a queued job begins execution.
 - `job_finished`: emitted when a queued job reaches a terminal state.
-- `summary`: emitted when the worker process exits normally or fatally.
+- `summary`: emitted on controllable worker exit paths after the runtime
+  has been created (including a bind failure after runtime creation).
+  Startup validation that fails before runtime creation emits no `ready` or
+  `summary` JSONL event; it reports only on stderr and exits `2`.
 
 All runtime events include `schema_version: 3`, `timestamp_utc`, and the same
 `run_id`. The Scopes `ready` event includes `service: "scopes-tool"`,
@@ -57,11 +60,19 @@ includes `job_id`, `worker_job_id`, `command`, `state`, `ok`, `exit_code`,
 `state` is one of `succeeded`, `failed`, or `cancelled`; only `succeeded` may
 use `ok: true`. `result` carries the command's structured domain result and is
 null when none exists, such as for queued jobs cancelled by `/stop`.
+Terminal `exit_code` mirrors the one-shot command execution code for the job
+(so a Core-precedence `succeeded` terminal can retain a non-zero mirrored
+code); cooperative cancellation is reported with exit code `3`, and an
+exception escaping command execution also uses `3`.
 Success requires `ok: true` and `error: null`; failure requires `ok: false` and
 a Common Error. Cancellation uses `ok: false` and retains cancellation
-diagnostics. Common Error includes `category`, `code`, `message`, and `details`;
-original domain errors remain in `details.domain_error`, with separate
-`details.cancellation_error` when both diagnostics exist.
+diagnostics. Common Error includes `category`, `code`, `message`, and
+`details`. `details.domain_error` is present only on the exception/error
+path, when an original domain error exists, with separate
+`details.cancellation_error` when both diagnostics exist. A result-type
+failure carried by `result` status alone (for example a workflow
+`instrument_error` with no domain error) may therefore have an empty
+`details` object; consumers must not require `details.domain_error`.
 When existing Core precedence establishes success despite an adapter error,
 Common `error` is null and optional terminal `domain_error` retains that
 diagnostic for the consumer's shutdown and workflow assessment. `files`
@@ -191,7 +202,14 @@ Top-level fields currently used by Scopes:
 Single-response one-shot JSON does not include worker-only fields such as
 `event`, `run_id`, `message`, `fatal_error`, or `exit_code` unless a future
 command explicitly documents them. Consumers should use process return code
-plus `ok` and command-specific status fields.
+plus `ok` and command-specific status fields. One-shot process exit codes
+are: `0` success; `1` domain, instrument, or system-error failure (including
+result-type workflow failures such as `condition_timeout`); `2` usage or
+validation failure (including argparse errors, a missing required resource,
+and unknown capabilities model IDs); `3` live identity mismatch in JSON
+execution; and `130` cooperative workflow cancellation or
+`KeyboardInterrupt`. These one-shot codes are distinct from Worker process
+and Worker-client exit codes.
 
 ## Offline Tool Introspection
 
@@ -216,8 +234,10 @@ exactly one JSON object on stdout with exit code `0`.
   `lifecycles: ["deferred_start"]`.
 
 The domain Command Inventory defines ordinary `/command` entries as
-`async_job`, including `stop-acquisition`. In an opted-in Streaming Worker,
-`measure-stream-start` is a one-time `control`, not an Async Job. The Manifest
+`async_job`, including `stop-acquisition`. `measure-stream-start` is a
+one-time `control`, not an Async Job; its response `kind` is `control`
+whether or not the Worker opted in to streaming, and sending it to a Worker
+started without `--streaming` is a validation failure (HTTP `400`). The Manifest
 itself does not enumerate commands. `common.job_cancel` is not advertised.
 Manifest support for `common.streaming` does not imply runtime adoption;
 only a Worker explicitly started with `--streaming` adopts the feature.
@@ -244,6 +264,8 @@ Unknown, unregistered, or mismatched model IDs fail closed with no fallback to
 another model: text mode reports the error on stderr and JSON mode emits one
 structured error object (`event: "error"`, `ok: false`, typed `error`, and
 `exit_code: 2`), both exiting `2` per the Common usage-failure exit code.
+The capabilities error object does not include `timestamp_utc`; only the
+successful capabilities payload carries that field.
 
 ## One-Shot Live Selection
 
@@ -255,6 +277,14 @@ enumerated resource and query `*IDN?`. Live worker startup is governed by the
 Scopes Worker Contract and still requires `--live --resource`.
 
 ## Command Result Fields
+
+The field lists below are not exhaustive: they document the result fields
+consumers may rely on for the listed commands, and commands or fields not
+listed here may still emit additional result data. The authoritative field
+set for a given run is the emitted `result` object itself; consumers must
+ignore unknown fields. The Worker `/command` inventory in the
+[Scopes Worker Contract](scopes-worker-contract.md) is authoritative for
+which commands a Worker accepts, not this list.
 
 Discovery and identification:
 
@@ -501,7 +531,10 @@ Control and setup:
   `state_changing: true`.
   `save-waveform` accepts optional `--source-channel N`; Tek requires a model-valid
   analog channel, while Keysight retains filename-only behavior. This input does
-  not change the save result schema.
+  not change the save result schema. For `save-waveform-format`, Keysight
+  public values are `ascii-xy`, `csv`, and `binary`; on TBS2074 the only
+  public settable value is `csv` (native SPREADSheet), and a query may read
+  back `internal`, which is not a settable public value.
   `save-image` and `save-waveform` results use `instrument_side: true`, their
   command name as `operation`, explicit `filename`, executed `command`,
   `operation_complete: true`, and preserved `raw_operation_complete`. These
@@ -863,7 +896,11 @@ Capability JSON currently includes `series`, `analog_channels`,
 `default_waveform_points`, `safe_max_waveform_points`,
 `supports_word_format`, `supports_raw_points_mode`, `supports_measurements`,
 `supports_delay_measurement`, `supports_measure_results_dump`,
-ordered `screenshot_formats`,
+`supports_area_measurement`, `supports_measure_statistics`,
+`supports_demo`, ordered `demo_functions`, `math_function_count`,
+ordered `math_filter_operations` and `math_visualization_operations`,
+`supports_advanced_fft`, `reference_waveforms`,
+`supports_50_ohm_impedance`, ordered `screenshot_formats`,
 `supports_screenshot_hardcopy_controls`,
   `supports_segmented_memory`, `segmented_max_segments`,
   `supports_segmented_waveform_all`, `supports_serial_decode`, `serial_bus_count`,
@@ -875,7 +912,8 @@ and ordered canonical `serial_modes`,
 fields under schema version `2`. Optional, model-specific `measurement_items`
 and `pulse_width_qualifiers` report ordered canonical immediate measurement
 items and pulse-width qualifiers, respectively. Search additionally reports
-`supports_search_basic` and ordered canonical `search_modes`.
+`supports_search_basic`, `supports_search_event_navigation`, and ordered
+canonical `search_modes`.
 Math additionally reports `supports_math_goft`, `supports_math_cascade`, and
 ordered canonical operation lists. WGEN additionally reports `supports_wgen`
 and the model's `wgen_scpi_root`.
@@ -928,7 +966,10 @@ Setup and workflow choices additionally report:
   means this profile imposes no operation allowlist restriction. It is neither
   an empty list nor a complete set of confirmed supported operations. Admission
   remains subject to feature and parameter validation; screenshot additionally
-  requires a non-empty `screenshot_formats` list.
+  requires a non-empty `screenshot_formats` list. This field is profile
+  admission data, not the Worker command determination: it neither enumerates
+  the Worker `/command` inventory (which includes adapter aliases and excludes
+  some listed operations) nor replaces Worker request validation.
 
 Channel display, bandwidth limit, and waveform invert retain boolean controls.
 Channel scale, probe ratio, and timebase scale retain Core's finite positive
@@ -981,9 +1022,18 @@ text:
 - Measure-log `manifest.json` remains independently versioned at
   `schema_version: 1` and records status,
   resource, backend, IDN, requested row constraints, completed rows, row
-  metadata, system errors, and nullable error. Both schema-1 workflow manifests
-  use `cancelled` for cooperative cancellation and `interrupted` for
-  `KeyboardInterrupt` without changing their schema version.
+  metadata, system errors, and nullable error.
+- Triggered-measure-loop, triggered-capture-series, measure-until,
+  capture-until, and capture-monitor `manifest.json` files are each
+  independently versioned at `schema_version: 1` and record status, resource,
+  backend, IDN, the workflow request, completed counts or cycles, artifact
+  paths, and nullable error. Capture Monitor with saving disabled writes no
+  manifest.
+- All of these schema-1 workflow manifests (capture-batch, sequence,
+  measure-log, triggered-measure-loop, triggered-capture-series,
+  measure-until, capture-until, and capture-monitor) use `cancelled` for
+  cooperative cancellation and `interrupted` for `KeyboardInterrupt` without
+  changing their schema version.
 - Smoke `report.json` is independently versioned at `schema_version: 2` and
   records status, `save_artifacts`, resource, backend, IDN, doctor data,
   measurement records, capture metadata including `vertical_unit`, screenshot

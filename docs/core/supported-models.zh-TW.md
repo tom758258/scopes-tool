@@ -21,7 +21,14 @@ Capability Profile 僅描述可用功能，不代表儀器已安裝對應選配�
   - [系統、診斷、工作流程與主機功能](#system-diagnostics-workflows-and-host-functions)
   - [其他不支援的功能](#other-unsupported-feature-families)
 - [Keysight InfiniiVision 型號支援](#keysight-infiniivision-model-support)
+  - [擷取](#acquisition)
   - [儀器端 Math 矩陣](#instrument-side-math-matrix)
+  - [波形、量測與顯示](#waveform-measurement-and-display)
+  - [Reference、DVM、Demo 與 WGEN](#reference-dvm-demo-and-wgen)
+  - [Serial、Search 與 Save](#serial-search-and-save)
+  - [系列差異](#series-differences)
+  - [截圖、Search、標籤與 Annotation](#screenshot-search-labels-and-annotation)
+  - [Segmented Memory 與 Serial 細節](#segmented-memory-and-serial-details)
 
 <a id="canonical-physical-model-identity"></a>
 
@@ -75,9 +82,11 @@ Product Live 支援精確取決於偵測到的實體型號、VISA Transport 與 
 Tektronix Profile 僅允許下方型號支援章節記載的既有操作子集。
 
 - 三者皆支援 BYTE 波形擷取、 型號專屬單來源量測、通道電壓 Offset、原生狀態工作流程、依能力限制的擷取檢查與清理， 以及型號專屬 Sequence 子集。
-- TBS2074 支援原生黑底 PNG 截圖、Smoke 流程及儀器端 Setup／Reference／檔案儲存；TDS2024B 支援明確 BMP 截圖，TBS1052B 支援透過 USBTMC 的明確
-  JPEG 截圖。 TDS2024B 與 TBS1052B 不提供 Setup、Reference Memory 或儀器端儲存公開操作。 三者均不支援正規化的 `check-error`。 Tek
-  工作流程狀態與 Keysight 正規化 System Error Queue 分開。
+- TBS2074 支援原生黑底 PNG 截圖、Smoke 流程及儀器端 Setup／Reference／檔案儲存。
+- TDS2024B 支援明確 BMP 截圖；TBS1052B 支援透過 USBTMC 的明確 JPEG 截圖。
+- TDS2024B 與 TBS1052B 不提供 Setup、Reference Memory 或儀器端儲存公開操作。
+- 三者均不支援正規化的 `check-error`。
+- Tek 工作流程狀態與 Keysight 正規化 System Error Queue 分開。
 
 模擬不能證明實機支援；這些型號也不提供訊號 Preset 或 System Error Queue 注入。
 
@@ -233,7 +242,7 @@ TBS2074 Runt 允許的拼字以記載的 `TRIGger:A:RUNT:*` 命令項目為準�
 | `save-image-format` | SUPPORTED | UNSUPPORTED | UNSUPPORTED | TBS2074 PNG/BMP Setter 與回讀；B1 `SAVE:IMAGE:FILEFORMAT` 無已確認對應查詢，`HARDCopy:FORMat?` 是不同設定，不能替代。 |
 | `save-image-ink-saver` | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | 無公開儀器儲存 Ink-saver 設定；舊 Hardcopy 截圖仍管理其暫時 Ink-saver 狀態。 |
 | `save-image-palette`, `save-image-factors`, `save-filename` | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | 無獨立對應狀態／回讀。 |
-| `save-waveform-format` | SUPPORTED | UNSUPPORTED | UNSUPPORTED | TBS2074 公開子集為 CSV/SPREADSheet 並有回讀；B1 CSV 匯出無獨立 Format Setter/Readback。 |
+| `save-waveform-format` | SUPPORTED | UNSUPPORTED | UNSUPPORTED | TBS2074 唯一公開可設定值為 `csv`（原生 SPREADSheet）；Query 可能回讀 `internal`，但該值無法透過公開介面設定。B1 CSV 匯出無獨立 Format Setter/Readback。 |
 | `save-waveform` | SUPPORTED | UNSUPPORTED | UNSUPPORTED | Tek 要求既有可選 `source_channel`，限型號類比通道；等待 OPC 完成並還原暫時 15 秒逾時。 |
 | `save-waveform-length`, `save-waveform-length-max` | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | Record Length 與 Transfer Start/Stop 不是匯出點數／最大長度設定。 |
 | `setup-save`, `setup-recall` | SUPPORTED | UNSUPPORTED | UNSUPPORTED | 僅槽位 1–9；不支援檔案目標，Tek Setup 格式不滿足既有 `.scp` 契約。 |
@@ -338,6 +347,10 @@ Display、Vertical 設定、Query 與適用 Clear 行為使用相同 Function-sl
 因無必要 MSO／數位通道基礎，不支援 Bus Timing 與 Bus State；它們不在已啟用能力操作、
 CLI 選項、Worker 命令、Core Builder 或模擬器行為內。
 
+<a id="waveform-measurement-and-display"></a>
+
+### 波形、量測與顯示
+
 - BYTE 與 WORD 波形擷取，保守安全上限 10,000 點。
 - 唯讀量測 Helper 與截圖擷取。
 - 量測控制可清除量測、啟用／查詢 Measurement Marker、選擇類比來源及 MAIN/ZOOM/AUTO/GATE
@@ -345,6 +358,10 @@ CLI 選項、Worker 命令、Core Builder 或模擬器行為內。
 - 進階量測統計限 3000X/4000X。Core 查詢儀器累積的 Current/Minimum/Maximum/Mean/
   Standard-deviation/Count，並控制 Statistics Mode、LCD Display、Maximum Count、
   Relative Standard Deviation、Reset、Manual Increment；2000X 不宣告此能力。
+<a id="reference-dvm-demo-and-wgen"></a>
+
+### Reference、DVM、Demo 與 WGEN
+
 - Reference Waveform Helper 管理槽位 1、2；啟用一槽時儀器可能關閉另一槽顯示。
 - DVM 支援 Enable、類比來源、`dc`/`dc-rms`/`ac-rms` 電壓模式、Auto Range、目前電壓與彙總查詢。
   DVM 可能需要選配／授權；不支援 DVM Frequency、獨立 `:COUNter` 或 `:MEASure:COUNter`。
@@ -353,9 +370,13 @@ CLI 選項、Worker 命令、Core Builder 或模擬器行為內。
 - WGEN Output/Function/Frequency/Amplitude/Offset/Load 與彙總查詢。
   2000X/3000X 用 `:WGEN`，4000X 僅 Generator 1 的 `:WGEN1`。
   可設 Function：`sine`、`square`、`ramp`、`pulse`、`noise`、`dc`。
+<a id="serial-search-and-save"></a>
+
+### Serial、Search 與 Save
+
 - Serial Bus 彙總 Query、Mode、Display 與 UART/I2C/SPI/CAN 基本協定設定。
   Profile 限制 Bus 數與可設模式。Decode 可能需授權，Core 不偵測授權，保留選配／硬體不可用錯誤。
-- Serial Trigger 在相同 Profile 提供手冊共用 I2C/SPI/CAN 子集，不新增 Capability 欄位；
+- Serial Trigger 在相同 Profile 提供手冊共用 UART/I2C/SPI/CAN 子集，不新增 Capability 欄位；
   Profile 仍限制 Bus 數與協定可用性。
 - Waveform Search State/Count Query 與 Profile 限制的 Mode 設定；不支援模式在送 Search SCPI 前拒絕。
 - 儀器端 SAVE 提供目前目錄／Base Name、Image 設定／啟動、Waveform 設定／啟動。
@@ -364,7 +385,10 @@ CLI 選項、Worker 命令、Core Builder 或模擬器行為內。
 - Core/CLI/Simulator/Worker 支援已記載單次觸發命令，包括 `trigger-tv` 基本 TV/Video Set/Query。
 - DSO-X 2000X/3000X/4000X 依 Operation Status Condition Run Bit 判定觸發擷取等待。
 
-系列差異：
+<a id="series-differences"></a>
+
+### 系列差異
+
 
 | 系列 | DEMO 輸出 Function | Serial Bus 數 | Serial 可設 Mode | Waveform Search Mode | 截圖格式 |
 | --- | --- | ---: | --- | --- | --- |
@@ -376,6 +400,10 @@ CLI 選項、Worker 命令、Core Builder 或模擬器行為內。
 `harmonics`、`coupling`、`ringing`、`single`、`clock`、`runt`、`transition`、`setup-hold`、
 `mso`、`burst`、`glitch`、`edge-then-edge`、`i2c`、`uart`、`spi`、`can`、`lin`。
 記載的 DEMO Function 集合不含額外 4000X 專屬功能，不含 WGEN 行為，也不新增 WebUI Runtime 行為。
+
+<a id="screenshot-search-labels-and-annotation"></a>
+
+### 截圖、Search、標籤與 Annotation
 
 明確截圖格式僅開放 4000X，因其格式傳輸使用手冊的 `:HCOPY:SDUMp` 命令族。
 
@@ -389,6 +417,10 @@ Serial Search 提供 UART/I2C/SPI/CAN 專屬搜尋控制；2000X 支援 Bus 1，
 - 2000X/3000X Annotation 為單一無索引槽位，不支援 X/Y 位置。
 - 4000X Annotation 支援索引槽位 1–10 與 X/Y 位置。
 - 4000X 支援受限制的 `delay` 配對量測；2000X/3000X 因 Delay Query 依賴量測定義狀態，不公開此 Helper。
+
+<a id="segmented-memory-and-serial-details"></a>
+
+### Segmented Memory 與 Serial 細節
 
 Raw Waveform Points Mode 維持停用。
 

@@ -1,5 +1,12 @@
 # CLI Integration
 
+Scope: this note covers only how the CLI package adapts parser inputs to
+Core calls and owns Worker command adaptation. Command usage belongs in the
+[CLI README](README.md), operator guidance in the
+[CLI User Guide](USER_GUIDE.md), and wire formats in the
+[Scopes CLI JSONL Contract](../contracts/scopes-cli-jsonl-contract.md) and
+[Scopes Worker Contract](../contracts/scopes-worker-contract.md).
+
 The CLI package adapts `argparse.Namespace` inputs into Core run-mode,
 planning, and operation calls. Keep parser-only naming and compatibility fields
 in this package.
@@ -31,16 +38,24 @@ CLI-only fields include:
 - stderr SCPI diagnostic handling
 - parser validation messages
 
+## Command families
+
+### DVM
+
 DVM adapter commands are `dvm-enable`, `dvm-source`,
 `dvm-mode`, `dvm-auto-range`, `dvm-current`, and `dvm-query`. Boolean
 configuration uses canonical `--enabled true|false`; `dvm-current` and
 `dvm-query` require `--query`. The adapter does not expose DVM frequency,
 independent Counter, or `:MEASure:COUNter` commands.
 
+### WGEN
+
 WGEN adapter commands are `wgen-query`, `wgen-output`,
 `wgen-function`, `wgen-frequency`, `wgen-voltage`, `wgen-offset`, and
 `wgen-load`. The selected model profile determines the concrete `:WGEN` or
 `:WGEN1` SCPI root. The adapter does not expose a generator selector.
+
+### Serial
 
 Serial bus commands are `serial-status`, `serial-mode`, `serial-enable`, and
 `serial-disable`. Every command requires `--bus`. `serial-status` composes the
@@ -54,7 +69,7 @@ their startup model for the same strict pre-open validation. A normal live
 one-shot opens the requested resource, queries `*IDN?`, and then validates
 Serial bus and mode support from the detected model before sending any
 `:SBUS...` command; `--model` does not override that detected identity.
-Serial configuration also provides `serial-uart-set`, `serial-i2c-set`,
+Serial protocol configuration provides `serial-uart-set`, `serial-i2c-set`,
 `serial-spi-set`, and `serial-can-set` for basic protocol source and decode
 settings, plus matching `serial-uart-show`, `serial-i2c-show`,
 `serial-spi-show`, and `serial-can-show` readers. Each set command requires
@@ -64,15 +79,30 @@ protocol-specific queries when the current mode does not match. Sources use
 `channelN` (bounded by the model's analog-channel capability) or `external`;
 I2C emits the instrument `IIC` token, and CAN uses `difl` as the canonical
 differential signal value. Capability profiles determine bus count and
-available protocol modes; instrument licenses may still be required. Serial
-configuration does not expose serial trigger, Lister, or export
-configuration; Search configuration and Serial Search are documented below.
+available protocol modes; instrument licenses may still be required.
+
+Those set/show commands cover decode configuration only. Trigger criteria,
+Lister state, and host-side export are separate command families, not part
+of protocol set/show:
+
+| Family | Commands | Scope |
+| --- | --- | --- |
+| Bus | `serial-status`, `serial-mode`, `serial-enable`, `serial-disable` | Mode, decode display, composed status |
+| Decode set/show | `serial-{uart,i2c,spi,can}-set`, `serial-{uart,i2c,spi,can}-show` | Basic protocol source/decode settings |
+| Trigger | `serial-trigger-{uart,i2c,spi,can}-set`, `serial-trigger-{uart,i2c,spi,can}-show` | Trigger criteria on an already-configured bus |
+| Lister/export | `serial-lister-status`, `serial-lister-display`, `serial-lister-reference`, `serial-data` | Global Lister display/reference and host-side CSV export |
+
+Search configuration and Serial Search are documented below.
+
+### Search
 
 Search adapter commands are `search-state`, `search-mode`, `serial-search-uart`, `serial-search-i2c`, `serial-search-spi`, `serial-search-can`,
 query-only `search-count`, and 4000X `search-event`. Boolean configuration uses canonical
 `--enabled true|false`; search modes use lowercase canonical values and are
 validated against the selected model capability profile before search SCPI.
 Mode configuration enables search before selecting the mode.
+
+## Workflows and artifacts
 
 These fields are adapter behavior, not Core schema. Core receives normalized
 requests and returns runtime data; the CLI decides how to render human text,
@@ -100,8 +130,11 @@ Capture-monitor planning delegates one representative capture to
 `plan_capture_monitor()`. Runtime delegates bounded complete-chunk retention,
 all-session metrics, final retained-window persistence, and C1 cancellation
 saving to `run_capture_monitor()`. The optional sample callback is used only by
-WebUI runtime polling; final CLI and Worker results remain compact. `--no-save`
-belongs only to this workflow and does not change standalone `capture`.
+WebUI runtime polling; final CLI and Worker results remain compact.
+`--no-save` is shared by five workflows — `capture-monitor`, `measure-log`,
+`measure-until`, `triggered-measure-loop`, and `sequence` — and in each case
+only skips that workflow's host-side result files; it does not change
+standalone `capture`, which always produces artifacts.
 
 Measure-until dry-run delegates one representative query and system-error
 check to `plan_measure_until()`. Runtime delegates timeout-bounded polling to
@@ -144,11 +177,13 @@ boundary and are not guaranteed to appear. The CLI does not wrap the operation
 in a second logging lifecycle, and the artifact is not a complete process or
 session trace.
 
-For one-shot commands, an explicit `--resource` or
+## Entry points and contracts
+
+For one-shot commands, an explicit `--resource <RESOURCE>` or
 `SCOPES_TOOL_RESOURCE` selects one live instrument. Worker startup remains a
 separate lifecycle path that requires
-`--live --resource`; `list-resources --live-only` remains the only discovery
-path that opens each enumerated resource.
+`--live --resource <RESOURCE>`; `list-resources --live-only` remains the only
+discovery path that opens each enumerated resource.
 
 The installed console script remains:
 
@@ -156,14 +191,17 @@ The installed console script remains:
 scopes-tool = scopes_tool_cli.cli:main
 ```
 
-The module form remains:
+The module form remains supported as a development or fallback entry point
+(equivalent to the console script, not a separate interface):
 
 ```powershell
 python -m scopes_tool_cli.cli
+python -m scopes_tool_cli
 ```
 
-CLI JSON behavior is documented by the root Scopes contract:
-`docs/contracts/scopes-cli-jsonl-contract.md`. Ordinary one-shot CLI JSON,
+CLI JSON behavior is documented by the
+[Scopes CLI JSONL Contract](../contracts/scopes-cli-jsonl-contract.md).
+Ordinary one-shot CLI JSON,
 CLI-owned errors, and dry-run previews use `schema_version: 2`; forwarded
 Worker lifecycle responses retain `schema_version: 3`. Both envelope
 versions include `timestamp_utc`. A dry-run preview may embed a schema-3

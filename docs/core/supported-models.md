@@ -18,7 +18,14 @@ authoritative for unavailable features.
   - [System, diagnostics, workflows, and host functions](#system-diagnostics-workflows-and-host-functions)
   - [Other unsupported feature families](#other-unsupported-feature-families)
 - [Keysight InfiniiVision Model Support](#keysight-infiniivision-model-support)
+  - [Acquisition](#acquisition)
   - [Instrument-Side Math Matrix](#instrument-side-math-matrix)
+  - [Waveform, measurement, and display](#waveform-measurement-and-display)
+  - [Reference, DVM, Demo, and WGEN](#reference-dvm-demo-and-wgen)
+  - [Serial, search, and save](#serial-search-and-save)
+  - [Series differences](#series-differences)
+  - [Screenshot, search, labels, and annotation](#screenshot-search-labels-and-annotation)
+  - [Segmented memory and Serial details](#segmented-memory-and-serial-details)
 
 ## Canonical Physical Model Identity
 
@@ -77,11 +84,13 @@ model-support section below.
 - All three support BYTE waveform capture, model-specific single-source measurements, voltage channel
   offsets, native-status workflows, capability-driven acquisition checks and cleanup, and a
   model-specific sequence subset.
-- TBS2074 supports native PNG screenshots with black background and the Smoke workflow and
-  instrument-side setup/reference/file storage; TDS2024B supports explicit BMP screenshots and TBS1052B
-  supports explicit JPEG screenshots over USBTMC.
-- Setup, reference memory, and instrument-side storage are not public operations on TDS2024B or TBS1052B.
-  Normalized `check-error` is unsupported on all three.
+- TBS2074 supports native PNG screenshots (black background), the Smoke
+  workflow, and instrument-side setup/reference/file storage.
+- TDS2024B supports explicit BMP screenshots; TBS1052B supports explicit JPEG
+  screenshots over USBTMC.
+- Setup, reference memory, and instrument-side storage are not public
+  operations on TDS2024B or TBS1052B.
+- Normalized `check-error` is unsupported on all three.
 - Tek workflow status remains separate from the normalized Keysight system-error queue.
 
 Simulation does not establish live hardware support. Signal presets and
@@ -246,7 +255,7 @@ For TBS2074 runt, the admitted spellings come from the documented
 | `save-image-format` | SUPPORTED | UNSUPPORTED | UNSUPPORTED | TBS2074 PNG/BMP setter and matching readback. B1 `SAVE:IMAGE:FILEFORMAT` has no established matching query; `HARDCopy:FORMat?` reads a different setting and cannot be substituted. |
 | `save-image-ink-saver` | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | No public instrument-storage ink-saver setting. Legacy hardcopy screenshot capture still manages its own temporary ink-saver state. |
 | `save-image-palette`, `save-image-factors`, `save-filename` | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | No independent matching state/readback. |
-| `save-waveform-format` | SUPPORTED | UNSUPPORTED | UNSUPPORTED | TBS2074 public subset is CSV/SPREADSheet with readback. B1 CSV export has no independent format setter/readback. |
+| `save-waveform-format` | SUPPORTED | UNSUPPORTED | UNSUPPORTED | TBS2074: the only public settable value is `csv` (native SPREADSheet). A query may read back `internal`, but that value cannot be configured through the public surface. B1 CSV export has no independent format setter/readback. |
 | `save-waveform` | SUPPORTED | UNSUPPORTED | UNSUPPORTED | Tek requires the existing optional `source_channel`, bounded to model analog channels, then OPC completion with the temporary 15-second timeout restored. |
 | `save-waveform-length`, `save-waveform-length-max` | UNSUPPORTED | UNSUPPORTED | UNSUPPORTED | Record length and transfer start/stop are not export point-count/max-length settings. |
 | `setup-save`, `setup-recall` | SUPPORTED | UNSUPPORTED | UNSUPPORTED | Slots 1-9 only. File targets remain unsupported; Tek setup-file formats do not satisfy the existing `.scp` contract. |
@@ -360,6 +369,8 @@ Bus timing and bus state are not supported because the required MSO/digital-
 channel foundation is not available. They are absent from enabled capability
 operations, CLI choices, Worker commands, Core builders, and simulator behavior.
 
+### Waveform, measurement, and display
+
 - BYTE and WORD waveform capture with a conservative 10,000-point safe maximum.
 - Read-only measurement helpers and screenshot capture.
 - Measurement control helpers for clearing measurements, enabling or
@@ -373,6 +384,9 @@ operations, CLI choices, Worker commands, Core builders, and simulator behavior.
   standard-deviation, and count results and controls statistics mode, LCD
   display, maximum count, relative standard deviation, reset, and manual
   increment. The 2000X profile does not advertise this capability.
+
+### Reference, DVM, Demo, and WGEN
+
 - Reference waveform helpers for runtime-managed reference waveform
   slots 1 and 2. The instrument may turn off one slot's display when the other
   is enabled.
@@ -388,13 +402,16 @@ operations, CLI choices, Worker commands, Core builders, and simulator behavior.
   aggregate query helpers. The 2000X/3000X profiles use `:WGEN`; the 4000X
   profile uses only generator 1 through `:WGEN1`. Settable functions are
   `sine`, `square`, `ramp`, `pulse`, `noise`, and `dc`.
+
+### Serial, search, and save
+
 - Serial bus aggregate query, mode, and display controls plus UART, I2C, SPI,
   and CAN basic protocol settings. Capability profiles
   guard bus count and settable modes. Serial decode can require an
   instrument license; Core does not probe licenses and preserves instrument
   errors for unavailable hardware or options.
-- Serial trigger support provides the documented common I2C, SPI, and CAN trigger
-  subset on the same capability profiles. It does not add a capability field;
+- Serial trigger support provides the documented common UART, I2C, SPI, and CAN
+  trigger subset on the same capability profiles. It does not add a capability field;
   model profiles continue to guard bus count and protocol mode availability.
 - Waveform search state and count queries plus profile-guarded mode
   configuration. Unsupported modes are rejected before search SCPI is sent.
@@ -410,7 +427,7 @@ operations, CLI choices, Worker commands, Core builders, and simulator behavior.
 - Triggered capture wait classification for DSO-X 2000X/3000X/4000X using the
   Operation Status Condition Run bit.
 
-Series-specific differences:
+### Series differences
 
 | Series | DEMO output functions | Serial buses | Serial settable modes | Waveform search modes | Screenshot formats |
 | --- | --- | ---: | --- | --- | --- |
@@ -424,6 +441,8 @@ The common/core DEMO set is `sine`, `noisy`, `phase`, `lf-sine`, `am`,
 `edge-then-edge`, `i2c`, `uart`, `spi`, `can`, and `lin`. The documented DEMO
 function set excludes additional 4000X-only functions. It does not include WGEN
 behavior and adds no WebUI runtime behavior.
+
+### Screenshot, search, labels, and annotation
 
 Screenshot format support is capability-gated to 4000X because its explicit
 format transfer uses the documented `:HCOPY:SDUMp` command family.
@@ -443,6 +462,8 @@ selected Serial bus must be configured with the matching Serial command first.
 - 4000X supports the guarded `delay` pair measurement path. 2000X and 3000X do
   not expose that helper because their delay query depends on measurement
   definition state.
+
+### Segmented memory and Serial details
 
 Raw waveform points mode remains disabled.
 
