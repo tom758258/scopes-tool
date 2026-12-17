@@ -111,7 +111,7 @@ uv sync --all-extras --link-mode=copy --reinstall-package scopes-tool
 使用預先建置的 Windows x64 ZIP 時，請完整解壓縮應用程式目錄，並保留所有檔案的 相對位置。
 
 - 執行 `Scopes Tool.exe` 開啟 Desktop，或執行 `scopes-tool-webui-launcher.exe` 開啟瀏覽器介面。
-- Onedir 套件已包含 Python、 Electron 與 Python 相依套件，不需另外安裝 Python 或 Node.js。實機使用 System VISA 時仍需外部 VISA 執行環境。
+- Onedir 套件已包含 Python、Electron 與 Python 相依套件，不需另外安裝 Python 或 Node.js。實機使用 System VISA 時仍需外部 VISA 執行環境。
 
 ## 快速開始
 

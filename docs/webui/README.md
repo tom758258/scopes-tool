@@ -699,6 +699,7 @@ gating, and validation remain owned by Core and the WebUI backend.
 
 | Method and path | Purpose |
 | --- | --- |
+| `GET /` | Browser UI entry page (HTML). |
 | `GET /api/health` | Liveness and identity: returns `status`, `package`, and `version`. |
 | `GET /api/commands` | Command catalog metadata. `include_hidden=true` also returns browser-hidden commands (for example `display-vectors` and `list-resources`); the default is `false`. |
 | `GET /api/models` | Registered planning-model catalog. |
@@ -727,7 +728,8 @@ gating, and validation remain owned by Core and the WebUI backend.
 | `visa_library` | `system_visa`, `@py`, or empty/omitted for the default. Only `@py` in Live mode selects PyVISA-py; other accepted values use System VISA. Any other value returns `400`. |
 
 Status codes used by these routes: `202` job accepted; `400` invalid request,
-payload, or validation failure; `404` unknown job or artifact; `409`
+payload, or business validation failure; `422` request parameter type or shape
+rejected by framework validation before business validation; `404` unknown job or artifact; `409`
 cancellation not accepted for the job's current state; `503` a local facility is
 unavailable (folder picker/shell opener, job manager shutting down, or excess
 SSE subscriptions).

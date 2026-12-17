@@ -89,7 +89,7 @@ it is not an operator guide.
 The WebUI backend (`app.py`) exposes these routes; keep the bilingual README
 HTTP API section in sync when adding, removing, or changing one:
 
-- `GET /api/health`, `GET /api/commands` (`include_hidden`), `GET /api/models`,
+- `GET /` (browser UI entry page), `GET /api/health`, `GET /api/commands` (`include_hidden`), `GET /api/models`,
   `GET /api/supported-devices` (`backend`)
 - `POST /api/sequence/validate`, `POST /api/sequence/validate-text`
 - `POST /api/pc-output/select-folder`, `POST /api/pc-output/open-folder`
@@ -103,7 +103,7 @@ HTTP API section in sync when adding, removing, or changing one:
 - `GET /static/...`, including offline Help under `/static/help/`
 
 Preserve the established status-code meanings: `400` invalid request or
-validation failure, `404` unknown job or artifact, `409` cancellation not
+business validation failure, `422` framework parameter type/shape validation, `404` unknown job or artifact, `409` cancellation not
 accepted, `503` local facility unavailable. New endpoints need the same
 admission, capability, and no-hardware test treatment as existing routes; do
 not add a parallel route for behavior an existing endpoint already owns.

@@ -440,6 +440,7 @@ Adapter 契約；命令語義、能力限制與驗證仍由 Core 與 WebUI Backe
 
 | 方法與路徑 | 用途 |
 | --- | --- |
+| `GET /` | 瀏覽器 UI 入口頁（HTML）。 |
 | `GET /api/health` | 存活與身分：回傳 `status`、`package`、`version`。 |
 | `GET /api/commands` | 命令目錄 Metadata。`include_hidden=true` 另回傳 Command Browser 隱藏命令（例如 `display-vectors`、`list-resources`）；預設 `false`。 |
 | `GET /api/models` | 已註冊規劃型號目錄。 |
@@ -467,7 +468,8 @@ Adapter 契約；命令語義、能力限制與驗證仍由 Core 與 WebUI Backe
 | `pc_output_dir` | 主機輸出根目錄；預設 `data`。須為非空字串，除非該命令提供 `save_results` 且設為 `false`。 |
 | `visa_library` | `system_visa`、`@py`，或空白／省略使用預設。只有 Live 模式的 `@py` 選擇 PyVISA-py；其他接受值使用 System VISA。其他值回傳 `400`。 |
 
-這些路由使用的狀態碼：`202` 工作已接受；`400` 請求、Payload 或驗證無效；
+這些路由使用的狀態碼：`202` 工作已接受；`400` 請求、Payload 或業務驗證無效；
+`422` 請求參數型別或形狀在業務驗證前被框架驗證拒絕；
 `404` 未知工作或產物；`409` 目前狀態不接受取消；`503` 本地設施不可用
 （資料夾選擇器／Shell 開啟、工作管理員關閉中，或 SSE 訂閱超額）。
 

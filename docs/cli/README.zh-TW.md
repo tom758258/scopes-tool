@@ -189,7 +189,7 @@ New-Item -ItemType Directory -Force .tmp_tests | Out-Null
 Worker 啟動時可指定 `--visa-library`，例如 `--visa-library @py`。
 
 - 選定 Backend 固定供所有 Job 使用，包含 Serial Trigger；Request 不可覆寫。未指定時維持 System VISA。
-- Worker Live 身分驗證與 Core Product Support Policy 維持不變， Ready 與 Status 不新增 Backend 欄位。
+- Worker Live 身分驗證與 Core Product Support Policy 維持不變，Ready 與 Status 不新增 Backend 欄位。
 
 一般安裝與 Windows 封裝內含 pyvisa-py 與 LAN Discovery 相依性，見[安裝前提](../../README.zh-TW.md#安裝)。
 
@@ -204,14 +204,14 @@ Product 在開 VISA 前查 Transport，在業務 SCPI 前用真實 `*IDN?`，型
 貢獻者硬體驗證使用隱藏的 `--validation-allow-pending-live-support` CLI 選項；維護中的 `scripts/live-*.ps1` 在選用
 `-Backend "@py"` 時傳入此選項。
 
-- 此選項只允許 Core 已正式支援或明確登記為僅供驗證的精確型號、傳輸方式與後端組合，不限 `@py`。 System VISA 沿用既有正式支援連線，未增加任何僅供驗證的組合；`@bt`
+- 此選項只允許 Core 已正式支援或明確登記為僅供驗證的精確型號、傳輸方式與後端組合，不限 `@py`。System VISA 沿用既有正式支援連線，未增加任何僅供驗證的組合；`@bt`
   與自訂後端沒有已登記的驗證連線。
-- 僅供驗證的 `@py` USB 型號為 `keysight-dsox4024a`、`keysight-dsox4034a`、 `tektronix-tbs2074`；一般操作仍不開放這三組連線。
+- 僅供驗證的 `@py` USB 型號為 `keysight-dsox4024a`、`keysight-dsox4034a`、`tektronix-tbs2074`；一般操作仍不開放這三組連線。
   其他連線仍以[支援型號](../core/supported-models.zh-TW.md)的正式連線矩陣為準。
 
 Core 在開啟 VISA 前拒絕未登記的後端／傳輸方式組合，儀器操作前再核對實際 `*IDN?` 型號。
 
-- `--model` 不能覆寫偵測身分。既有型號能力、已安裝選配、儀器狀態、安全與清理檢查繼續生效；此選項不允許不支援的操作。 Worker 與 WebUI 不能選用貢獻者驗證。
+- `--model` 不能覆寫偵測身分。既有型號能力、已安裝選配、儀器狀態、安全與清理檢查繼續生效；此選項不允許不支援的操作。Worker 與 WebUI 不能選用貢獻者驗證。
 - 驗證結果不會改變正式支援，必須經過審查與明確核准，詳見 [Core README](../core/README.zh-TW.md)。直接呼叫 Python `Oscilloscope.open()`
   不受 Product Policy Gate 管理。
 
@@ -1459,7 +1459,7 @@ Demo 是選配功能，使用正常的命令後錯誤檢查，與 WGEN 分開；
 2000X/3000X 用 `:WGEN`，4000X 用 Generator 1 的 `:WGEN1`。
 
 - 不開放 Generator Selection、Extended Function、Waveform-specific Range Table、Modulation、Arbitrary 或 Output
-  Synchronization。 Worker Query 精確要求 `{"query": true}`，Aggregate/Focused 都拒絕 `{}`。
+  Synchronization。Worker Query 精確要求 `{"query": true}`，Aggregate/Focused 都拒絕 `{}`。
 - Configure 精確要求各自標準 Value Field，只有明確 `{"enabled": true}` 才開 WGEN Output。
 
 <a id="serial-buses"></a>
