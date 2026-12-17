@@ -193,8 +193,11 @@ preference.</p>
 <ul>
 <li>Choose a registered planning model; the Core simulator supplies its identity and capabilities.
   Simulated outputs are still files when saving is enabled.</li>
-<li><strong>Dry-run</strong> only plans commands that have Core planners; many settings and workflows are unavailable in
-  this mode and no instrument session is opened.</li>
+<li><strong>Dry-run</strong> only plans the 11 commands that have Core planners: <code>acquisition</code> (query only),
+  <code>measure</code>, <code>measure-sweep</code>, <code>capture</code>, <code>segmented-capture</code>, <code>capture-until</code>, <code>capture-monitor</code>,
+  <code>measure-until</code>, <code>triggered-measure-loop</code>, <code>triggered-capture-series</code>, and <code>sequence</code>. Most
+  workflows can be planned this way, but Periodic Capture (<code>capture-batch</code>) and Measurement log
+  (<code>measure-log</code>) cannot; many settings are also unavailable, and no instrument session is opened.</li>
 </ul>
 <p>For <strong>Live</strong>:</p>
 <ol>
@@ -388,6 +391,10 @@ groups discards unapplied Trigger edits without confirmation.</p>
 (Minimum, Infinite or Timed where available), waveform intensity, or clear
 the display. Read settings before Apply; clear is an explicit action. Not
 every display setting is offered on every model.</p>
+<p>Display vectors (<code>display-vectors</code>, drawing lines between adjacent acquired
+points) has no separate Command Browser entry; it remains available to
+API/backend callers in Live/Simulate for query and enable only — it cannot be
+turned off through this command, and TBS2074 does not support it.</p>
 <h3 id="measurement">Measurement</h3>
 <table>
 <thead>
@@ -411,10 +418,15 @@ every display setting is offered on every model.</p>
 </tr>
 <tr>
 <td>Advanced Measurement Statistics</td>
-<td>On supported 3000X/4000X models, read the settings, configure statistics display, Infinite or a maximum count of 2–2000, or relative standard deviation where offered. Apply, then use Read statistics to read accumulated instrument statistics; Reset Statistics clears the accumulated statistics.</td>
+<td>On supported 3000X/4000X models, configure and read instrument statistics (details below).</td>
 </tr>
 </tbody>
 </table>
+<p>For Advanced Measurement Statistics, read the settings first, configure
+statistics display, Infinite or a maximum count of 2–2000, or relative
+standard deviation where offered, then Apply and use Read statistics to read
+the accumulated instrument statistics. Reset Statistics clears the
+accumulated statistics.</p>
 <p>Use an acquired signal on the intended channel and check the returned value
 and units. The statistics are calculated by the instrument, not by the
 browser, and are not polled automatically. 2000X does not offer advanced
@@ -496,8 +508,9 @@ do not assume capture or cancellation automatically exits the mode.</p>
 <p>Set the shared <strong>PC output folder</strong> in Basic Controls. Blank means <code>data</code>.
 <strong>Select Folder</strong> uses the Windows folder picker; cancelling leaves the value
 unchanged. <strong>Open Folder</strong> creates the effective directory if needed and opens
-it through the Windows shell. The setting is browser-session state and is
-captured with each submitted job.</p>
+it through the Windows shell. On non-Windows hosts both actions are
+unavailable, so type the folder path manually. The setting is browser-session
+state and is captured with each submitted job.</p>
 <p>Screenshot and waveform capture write host files under this root.</p>
 <ul>
 <li>Workflows use their own subdirectories.</li>
@@ -559,7 +572,7 @@ counts when checking a new setup.</p>
 </tr>
 <tr>
 <td>Capture until</td>
-<td>Choose Analog channels, Condition channel, Points per capture and Format. Evaluate the waveform using Condition metric, Comparison and Threshold. Set Target match count (1–255), Workflow timeout (s) and Capture interval (s). A match saves the same multi-channel acquisition that was evaluated when saving is enabled, not a new capture.</td>
+<td>Capture repeatedly until the waveform condition matches (details below).</td>
 </tr>
 <tr>
 <td>Capture monitor</td>
@@ -575,11 +588,17 @@ counts when checking a new setup.</p>
 </tr>
 </tbody>
 </table>
+<p>For Capture until, choose Analog channels, Condition channel, Points per
+capture and Format; evaluate the waveform using Condition metric, Comparison
+and Threshold; and set Target match count (1–255), Workflow timeout (s) and
+Capture interval (s). A match saves the same multi-channel acquisition that
+was evaluated when saving is enabled, not a new capture.</p>
 <p>Periodic Capture, Capture until and Capture monitor read already acquired
 waveforms; enable the selected channels and acquire valid data first.
 Triggered capture series and Segmented capture start and wait for their own
-acquisition. Dry-run only offers workflows with a planner; for example,
-Periodic Capture and Measurement log are Live/Simulate only. Use
+acquisition. Most workflows offer Dry-run planning; Periodic Capture
+(<code>capture-batch</code>) and Measurement log (<code>measure-log</code>) are the exceptions and
+are Live/Simulate only. Use
 <strong>Save results to files</strong> where offered; standalone capture always saves.</p>
 <h3 id="capture-monitor">Capture monitor</h3>
 <p>Select Analog channels, Points per capture, Format, a finite Capture count,

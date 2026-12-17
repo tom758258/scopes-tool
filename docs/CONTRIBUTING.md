@@ -88,11 +88,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\live-cli-check
   -Target "<MODEL_ID>" -Connection "<usb|tcpip>" -Resource "<EXPLICIT_VISA_RESOURCE>"
 ~~~
 
+Parameters:
+
+- `-Target`: registered model ID.
+- `-Connection`: `usb` or `tcpip`.
+- `-Resource`: exact operator-supplied VISA resource.
+- `-Backend` (alias `-VisaLibrary`): VISA backend; omitted means System VISA.
+
 The placeholders are not usable resource addresses. Run live scripts only
 after approval, review their parameters and confirmation prompts, and use
-the appropriate backend when it is in scope. The baseline harness accepts
-`-Backend` (alias `-VisaLibrary`); omitting it uses System VISA.
-One-shot Live commands require `--resource` or `SCOPES_TOOL_RESOURCE`;
+the appropriate backend when it is in scope. One-shot Live commands require `--resource` or `SCOPES_TOOL_RESOURCE`;
 Live Workers require both `--live` and `--resource`.
 
 ## New Models and Capabilities

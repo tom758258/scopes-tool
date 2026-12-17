@@ -58,6 +58,17 @@ examples, and internal structure require a clear maintenance benefit.
 
 ## CI Responsibilities
 
+| Job | Trigger | Scope |
+| --- | --- | --- |
+| Detect Windows validation and packaging changes | Every run | Decides which conditional Windows validation and packaging jobs run |
+| Code quality & WebUI | Every run | Ruff, text checks, JavaScript syntax, Node tests |
+| Linux Python 3.10-3.13 | Every run | Primary and compatibility no-hardware suites |
+| Windows Python 3.10/3.12/3.13 | Every run | Windows contracts; boundary smoke on 3.10/3.12 |
+| Windows validation (shared/Keysight/Tektronix) | Detected inputs | Partitioned PowerShell validation suite |
+| Windows validation scripts Python 3.13 (gate) | After validation jobs | Fails the run when a required validation job fails or is cancelled |
+| Windows packaging smoke | Detected inputs | Real Desktop or release-layout build and packaged smoke |
+
+
 - **Code quality & WebUI** runs Ruff, both text checks, JavaScript syntax
   checks, and every `frontend_node` test under `tests/webui/`. Mark individual
   Node runtime cases, including those in mixed Python/JavaScript files. Node.js
@@ -72,7 +83,9 @@ examples, and internal structure require a clear maintenance benefit.
 - **Windows Python 3.10, 3.12, and 3.13** run CLI safety and driver selection,
   output files, Desktop Host and Launcher lifecycle, job shutdown, Worker
   subprocess/HTTP/JSONL contracts, and mocked Windows packaging. These jobs
-  exclude Node and PowerShell validation tests.
+  exclude Node and the PowerShell validation suite; the exception is the
+  `windows_boundary_smoke` subset, which runs unconditionally on 3.10 and 3.12
+  (see Windows Live Validation Tests below).
 - Every Linux and Windows Python matrix job retains package build, import,
   and installed CLI help smoke checks. Mock packaging tests do not establish
   that a real PyInstaller bundle builds or runs.

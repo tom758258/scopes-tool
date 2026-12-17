@@ -89,8 +89,11 @@ Start with **Simulate** to practice without hardware.
 
 - Choose a registered planning model; the Core simulator supplies its identity and capabilities.
   Simulated outputs are still files when saving is enabled.
-- **Dry-run** only plans commands that have Core planners; many settings and workflows are unavailable in
-  this mode and no instrument session is opened.
+- **Dry-run** only plans the 11 commands that have Core planners: `acquisition` (query only),
+  `measure`, `measure-sweep`, `capture`, `segmented-capture`, `capture-until`, `capture-monitor`,
+  `measure-until`, `triggered-measure-loop`, `triggered-capture-series`, and `sequence`. Most
+  workflows can be planned this way, but Periodic Capture (`capture-batch`) and Measurement log
+  (`measure-log`) cannot; many settings are also unavailable, and no instrument session is opened.
 
 For **Live**:
 
@@ -247,6 +250,11 @@ Display controls adjust supported label visibility, waveform persistence
 the display. Read settings before Apply; clear is an explicit action. Not
 every display setting is offered on every model.
 
+Display vectors (`display-vectors`, drawing lines between adjacent acquired
+points) has no separate Command Browser entry; it remains available to
+API/backend callers in Live/Simulate for query and enable only — it cannot be
+turned off through this command, and TBS2074 does not support it.
+
 ### Measurement
 
 | Workspace | Purpose and operation |
@@ -254,7 +262,13 @@ every display setting is offered on every model.
 | Single Measurement | Choose a channel and measurement item; Phase or Delay also needs a reference channel where supported. Select the measurement window where offered, then read the measurement. |
 | Multiple Measurements | Select channels and measurement items. Add source/reference pairs for supported pair measurements, then Run to obtain the combined results. |
 | Front Panel Measurements | Install one measurement at a time on the oscilloscope; read results, manage marker display or clear installed measurements where supported. Open Instrument Measurement Page explicitly when available. |
-| Advanced Measurement Statistics | On supported 3000X/4000X models, read the settings, configure statistics display, Infinite or a maximum count of 2–2000, or relative standard deviation where offered. Apply, then use Read statistics to read accumulated instrument statistics; Reset Statistics clears the accumulated statistics. |
+| Advanced Measurement Statistics | On supported 3000X/4000X models, configure and read instrument statistics (details below). |
+
+For Advanced Measurement Statistics, read the settings first, configure
+statistics display, Infinite or a maximum count of 2–2000, or relative
+standard deviation where offered, then Apply and use Read statistics to read
+the accumulated instrument statistics. Reset Statistics clears the
+accumulated statistics.
 
 Use an acquired signal on the intended channel and check the returned value
 and units. The statistics are calculated by the instrument, not by the
@@ -347,8 +361,9 @@ Recall Setup and arbitrary SCPI are not exposed in the Command Browser.
 Set the shared **PC output folder** in Basic Controls. Blank means `data`.
 **Select Folder** uses the Windows folder picker; cancelling leaves the value
 unchanged. **Open Folder** creates the effective directory if needed and opens
-it through the Windows shell. The setting is browser-session state and is
-captured with each submitted job.
+it through the Windows shell. On non-Windows hosts both actions are
+unavailable, so type the folder path manually. The setting is browser-session
+state and is captured with each submitted job.
 
 Screenshot and waveform capture write host files under this root.
 
@@ -400,16 +415,23 @@ counts when checking a new setup.
 | Measurement log | Record repeated measurements at the configured Measurement interval (s); choose supported Analog channels and Measurements or Channel pairs (optional). Set Row count, Logging duration (s), or both as needed. |
 | Measure until | Monitor whether the selected measurement meets the condition using Comparison, Threshold and Workflow timeout (s). |
 | Periodic Capture | Read waveform data repeatedly at the configured Capture interval (s) for a finite Capture count. |
-| Capture until | Choose Analog channels, Condition channel, Points per capture and Format. Evaluate the waveform using Condition metric, Comparison and Threshold. Set Target match count (1–255), Workflow timeout (s) and Capture interval (s). A match saves the same multi-channel acquisition that was evaluated when saving is enabled, not a new capture. |
+| Capture until | Capture repeatedly until the waveform condition matches (details below). |
 | Capture monitor | View repeated waveform records and session statistics in a bounded rolling window. |
 | Triggered measurement loop | Repeatedly wait for trigger and measure using the selected measurement items, Trigger cycle count, Trigger timeout per cycle (s) and Cycle interval (s). |
 | Triggered capture series | Start and wait for successive triggered acquisitions and retrieve their waveforms using Triggered capture count, Trigger timeout per capture (s) and Capture interval (s). |
 
+For Capture until, choose Analog channels, Condition channel, Points per
+capture and Format; evaluate the waveform using Condition metric, Comparison
+and Threshold; and set Target match count (1–255), Workflow timeout (s) and
+Capture interval (s). A match saves the same multi-channel acquisition that
+was evaluated when saving is enabled, not a new capture.
+
 Periodic Capture, Capture until and Capture monitor read already acquired
 waveforms; enable the selected channels and acquire valid data first.
 Triggered capture series and Segmented capture start and wait for their own
-acquisition. Dry-run only offers workflows with a planner; for example,
-Periodic Capture and Measurement log are Live/Simulate only. Use
+acquisition. Most workflows offer Dry-run planning; Periodic Capture
+(`capture-batch`) and Measurement log (`measure-log`) are the exceptions and
+are Live/Simulate only. Use
 **Save results to files** where offered; standalone capture always saves.
 
 ### Capture monitor

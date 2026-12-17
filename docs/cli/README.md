@@ -202,8 +202,8 @@ Current implemented scope:
   exact matching acquisitions and preserving all selected channels on a match.
 - Run finite `capture-monitor` sessions with bounded per-channel waveform
   retention and all-session running metrics.
-- Use `--no-save` with `measure-log`, `measure-until`,
-  `triggered-measure-loop`, or `capture-monitor` to skip their host-side result
+- Use `--no-save` with `capture-monitor`, `measure-log`, `measure-until`,
+  `triggered-measure-loop`, or `sequence` to skip their host-side result
   files while retaining a compact structured result. Saving remains enabled by
   default. Standalone `capture` remains artifact-producing and has no
   `--no-save` option.
@@ -331,8 +331,18 @@ Core rejects unregistered backend/transport combinations before VISA opens, then
 
 ## Agent-safe Automation
 
-Commands that accept instrument connections also accept `--json`, `--simulate`, `--dry-run` and
-`--model`.
+Instrument commands that accept a connection generally also accept `--json`,
+`--simulate`, `--dry-run`, and `--model`; availability still depends on the
+command. The Worker lifecycle commands (`worker`, `status`, `stop`,
+`wait-ready`, `send-command`) and the offline utilities (`user-guide`,
+`manifest`, `capabilities`, `hardware-report`, `list-resources`) have their
+own option sets instead: for example, `worker` takes no `--json` or
+`--dry-run`, and `status`/`stop`/`wait-ready`/`send-command` take no
+`--simulate` or `--model`. See [Worker lifecycle](#worker-lifecycle).
+
+Where `--model` is accepted for dry-run or simulation planning, it defaults
+to `keysight-dsox4024a` when omitted. That default only selects the planning
+profile; it never overrides a detected Live identity.
 
 - Use `--dry-run` to validate arguments and inspect generated SCPI without opening VISA or writing files;
   add `--json` when automation needs the machine-readable payload.
@@ -365,7 +375,7 @@ overrides, and error injection options, but only with `--simulate`.
 Agents should only access real hardware after explicit user approval. For a
 one-shot command, an explicit `--resource <RESOURCE>` or
 `SCOPES_TOOL_RESOURCE` opts in to that single live instrument. Live workers
-still require `--live --resource`. SCPI debug logs from `--log-scpi` are written to stderr
+still require `--live --resource <RESOURCE>`. SCPI debug logs from `--log-scpi` are written to stderr
 and must not be parsed as JSON.
 
 For dry-run and simulator modes, `--model` is the planning canonical physical model ID.
@@ -400,6 +410,44 @@ checks in front of live instrument access, and use an explicit operator-selected
 resource for live commands.
 
 ## Commands
+
+This section is not an exhaustive option reference. Run
+`scopes-tool --help` for the full command list and
+`scopes-tool <command> --help` for one command's complete options, accepted
+values, and defaults; the legal-value lists below summarize the common
+choices and point back to `--help` for the full set.
+
+| Area | Commands |
+| --- | --- |
+| Offline utilities | `user-guide`, `manifest`, `capabilities`, `hardware-report` |
+| [Worker lifecycle](#worker-lifecycle) | `worker`, `wait-ready`, `send-command`, `status`, `stop` |
+| Discovery and system | `list-resources`, `identify`, `check-error`, `system-*`, `cleanup` |
+| [Acquisition control](#acquisition-control) | `run`, `stop-acquisition`, `single`, `single-wait`, `force-trigger`, `acquisition`, `sample-rate`, `acquisition-points`, `record-length`, `segmented-*`, `acquisition-check` |
+| [Analog channels and labels](#analog-channels-and-labels) | `channel-*` |
+| [Display and annotation](#display-and-annotation) | `display-*`, `annotation` |
+| [Timebase](#timebase) | `timebase-*` |
+| [Trigger](#trigger) | `trigger-*`, `external-trigger-*` |
+| [Front-panel measurements](#front-panel-measurements) | `measure-clear`, `measure-menu`, `measure-install`, `measure-show`, `measure-source`, `measure-window` |
+| [DVM, DEMO, and WGEN](#dvm-demo-and-wgen) | `dvm-*`, `demo-*`, `wgen-*` |
+| [Serial buses](#serial-buses) | `serial-*` |
+| [Reference waveforms and search](#reference-waveforms-and-search) | `reference-*`, `search-*`, `serial-search-*` |
+| [Instrument-side saves](#instrument-side-saves) | `save-*` |
+| [Measurement queries](#measurement-queries) | `measure`, `measure-results`, `doctor`, `measure-sweep` |
+| [Measurement and capture workflows](#measurement-and-capture-workflows) | `measure-log`, `measure-until`, `capture-until`, `capture-monitor`, `triggered-*` |
+| [Generic Sequence](#generic-sequence) | `sequence` |
+| [Smoke check and waveform capture](#smoke-check-and-waveform-capture) | `smoke`, `capture`, `capture-batch` |
+| [Additional controls](#additional-controls) | `cursor`, `trigger-holdoff`, `measure-stats`, `autoscale`, `setup-*`, `fft`, `math-*` |
+| [Screenshots](#screenshots) | `screenshot` |
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Success. For `send-command`, this means the Worker accepted (queued) the job or control, not that the job finished. |
+| `1` | One-shot command failure: instrument, validation, file, or workflow errors. An unknown or unregistered `--model` on an ordinary instrument command also returns `1`. `user-guide` Help/browser failures return `1`. |
+| `2` | Parser usage errors (unknown option, missing required argument, invalid choice). `capabilities` with an unknown or unregistered `--model` returns `2`, unlike ordinary commands. Worker client validation failures (for example invalid `--arguments-json`) also return `2`. |
+| `3` | Worker client runtime, connection, timeout, or admission failures, including when no Worker is listening at `--host`/`--port`. One-shot JSON identity mismatch also returns `3`. |
+| `130` | Interrupted or cancelled finite workflow or Worker (for example `Ctrl+C` during `measure-log` or `capture-monitor`). |
 
 Open the bundled offline CLI operator guide without VISA or a server:
 
@@ -444,6 +492,78 @@ Print registered model capability data from Core without touching hardware:
   back to another model.
 - See [Scopes CLI JSONL Contract](../contracts/scopes-cli-jsonl-contract.md) for the exact payload
   shapes.
+
+Render one or more saved hardware report JSON files as a Markdown summary:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe hardware-report data\hardware_smoke\2026-01-01-00-00-00\report.json
+.\.venv\Scripts\scopes-tool.exe hardware-report data\hardware_acquisition\2026-01-01-00-00-00\report.json data\hardware_smoke\2026-01-01-00-00-00\report.json
+```
+
+`hardware-report` is offline and text-only: it takes one or more report JSON
+paths produced by `smoke` or `acquisition-check`, prints one Markdown summary
+per file (type, status, model, firmware, resource, backend, commands, output
+files, result, and errors), and accepts no `--json`, `--simulate`,
+`--dry-run`, `--model`, or `--resource` options. A missing, unreadable, or
+non-object JSON report returns `1`. The summary repeats the resource recorded
+in the report, so remove private resources before sharing it.
+
+<a id="worker-lifecycle"></a>
+
+### Worker lifecycle
+
+Start a Worker in one terminal. Exactly one of `--simulate` or `--live` is
+required:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe worker --host 127.0.0.1 --port 8765 --simulate --model keysight-dsox4024a --queue-max 32 --format jsonl
+.\.venv\Scripts\scopes-tool.exe worker --host 127.0.0.1 --port 8765 --live --resource "$env:SCOPES_TOOL_RESOURCE" --model keysight-dsox4024a --format jsonl
+```
+
+- `--host` defaults to `127.0.0.1` and `--port` defaults to `8765`.
+- `--model` defaults to `keysight-dsox4024a`. In simulation it selects the
+  simulator profile; for a Live Worker it is the expected canonical model ID
+  and a mismatch fails before command-specific SCPI.
+- A Live Worker requires both `--live` and an explicit
+  `--resource <RESOURCE>`; mode, model, resource, and `--visa-library` are
+  fixed at startup.
+- `--queue-max` defaults to `32` and bounds the queued-job count.
+- `--format` is `jsonl` (default) or `text` for the Worker's own stdout
+  events. `--streaming` additionally enables the deferred Measure Stream
+  described in the Worker contract.
+
+In another terminal, wait for readiness, enqueue work, inspect status, and
+stop the Worker:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe wait-ready --host 127.0.0.1 --port 8765 --timeout-ms 10000 --json
+.\.venv\Scripts\scopes-tool.exe send-command --host 127.0.0.1 --port 8765 --command identify --arguments-json "{}" --job-id example-1 --timeout-ms 5000 --json
+.\.venv\Scripts\scopes-tool.exe status --host 127.0.0.1 --port 8765 --timeout-ms 5000 --json
+.\.venv\Scripts\scopes-tool.exe stop --host 127.0.0.1 --port 8765 --timeout-ms 5000 --json
+```
+
+- `status`, `stop`, and `wait-ready` require `--port`; `--host` defaults to
+  `127.0.0.1`. Their `--timeout-ms` defaults are `5000` (`status`), `5000`
+  (`stop`), and `10000` (`wait-ready`). `wait-ready` polls `/status` until
+  the Worker reports `running` or the timeout expires.
+- `send-command` requires `--port` and `--command <WORKER_COMMAND>`.
+  `--arguments-json` defaults to `"{}"` and must decode to a JSON object;
+  `--job-id` is an optional caller correlation ID; `--timeout-ms` defaults to
+  `5000`. `--format text|json` and `--json` select the client output format
+  on all four client commands.
+- `send-command --dry-run` validates and prints the request that would be
+  sent without contacting a Worker:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe send-command --port 8765 --command identify --arguments-json "{}" --job-id example-1 --dry-run --json
+```
+
+- Acceptance is not completion: observe the Worker's `job_finished` event or
+  the terminal `last_job` in `status`.
+- If no Worker is listening at the given `--host`/`--port`, `status`,
+  `stop`, `wait-ready`, and `send-command` return exit code `3`. Stopping an
+  already-stopped Worker is therefore also exit `3` (connection refused);
+  there is no `already-stopped` acknowledgement or success result.
 
 List VISA resource strings reported by the selected backend:
 
@@ -518,8 +638,12 @@ Drain the system error queue until no error is reported or the read limit is
 hit:
 
 ```powershell
-.\.venv\Scripts\scopes-tool.exe check-error --resource "$env:SCOPES_TOOL_RESOURCE" --all --log-scpi
+.\.venv\Scripts\scopes-tool.exe check-error --resource "$env:SCOPES_TOOL_RESOURCE" --all --max-reads 30 --log-scpi
+.\.venv\Scripts\scopes-tool.exe check-error --all --max-reads 30 --simulate --json
 ```
+
+`--max-reads` bounds `--all` draining and defaults to `30`; it must be a
+positive integer. Without `--all`, one entry is read.
 
 Use the low-risk system and status commands in dry-run or simulation:
 
@@ -570,6 +694,8 @@ Cleanup never sends `*RST`, `:SYSTem:PRESet`, or autoscale, and it does not
 reset channels, timebase, or trigger configuration. Worker `/command` accepts
 the same command and optional `profile` argument through the existing CLI
 routing.
+
+<a id="acquisition-control"></a>
 
 ### Acquisition control
 
@@ -820,9 +946,23 @@ directory:
   `data/hardware_acquisition/YYYY-MM-DD-HH-mm-ss` unless `--output-dir` is
   supplied.
 - Use `--average-count N` to override the default count of 16.
+- `--check-only` only queries the current acquisition configuration and
+  system error, without stepping through the validation sequence:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe acquisition-check --check-only --simulate --json --output-dir .tmp_tests\acquisition_check_only
+```
+
 - The workflow intentionally leaves the instrument in `peak` acquisition mode after a
   successful run so the command sequence stays explicit and avoids a hidden
-  restore write.
+  restore write. Add `--restore-type` to restore the initial acquisition type
+  after the workflow completes instead:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe acquisition-check --restore-type --dry-run --json
+```
+
+<a id="analog-channels-and-labels"></a>
 
 ### Analog channels and labels
 
@@ -963,6 +1103,8 @@ Enable, disable, or query front-panel label display:
 .\.venv\Scripts\scopes-tool.exe display-label --resource "$env:SCOPES_TOOL_RESOURCE" --query --log-scpi
 ```
 
+<a id="display-and-annotation"></a>
+
 ### Display and annotation
 
 Run common display one-shot commands:
@@ -1026,6 +1168,8 @@ canonical values remain `OPAQ`, `INV`, and `TRAN`.
 These one-shot commands are also accepted by the worker `/command` interface
 using the same argument names as the CLI options without leading dashes.
 
+<a id="timebase"></a>
+
 ### Timebase
 
 Set or query the horizontal timebase scale:
@@ -1063,7 +1207,18 @@ Timebase reference accepts `left`, `center`, or `right`. These commands
 first query `*IDN?` to verify the connected scope model is recognized, then
 perform one `:SYSTem:ERRor?` post-check.
 
+<a id="trigger"></a>
+
 ### Trigger
+
+Unless a command below says otherwise, Trigger configure/query commands do
+not run, single, wait for a trigger, capture, autoscale, or change
+acquisition state, and Worker JSON accepts only the canonical fields named
+for each command: aliases, camelCase keys, unknown keys, and query/configure
+mixes are rejected before enqueue, artifact creation, simulator/VISA open,
+or SCPI.
+
+#### Edge trigger
 
 Configure or query analog edge trigger source, level, and slope with the
 canonical `trigger-edge` command:
@@ -1182,6 +1337,8 @@ slope together.
   simulator/VISA open, or SCPI.
 - External, Line, WaveGen, WMOD, and digital/MSO levels are excluded.
 
+#### External trigger
+
 External Trigger range and External Edge level support provides two independent
 controls. `external-trigger-range`
 accepts exactly one of `--query` or `--range-volts <finite-positive-number>`:
@@ -1256,6 +1413,8 @@ Canonical worker JSON is `{"query":true}` or `{"attenuation":10}` for `external-
   acquisition.
 - Real firmware may relate these settings, but the library issues no compensating writes; the simulator
   stores probe, units, range, and External Edge level independently to detect unintended side effects.
+
+#### Common trigger settings
 
 Configure or query common trigger general settings:
 
@@ -1382,6 +1541,8 @@ Worker JSON for `trigger-edge-coupling` accepts only `query` or `coupling`.
   `edge-trigger-coupling`, `edge-trigger-reject`, `couple`, `reject_mode`, `filter`, etc.) are rejected
   before enqueue, artifact creation, simulator/VISA session open, or SCPI.
 
+
+#### Advanced analog triggers
 
 Configure or query Keysight pulse-width trigger settings with the canonical
 `trigger-pulse-width` command:
@@ -1730,6 +1891,8 @@ Worker usage:
 .\.venv\Scripts\scopes-tool.exe send-command --port 8765 --command trigger-or --arguments-json "{\"pattern\":\"XXXR\"}" --json
 ```
 
+<a id="front-panel-measurements"></a>
+
 ### Front-panel measurements
 
 Control common measurement subsystem state:
@@ -1770,6 +1933,8 @@ conditional on the oscilloscope already displaying the zoomed timebase.
 Setting `zoom` while that timebase is not displayed may return
 `-221,"Settings conflict"`. Use `auto` as the safer portable choice
 when the current zoom state is unknown.
+
+<a id="dvm-demo-and-wgen"></a>
 
 ### DVM, DEMO, and WGEN
 
@@ -1881,6 +2046,8 @@ The 2000X and 3000X use `:WGEN`; the 4000X uses generator 1 through `:WGEN1`.
 - Configure requests require exactly their canonical value field, and WGEN output is enabled only by an
   explicit `{"enabled": true}` request.
 
+<a id="serial-buses"></a>
+
 ### Serial buses
 
 Serial bus status composes the bus mode, display state, and active-protocol
@@ -1913,9 +2080,26 @@ configuration:
 
 ```powershell
 .\.venv\Scripts\scopes-tool.exe serial-mode --bus 1 --mode uart --simulate --json
+.\.venv\Scripts\scopes-tool.exe serial-mode --bus 1 --query --simulate --json
 .\.venv\Scripts\scopes-tool.exe serial-enable --bus 1 --simulate --json
 .\.venv\Scripts\scopes-tool.exe serial-disable --bus 1 --simulate --json
 ```
+
+`serial-mode` requires exactly one of `--query` or `--mode <MODE>`. The
+parser accepts 15 canonical mode values: `a429`, `can`, `cxpi`, `flexray`,
+`i2s`, `i2c`, `lin`, `m1553`, `manchester`, `nrz`, `sent`, `spi`, `uart`,
+`usb`, and `usb-pd`. Which of them can actually be set depends on the model
+profile, and an unsupported mode is rejected before any `:SBUS...` command:
+
+- 2000X (1 bus): `can`, `i2c`, `lin`, `spi`, `uart`.
+- 3000X (2 buses): `a429`, `can`, `flexray`, `i2s`, `i2c`, `lin`, `m1553`,
+  `spi`, `uart`.
+- 4000X (2 buses): all 15 values above.
+
+Basic decode configuration commands exist only for UART, I2C, SPI, and CAN;
+the other modes can be selected and reported by `serial-status`, subject to
+instrument licensing, but have no protocol set/show commands here. See
+`serial-mode --help` for the parser's full value list.
 
 Serial protocol configuration controls common UART, I2C, SPI, and CAN decode settings:
 
@@ -1929,6 +2113,21 @@ Serial protocol configuration controls common UART, I2C, SPI, and CAN decode set
 
 Each set command requires `--bus` and one or more configure options.
 
+```powershell
+.\.venv\Scripts\scopes-tool.exe serial-uart-set --bus 1 --tx-source channel2 --data-bits 8 --parity none --bit-order lsb-first --simulate --json
+.\.venv\Scripts\scopes-tool.exe serial-i2c-set --bus 1 --address-size bit7 --simulate --json
+.\.venv\Scripts\scopes-tool.exe serial-spi-set --bus 1 --mosi-source channel1 --miso-source channel2 --frame-source channel3 --clock-slope positive --bit-order msb-first --simulate --json
+```
+
+- `serial-uart-set` also accepts `--rx-source`, `--tx-source`, `--baud-rate`,
+  `--data-bits` (5 through 9), `--parity even|odd|none`,
+  `--polarity high|low`, and `--bit-order lsb-first|msb-first`.
+- `serial-i2c-set` also accepts `--clock-source`, `--data-source`, and
+  `--address-size bit7|bit8`.
+- `serial-spi-set` also accepts `--clock-source`, `--mosi-source`,
+  `--miso-source`, `--frame-source`, `--clock-slope positive|negative`,
+  `--bit-order lsb-first|msb-first`, `--word-width`, `--framing`, and
+  `--clock-timeout` (see the framing rules below).
 - Sources are `channelN` (bounded by the selected model's analog channels) or `external`; I2C emits
   `IIC`; CAN uses canonical signal values `canh`, `canl`, `rx`, `tx`, `difl`, and `difh`.
 - Show operations read `MODE?` first and preserve raw protocol readbacks.
@@ -1976,7 +2175,32 @@ Serial Trigger adds common I2C, SPI, and CAN criteria.
 .\.venv\Scripts\scopes-tool.exe serial-trigger-i2c-set --bus 1 --type read-eeprom --address 0x50 --data 0x10 --qualifier equal
 .\.venv\Scripts\scopes-tool.exe serial-trigger-spi-set --bus 1 --type mosi --width 8 --data 1010XX01
 .\.venv\Scripts\scopes-tool.exe serial-trigger-can-set --bus 1 --type id-and-data --id 0x1 --id-mode standard --data 1010XX01 --data-length 1
+.\.venv\Scripts\scopes-tool.exe serial-trigger-i2c-set --bus 1 --type read7-data2 --address 0x50 --data 0x10 --data2 0x20 --dry-run --json
 ```
+
+Read the current I2C, SPI, or CAN trigger criteria back with the matching
+show command. Each requires `--bus`, and the bus must already be in that
+protocol's mode:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe serial-trigger-i2c-show --bus 1 --simulate --json
+.\.venv\Scripts\scopes-tool.exe serial-trigger-spi-show --bus 1 --simulate --json
+.\.venv\Scripts\scopes-tool.exe serial-trigger-can-show --bus 1 --simulate --json
+```
+
+Canonical trigger `--type` values (see each command's `--help` for the full
+parser list):
+
+- I2C: `start`, `stop`, `restart`, `read7`, `read-eeprom`, `write7`,
+  `write10`, `missing-ack`, `address-no-ack`, `read7-data2`, `write7-data2`.
+  The `*-data2` types take `--address`, `--data`, and `--data2` and do not
+  accept `--qualifier`; other data-bearing types use `--qualifier
+  equal|not-equal|greater-than|less-than`.
+- SPI: `mosi`, `miso`, with `--width` and `--data`.
+- CAN: `start-of-frame`, `id-and-data`, `error`, `data-frame-id`,
+  `any-frame-id`, `remote-frame-id`, `all-errors`, `overload`, `ack-error`,
+  with `--id`, `--id-mode standard|extended`, `--data`, and `--data-length`
+  as the type requires.
 
 I2C trigger address/data values are unsigned integer or hexadecimal values.
 
@@ -2045,6 +2269,8 @@ resource conflict:
 .\.venv\Scripts\scopes-tool.exe serial-status --bus 2 --json
 ```
 
+<a id="reference-waveforms-and-search"></a>
+
 ### Reference waveforms and search
 
 Control reference waveform slots:
@@ -2097,7 +2323,23 @@ Runtime support is capability-profile guarded: 2000X supports `serial1` only; 30
 - Aliases such as `ser1`, `ser2`, `glit`, `tran`, and `off` are rejected. Unsupported modes are rejected
   before search SCPI is sent.
 - Serial Search adds `serial-search-uart`, `serial-search-i2c`, `serial-search-spi`, and
-  `serial-search-can` for protocol-specific criteria.
+  `serial-search-can` for protocol-specific criteria. Each requires `--bus`
+  and exactly one of `--query` or `--mode <MODE>` with its criteria:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe serial-search-i2c --bus 1 --mode read7-data2 --address 80 --data 16 --data2 32 --qualifier equal --simulate --json
+.\.venv\Scripts\scopes-tool.exe serial-search-uart --bus 1 --query --simulate --json
+```
+
+- Canonical search `--mode` values: UART `rx-data`, `rx-1`, `rx-0`, `rx-any`,
+  `tx-data`, `tx-1`, `tx-0`, `tx-any`, `parity-error`, `any-error`; I2C
+  `read7`, `write7`, `nack`, `address-nack`, `read7-data2`, `write7-data2`,
+  `restart`, `eeprom-read`; SPI `mosi`, `miso`; CAN `data`, `id-data`,
+  `id-either`, `id-remote`, `all-errors`, `overload`, `error`. Unlike the
+  I2C trigger command, `serial-search-i2c` takes decimal integer
+  `--address`/`--data`/`--data2` values and its `*-data2` modes do accept
+  `--qualifier equal|not-equal|greater-than|less-than`. See each command's
+  `--help` for the full parser list.
 - Configure the selected Serial bus first with the matching `serial-uart-set`, `serial-i2c-set`,
   `serial-spi-set`, or `serial-can-set` command; Serial Search does not change or revalidate that bus
   configuration.
@@ -2106,6 +2348,8 @@ Runtime support is capability-profile guarded: 2000X supports `serial1` only; 30
 - CAN `id-data` is ID-only; use `data` to search ID, Data, and DLC.
 - When both `--id` and `--id-mode` are supplied, standard IDs must be `0x000` through `0x7FF`, and
   extended IDs must be `0x00000000` through `0x1FFFFFFF`.
+
+<a id="instrument-side-saves"></a>
 
 ### Instrument-side saves
 
@@ -2166,8 +2410,10 @@ directory, internal storage, or attached USB storage.
 - They do not create or check host-side files.
 - Existing `capture`, `capture-batch`, and `screenshot` continue to retrieve bytes and write PC-side
   artifacts.
-- Instrument- side save does not include results, lister, mask, multi, power, arbitrary, compliance,
+- Instrument-side save does not include results, lister, mask, multi, power, arbitrary, compliance,
   segmented, setup changes, or WMEMory export.
+
+<a id="measurement-queries"></a>
 
 ### Measurement queries
 
@@ -2307,6 +2553,8 @@ Sweep common measurements across channels:
 - Invalid sentinels or per-item query errors do not stop the sweep; the command returns non-zero after
   completing if any invalid or error records were observed.
 
+<a id="measurement-and-capture-workflows"></a>
+
 ### Measurement and capture workflows
 
 Log a finite batch of measurements:
@@ -2440,6 +2688,8 @@ queue once, commits the manifest, and then reports progress.
   cycle without opening VISA or writing artifacts.
 - See [`Core Integration`](../core/integration.md#triggered-capture-series-v1).
 
+<a id="generic-sequence"></a>
+
 ### Generic Sequence
 
 Run a Generic Sequence v1 document:
@@ -2451,7 +2701,25 @@ Run a Generic Sequence v1 document:
 ```
 
 `sequence` accepts strict JSON version 1 and executes a positive finite `loop_count` over ordered
-`steps`.
+`steps`. A minimal `workflow.json`:
+
+```json
+{
+  "version": 1,
+  "loop_count": 1,
+  "steps": [
+    {"action": "measure", "parameters": {"channel": 1, "item": "vpp"}}
+  ]
+}
+```
+
+Validate it without opening a scope, then run it against the simulator
+without writing result files:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe sequence --dry-run --json --file workflow.json
+.\.venv\Scripts\scopes-tool.exe sequence --simulate --json --file workflow.json --no-save
+```
 
 - Supported actions are `wait`, `single`, `wait-trigger`, `measure`, `capture`, `screenshot`, and
   `cleanup`.
@@ -2472,6 +2740,8 @@ Run a Generic Sequence v1 document:
 - Dry-run validates the whole document without opening VISA or writing runtime artifacts.
 - See [`Core Integration`](../core/integration.md#generic-sequence-v1) for the complete public schema and
   semantics.
+
+<a id="smoke-check-and-waveform-capture"></a>
 
 ### Smoke check and waveform capture
 
@@ -2535,6 +2805,11 @@ The capture command supports BYTE and WORD waveform formats with 1000, 5000, and
 - If `--csv` is omitted, the CLI writes to `data/YYYY-MM-DD-HH-mm-ss.csv` using the `UTC+8` timezone. If
   `--csv PATH` is provided, it writes exactly to that path.
 - Metadata JSON defaults to the same stem with `_meta.json` beside the CSV.
+  Use `--meta <PATH>` to choose the metadata JSON path explicitly:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe capture --channel 1 --points 1000 --csv data\ch1.csv --meta data\ch1_meta.json --simulate --json
+```
 - Single-channel metadata keeps the existing top-level `channel` and `actual_points` fields and records
   the capture's `vertical_unit` as `"V"` or `"A"`.
 - Multi-channel metadata has top-level IDN, resource, model, series, format, and requested point fields
@@ -2612,25 +2887,30 @@ written capture files and manifest in place, stops the remaining captures, and
 returns non-zero. If interrupted from Python control flow, it writes a best
 effort manifest with status `interrupted` and returns `130`.
 
-### Additional DSO-X 4024A controls
+<a id="additional-controls"></a>
 
-Additional DSO-X 4024A controls:
+### Additional controls
+
+Cursor, holdoff, autoscale, setup, FFT, and Math controls, grouped by the
+Keysight series each example applies to. Do not copy a 2000X/3000X-only or
+4000X-only example onto another series; to try an example without hardware,
+replace `--resource "$env:SCOPES_TOOL_RESOURCE"` with
+`--simulate --json --model <MODEL_ID>` for a model in that group:
 
 ```powershell
+# All registered Keysight series (2000X, 3000X, 4000X)
 .\.venv\Scripts\scopes-tool.exe cursor --resource "$env:SCOPES_TOOL_RESOURCE" --query --log-scpi
 .\.venv\Scripts\scopes-tool.exe cursor --resource "$env:SCOPES_TOOL_RESOURCE" --source-channel 1 --x1 0 --log-scpi
 .\.venv\Scripts\scopes-tool.exe cursor --resource "$env:SCOPES_TOOL_RESOURCE" --source-channel 1 --y2 0.5 --log-scpi
 .\.venv\Scripts\scopes-tool.exe cursor --resource "$env:SCOPES_TOOL_RESOURCE" --source-channel 1 --x1 0 --x2 1e-3 --y1 0 --y2 0.5 --log-scpi
 .\.venv\Scripts\scopes-tool.exe trigger-holdoff --resource "$env:SCOPES_TOOL_RESOURCE" --query --json --log-scpi
 .\.venv\Scripts\scopes-tool.exe trigger-holdoff --resource "$env:SCOPES_TOOL_RESOURCE" --seconds 1e-6 --log-scpi
-.\.venv\Scripts\scopes-tool.exe measure-stats --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --items vpp,frequency --mode all --reset --log-scpi
 .\.venv\Scripts\scopes-tool.exe autoscale --resource "$env:SCOPES_TOOL_RESOURCE" --source-channel 1 --source-channel 2 --log-scpi
 .\.venv\Scripts\scopes-tool.exe setup-save --resource "$env:SCOPES_TOOL_RESOURCE" --slot 1 --log-scpi
 .\.venv\Scripts\scopes-tool.exe setup-recall --resource "$env:SCOPES_TOOL_RESOURCE" --file "\usb\setup.scp" --log-scpi
 .\.venv\Scripts\scopes-tool.exe fft --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --source-channel 1 --units decibel --window hanning --center-hz 1000 --span-hz 10000 --display on --log-scpi
 .\.venv\Scripts\scopes-tool.exe fft --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --source-channel 1 --display off --log-scpi
 .\.venv\Scripts\scopes-tool.exe fft --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --query --log-scpi
-.\.venv\Scripts\scopes-tool.exe fft --resource "$env:SCOPES_TOOL_RESOURCE" --function 2 --source-channel 1 --fft-operation fft-phase --start-hz 100 --stop-hz 1000000 --gate zoom --phase-reference display --detection-type average --detection-points 4096 --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-display --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --on --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-display --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --query --json --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-vertical --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --scale 2 --offset 0.5 --log-scpi
@@ -2638,26 +2918,67 @@ Additional DSO-X 4024A controls:
 .\.venv\Scripts\scopes-tool.exe math-vertical --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --query --json --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-operator --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --operation subtract --source1 channel1 --source2 channel2 --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-operator --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --query --json --log-scpi
-.\.venv\Scripts\scopes-tool.exe math-composite-source --resource "$env:SCOPES_TOOL_RESOURCE" --operation subtract --source1 channel1 --source2 channel2 --log-scpi
-.\.venv\Scripts\scopes-tool.exe math-composite-source --resource "$env:SCOPES_TOOL_RESOURCE" --query --json --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-transform --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --operation integrate --source channel1 --input-offset 0 --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-transform --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --operation linear --source channel1 --gain 2 --linear-offset -1 --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-transform --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --query --json --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-filter --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --operation low-pass --source channel1 --cutoff-hz 1000000 --log-scpi
-.\.venv\Scripts\scopes-tool.exe math-filter --resource "$env:SCOPES_TOOL_RESOURCE" --function 2 --operation average --source math1 --average-count 64 --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-filter --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --query --json --log-scpi
+
+# 3000X and 4000X only
+.\.venv\Scripts\scopes-tool.exe measure-stats --resource "$env:SCOPES_TOOL_RESOURCE" --channel 1 --items vpp,frequency --mode all --reset --log-scpi
+
+# 2000X and 3000X only (not 4000X)
+.\.venv\Scripts\scopes-tool.exe math-composite-source --resource "$env:SCOPES_TOOL_RESOURCE" --operation subtract --source1 channel1 --source2 channel2 --log-scpi
+.\.venv\Scripts\scopes-tool.exe math-composite-source --resource "$env:SCOPES_TOOL_RESOURCE" --query --json --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-visualization --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --operation magnify --source composite --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-visualization --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --operation trend --source channel1 --source2 channel2 --measurement vratio --log-scpi
+
+# 4000X only
+.\.venv\Scripts\scopes-tool.exe fft --resource "$env:SCOPES_TOOL_RESOURCE" --function 2 --source-channel 1 --fft-operation fft-phase --start-hz 100 --stop-hz 1000000 --gate zoom --phase-reference display --detection-type average --detection-points 4096 --log-scpi
+.\.venv\Scripts\scopes-tool.exe math-filter --resource "$env:SCOPES_TOOL_RESOURCE" --function 2 --operation average --source math1 --average-count 64 --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-visualization --resource "$env:SCOPES_TOOL_RESOURCE" --function 2 --operation max-hold --source math1 --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-visualization --resource "$env:SCOPES_TOOL_RESOURCE" --function 2 --operation trend --measurement-slot 3 --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-visualization --resource "$env:SCOPES_TOOL_RESOURCE" --function 2 --query --json --log-scpi
 .\.venv\Scripts\scopes-tool.exe math-clear --resource "$env:SCOPES_TOOL_RESOURCE" --function 1 --log-scpi
 ```
 
+`cursor` also accepts `--auto-timebase` (widen the horizontal scale before
+setting X cursors that fall outside the visible range) and `--auto-vertical`
+(adjust the source channel's vertical scale/offset before setting Y cursors
+when needed). Both are opt-in; without them the current scales are kept:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe cursor --source-channel 1 --x1 0 --x2 1e-3 --auto-timebase --simulate --json
+.\.venv\Scripts\scopes-tool.exe cursor --source-channel 1 --y1 0 --y2 0.5 --auto-vertical --simulate --json
+```
+
 `measure-stats --max-count` accepts integers from 2 through 2000 and uses the
 instrument's `:MEASure:STATistics:MCOUnt` setting. The CLI command remains the
 existing rebuild-and-query workflow; the WebUI exposes the independent
 instrument statistics settings without clearing installed measurements.
+`--settle-seconds <SECONDS>` optionally waits that long (non-negative) after
+rebuilding the measurements before querying statistics:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe measure-stats --channel 1 --items vpp --settle-seconds 0 --simulate --json
+```
+
+`autoscale` accepts repeatable `--source-channel`, plus
+`--acquire-mode normal|current` and `--channels all|displayed` to select the
+acquisition mode and channel set used by the autoscale:
+
+```powershell
+.\.venv\Scripts\scopes-tool.exe autoscale --acquire-mode normal --channels displayed --simulate --json
+.\.venv\Scripts\scopes-tool.exe autoscale --acquire-mode current --channels all --dry-run --json
+```
+
+Math commands share these conventions unless a command below says otherwise:
+they do not automatically enable Math display, change vertical settings
+(except `math-vertical` itself), run autoscale, install or modify
+measurements, change acquisition state, probe licenses, calculate host-side
+waveforms, or export waveform data. Reference waveform, bus, and digital
+sources remain unsupported, and license availability remains subject to the
+live instrument error queue.
 
 The existing `fft`, `math-display`, `math-vertical`, `math-operator`, and `math-transform`,
 `math-filter`, `math-visualization`, and `math-clear` commands use the model's instrument-side Math
@@ -2672,8 +2993,14 @@ The existing `fft` command retains its basic 2000X/3000X magnitude behavior and 
 `--fft-operation fft`.
 
 - On 4000X, `--fft-operation fft-phase` selects FFT Phase.
+- `--window` accepts `rectangular`, `hanning`, `flattop`, `bharris`, and
+  `bartlett`; `--units` accepts `decibel` and `vrms`; `--display` accepts
+  `on` and `off`. See `fft --help` for the full parser list.
 - The 4000X-only optional controls are `--start-hz`, `--stop-hz`, `--gate`, `--phase-reference`,
-  `--detection-type`, and `--detection-points`.
+  `--detection-type`, and `--detection-points`. `--gate` accepts `none` and
+  `zoom`; `--phase-reference` accepts `trigger` and `display`;
+  `--detection-type` accepts `off`, `sample`, `positive-peak`,
+  `negative-peak`, `normal`, and `average`.
 - Center/span and start/stop cannot be mixed in one configure request. Phase reference is accepted only
   with FFT Phase.
 - `--units` applies only to magnitude FFT and must be omitted for FFT Phase.
@@ -2681,7 +3008,6 @@ The existing `fft` command retains its basic 2000X/3000X magnitude behavior and 
   `bin_size_hz`, `sample_rate_hz`, `resolution_bandwidth_hz`, and a nullable `phase_reference` on 4000X.
 - The command does not automatically enable Math display, configure Zoom or timebase, run autoscale, or
   change acquisition state.
-- The derived query fields come from the instrument and do not represent host-side FFT calculation.
 - The derived query fields are instrument readbacks, not host-side FFT results.
 
 The supported per-series Math operation matrix is documented in
@@ -2771,13 +3097,6 @@ No Math command performs host-side waveform calculation.
 accumulations. It does not inspect the current operation before issuing the
 indexed clear command.
 
-These Math commands do not automatically enable display, change vertical settings, run autoscale, install
-or modify measurements, change acquisition state, probe licenses, calculate host-side waveforms, or
-export waveform data.
-
-- Reference waveform, bus, and digital sources remain unsupported.
-- License availability remains subject to the live instrument error queue.
-
 These commands are explicit user actions and are never called by `doctor`,
 `smoke`, or `acquisition-check`. Some change front-panel state, such as cursor,
 holdoff, autoscale, setup, FFT, Math display/vertical controls, and front-panel
@@ -2787,6 +3106,8 @@ measurement statistics.
 for a trigger, poll for acquisition completion, change VISA timeout defaults,
 perform return-to-local behavior, start background threads, or run an infinite
 recorder loop.
+
+<a id="screenshots"></a>
 
 ### Screenshots
 
@@ -2861,7 +3182,7 @@ Real instrument checks are manual.
 
 - Start with `--dry-run --json`, then `--simulate --json`, and only use an explicit
   `--resource <RESOURCE>` or `SCOPES_TOOL_RESOURCE` after an operator selects the instrument. Live worker
-  startup requires `--live --resource`.
+  startup requires `--live --resource <RESOURCE>`.
 - Live checks should begin with USB communication verification before running state-changing or
   artifact-writing commands.
 

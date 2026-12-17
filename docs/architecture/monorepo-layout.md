@@ -1,17 +1,21 @@
 # Monorepo Layout
 
-Last updated: 2026-09-30
+Last updated: 2026-12-17
 
 ```text
 .
 |-- AGENTS.md
 |-- CHANGELOG.md
+|-- README.md / README.zh-TW.md
+|-- desktop/
 |-- docs/
 |   |-- architecture/
 |   |-- cli/
 |   |-- contracts/
 |   |-- core/
+|   |-- help/
 |   |-- webui/
+|-- examples/
 |-- pyproject.toml
 |-- scripts/
 |-- src/
@@ -21,6 +25,8 @@ Last updated: 2026-09-30
 |-- tests/
 |   |-- cli/
 |   |-- core/
+|   |-- packaging/
+|   |-- tooling/
 |   |-- webui/
 ```
 
@@ -41,6 +47,8 @@ directory may contain private historical snapshots, but those files are not
 current instructions or public documentation. Documentation ownership tests
 must not depend on `Local/` existing or require historical/private filenames
 to be absent. Do not move a document into an ignored path to satisfy a test.
+
+## Package Module Ownership
 
 Within `src/scopes_tool_cli/`, Worker ownership is split by responsibility:
 `worker.py` owns the Worker server, runtime, queue, job, lifecycle, and artifact

@@ -137,7 +137,8 @@ and its shared <code>_internal</code> directory together; do not copy only the e
 </tr>
 </tbody>
 </table>
-<p>In simulation and planning, <code>--model</code> selects a registered canonical model ID.</p>
+<p>In simulation and planning, <code>--model</code> selects a registered canonical model ID
+and defaults to <code>keysight-dsox4024a</code> when omitted.</p>
 <p>Start without hardware:</p>
 <pre><code class="language-powershell">.\scopes-tool.exe identify --simulate --json
 .\scopes-tool.exe capabilities --model tektronix-tbs2074 --json
@@ -229,7 +230,9 @@ remain limited by the model and any required installed option.</p>
 <code>sequence</code> where supported.</p>
 <ul>
 <li>Choose finite counts, timeouts, and output destinations.</li>
-<li>Some workflows offer <code>--no-save</code>; standalone <code>capture</code> always produces artifacts.</li>
+<li><code>capture-monitor</code>, <code>measure-log</code>, <code>measure-until</code>, <code>triggered-measure-loop</code>,
+  and <code>sequence</code> offer <code>--no-save</code> to skip host-side result files; standalone
+  <code>capture</code> always produces artifacts.</li>
 </ul>
 <p>Generic Sequence supports <code>wait</code>, <code>single</code>, <code>wait-trigger</code>, <code>measure</code>, <code>capture</code>, <code>screenshot</code>, and
 <code>cleanup</code>, subject to model capabilities.</p>
@@ -259,12 +262,20 @@ separate from the browser WebUI. Start a simulator Worker in one terminal:</p>
   final summary before treating shutdown as complete. Do not expose Worker or WebUI ports to untrusted
   networks.</li>
 </ul>
-<p>For optional read-only numeric Measure Streaming, start a separate Worker with <code>--streaming</code> (for
-example, <code>scopes-tool worker --simulate --model keysight-dsox4024a --streaming --format jsonl</code>).</p>
+<p>For optional read-only numeric Measure Streaming, start a separate Worker
+with <code>--streaming</code>:</p>
+<pre><code class="language-powershell">.\scopes-tool.exe worker --simulate --model keysight-dsox4024a --streaming --port 8765 --format jsonl
+</code></pre>
 <ul>
-<li>After any setup jobs finish, send the one-time <code>measure-stream-start</code> control via <code>POST /command</code>. It
-  supports finite cycles or unlimited cycles until <code>POST /stop</code>; it does not stream waveforms, persist
-  samples, or support restart/pause/resume.</li>
+<li>After any setup jobs finish, send the one-time <code>measure-stream-start</code>
+  control. A minimal finite example through <code>send-command</code>:</li>
+</ul>
+<pre><code class="language-powershell">.\scopes-tool.exe send-command --port 8765 --command measure-stream-start --arguments-json '{&quot;measurements&quot;:[{&quot;id&quot;:&quot;ch1_vpp&quot;,&quot;channel&quot;:1,&quot;item&quot;:&quot;vpp&quot;}],&quot;count&quot;:3,&quot;interval_seconds&quot;:1.0}' --json
+</code></pre>
+<ul>
+<li><code>count</code> is the number of complete measurement cycles; omit it (or use
+  <code>null</code>) for unlimited cycles until <code>POST /stop</code>. Streaming does not stream
+  waveforms, persist samples, or support restart/pause/resume.</li>
 <li>This opt-in mode is distinct from ordinary queued Async Jobs.</li>
 </ul>
 <h2 id="errors-and-troubleshooting">Errors and troubleshooting</h2>

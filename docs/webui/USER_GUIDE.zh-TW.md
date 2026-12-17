@@ -80,8 +80,11 @@ Desktop 啟動 `Scopes Tool.exe`；瀏覽器 Launcher 啟動
 
 - 先使用 **模擬（Simulate）** 在無硬體環境練習。選擇已註冊的規劃型號，Core 模擬器會提供
   其身分及能力；啟用儲存時，模擬輸出仍會寫入檔案。
-- **規劃（Dry-run）** 只規劃已有 Core Planner 的命令，許多設定及流程在此模式不可用，
-  也不會開啟儀器 Session。
+- **Dry-run（規劃）** 只規劃已有 Core Planner 的 11 個命令：`acquisition`（只限 Query）、
+  `measure`、`measure-sweep`、`capture`、`segmented-capture`、`capture-until`、`capture-monitor`、
+  `measure-until`、`triggered-measure-loop`、`triggered-capture-series`、`sequence`。
+  多數流程可如此規劃，但批次擷取（Periodic Capture，`capture-batch`）與量測記錄
+  （Measurement log，`measure-log`）不可；許多設定在此模式亦不可用，也不會開啟儀器 Session。
 
 使用 **實機（Live）** 時：
 
@@ -103,7 +106,7 @@ Desktop 啟動 `Scopes Tool.exe`；瀏覽器 Launcher 啟動
 - 變更模式、資源或規劃型號會改變結果情境，不可將前一情境的數值當成目前儀器狀態。
 - 選擇支援的裝置後可能自動讀取一次即時資料快照；即時資料不會持續輪詢或串流波形。
 
-初始模式為實機（Live）。模擬（Simulate）與規劃（Dry-run）不提供掃描裝置（Scan Device），請改在設定（Settings）中選擇規劃型號（Planning model）。
+初始模式為實機（Live）。模擬（Simulate）與 Dry-run（規劃）不提供掃描裝置（Scan Device），請改在設定（Settings）中選擇規劃型號（Planning model）。
 切換 VISA 後端會清除畫面上的掃描結果及識別資訊；執行實機指令前請重新確認資源及
 其身分。支援裝置清單僅供查閱，不代表該儀器的所有指令均已開放。
 
@@ -211,6 +214,9 @@ Tektronix 不提供正規化的全幅範圍或時基參考設定；精確限制�
 波形顯示強度（Display intensity），或清除顯示。先讀取設定再套用；清除波形顯示（Clear display）是獨立動作。
 並非所有型號都提供相同的顯示設定。
 
+波形連線（Display vectors，`display-vectors`，在相鄰擷取點之間畫線）沒有獨立的指令瀏覽器項目；
+仍供 API/Backend 於實機／模擬模式查詢與啟用，不能以此命令停用，TBS2074 亦不支援。
+
 ### 量測（Measurement）
 
 | 工作區 | 用途與操作 |
@@ -218,7 +224,9 @@ Tektronix 不提供正規化的全幅範圍或時基參考設定；精確限制�
 | 單項量測（Single Measurement） | 選擇通道（Channel）及量測項目（Measurement item）；支援相位（Phase）或延遲（Delay）時另需參考通道（Reference channel）。有量測範圍（Measurement range）選項時可選擇，再讀取量測。 |
 | 多項量測（Multiple Measurements） | 選擇通道（Channels）與量測項目（Measurement items）；支援雙來源量測時新增來源／參考通道配對，再執行（Run）取得整合結果。 |
 | 前面板量測（Front Panel Measurements） | 每次在示波器安裝一個量測；依支援範圍讀取量測資訊（Read measurements）、顯示量測標記（Show measurement markers）、隱藏量測標記（Hide measurement markers）或清除量測（Clear measurements）。可用時明確開啟儀器量測頁面（Open Instrument Measurement Page）。 |
-| 進階量測統計（Advanced Measurement Statistics） | 支援的 3000X／4000X 可讀取設定、設定儀器統計顯示（Instrument Statistics Display）、無限（Infinite）或最大計數（Maximum Count） 2–2000、相對標準差（Relative Std Dev）等可用選項。套用（Apply）後使用讀取統計資料（Read statistics）讀取儀器累積統計；重設統計（Reset Statistics）清除累積統計。 |
+| 進階量測統計（Advanced Measurement Statistics） | 支援的 3000X／4000X 可設定並讀取儀器統計（詳見表下）。 |
+
+進階量測統計（Advanced Measurement Statistics）請先讀取設定，再設定儀器統計顯示（Instrument Statistics Display）、無限（Infinite）或最大計數（Maximum Count）2–2000、相對標準差（Relative Std Dev）等可用選項；套用（Apply）後使用讀取統計資料（Read statistics）讀取儀器累積統計，重設統計（Reset Statistics）清除累積統計。
 
 使用目標通道的有效擷取訊號，確認回傳值及單位。統計由儀器計算，不由瀏覽器計算，
 也不會自動輪詢。2000X 不提供進階統計。目前註冊的 Tektronix 型號支援各自的
@@ -295,6 +303,7 @@ Tektronix 不提供正規化的全幅範圍或時基參考設定；精確限制�
 
 - **選擇資料夾（Select Folder）** 使用 Windows 資料夾選擇器，取消不改變原值。
 - **開啟資料夾（Open Folder）** 必要時建立有效目錄，並透過 Windows Shell 開啟。
+- 非 Windows 主機上，選擇資料夾（Select Folder）與開啟資料夾（Open Folder）皆不可用，請手動輸入資料夾路徑。
 - 此設定屬於瀏覽器 Session，提交工作時會保留該次使用值。
 
 截圖與波形擷取將電腦端檔案寫到此根目錄，工作流程使用各自子目錄。
@@ -340,14 +349,16 @@ TBS2074 儲存波形時另需指定來源通道。設定使用支援的儀器槽
 | 量測記錄（Measurement log） | 依量測間隔（秒）（Measurement interval (s)）重複記錄量測；選擇支援的類比通道（Analog channels）與量測項目（Measurements）或通道配對（選用）（Channel pairs (optional)）。依需要設定記錄筆數（Row count）、記錄時間（秒）（Logging duration (s)），或兩者皆設定。 |
 | 量測直到條件成立（Measure until） | 依比較方式（Comparison）、門檻（Threshold）及工作流程逾時（秒）（Workflow timeout (s)）監控所選量測是否符合條件。 |
 | 批次擷取（Periodic Capture） | 依擷取間隔（秒）（Capture interval (s)）重複讀取波形資料，執行有限的擷取次數（Capture count）。 |
-| 擷取直到條件成立（Capture until） | 選擇類比通道（Analog channels）、條件通道（Condition channel）、每次擷取點數（Points per capture）及格式（Format），以判斷指標（Condition metric）、比較方式（Comparison）與門檻（Threshold）評估波形。設定目標符合次數（Target match count，1–255）、工作流程逾時（秒）（Workflow timeout (s)）與擷取間隔（秒）（Capture interval (s)）。啟用儲存時，符合條件會儲存剛評估的同一次多通道擷取，不會重新擷取。 |
+| 擷取直到條件成立（Capture until） | 重複擷取直到波形條件成立（詳見表下）。 |
 | 擷取監看（Capture monitor） | 在有界限的滾動視窗查看重複波形記錄及整個作業統計。 |
 | 觸發量測迴圈（Triggered measurement loop） | 依所選量測項目、觸發週期數（Trigger cycle count）、每週期觸發逾時（秒）（Trigger timeout per cycle (s)）及週期間隔（秒）（Cycle interval (s)）重複等待觸發並量測。 |
 | 觸發擷取序列（Triggered capture series） | 依觸發擷取次數（Triggered capture count）、每次擷取觸發逾時（秒）（Trigger timeout per capture (s)）及擷取間隔（秒）（Capture interval (s)）啟動並等待多次觸發擷取，再取回波形。 |
 
+擷取直到條件成立（Capture until）請選擇類比通道（Analog channels）、條件通道（Condition channel）、每次擷取點數（Points per capture）及格式（Format），以判斷指標（Condition metric）、比較方式（Comparison）與門檻（Threshold）評估波形，並設定目標符合次數（Target match count，1–255）、工作流程逾時（秒）（Workflow timeout (s)）與擷取間隔（秒）（Capture interval (s)）。啟用儲存時，符合條件會儲存剛評估的同一次多通道擷取，不會重新擷取。
+
 批次擷取、擷取直到條件成立、擷取監看均讀取已擷取波形；請先開啟所需通道並完成有效擷取。
-觸發擷取序列與分段擷取自行啟動及等待擷取。規劃模式只提供已有規劃功能的流程，
-例如批次擷取與量測記錄僅限實機／模擬模式。在有提供時使用 **將結果儲存至檔案（Save results to files）**
+觸發擷取序列與分段擷取自行啟動及等待擷取。多數流程提供 Dry-run（規劃），
+批次擷取（`capture-batch`）與量測記錄（`measure-log`）為例外，僅限實機／模擬模式。在有提供時使用 **將結果儲存至檔案（Save results to files）**
 控制是否儲存結果；獨立擷取一定儲存檔案。
 
 ### 擷取監看（Capture monitor）
@@ -380,7 +391,7 @@ TBS2074 儲存波形時另需指定來源通道。設定使用支援的儀器槽
 每個迴圈最多 10 個 `capture`／`screenshot` 步驟合計。可用動作依型號能力限制。
 將結果儲存至檔案（Save results to files）預設開啟；包含 `capture` 或 `screenshot` 步驟時不可關閉。
 執行（Execute）會將整個序列提交為一個工作；請查看步驟進度及結果詳細資料（Result Detail）。
-使用規劃（Dry-run）模式可在無硬體情況下驗證計畫。序列不接受任意 SCPI，也不會自動還原所有設定。
+使用 Dry-run（規劃）模式可在無硬體情況下驗證計畫。序列不接受任意 SCPI，也不會自動還原所有設定。
 
 ## 工作、結果與停止
 

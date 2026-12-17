@@ -17,9 +17,11 @@ The Manifest declares `common.async_jobs` and the optional
 Neither mode adopts `common.job_cancel`.
 
 Every preexisting `/command` entry in the Command Inventory is an
-`async_job`, including `stop-acquisition`. The opt-in
-`measure-stream-start` command is a **control**, not an Async Job.
-HTTP `POST /stop` is separate lifecycle control.
+`async_job`, including `stop-acquisition`. The `measure-stream-start`
+command is a **control**, not an Async Job: its response `kind` is always
+`control`, including the HTTP `400` validation response when the Worker was
+started without `--streaming` opt-in. HTTP `POST /stop` is separate
+lifecycle control.
 
 ## Contents
 
@@ -248,8 +250,9 @@ requires a non-null error. The response includes top-level `status_url`,
 
 Every status includes `active_job` and `last_job`, each null when absent.
 Active snapshots contain `worker_job_id`, `job_id`, `command`, `state`
-(`queued` or `running`), and the time that state was established in
-`timestamp_utc`. The latest terminal snapshot contains the same identity,
+(`queued` or `running`), `exit_code` (the job's current exit-code value,
+final only once the job is terminal), and the time that state was
+established in `timestamp_utc`. The latest terminal snapshot contains the same identity,
 fixed completion `timestamp_utc`, `state`, `ok`, `exit_code`, `result`,
 `files`, and `error` as `job_finished`. There is no job history or replay.
 
@@ -270,7 +273,8 @@ Allowed top-level fields are `schema_version`, `command`, `arguments`, and
 arguments cannot override mode, model, resource, or VISA backend
 (including `visa_library` and `visa-library`). `command` must be a known
 non-empty command string, `arguments` may be omitted or an object, and
-`job_id` may be omitted or a string. Malformed JSON, non-object bodies,
+`job_id` may be omitted or a string; an empty-string `job_id` is tolerated
+and echoed as-is for correlation. Malformed JSON, non-object bodies,
 unknown fields, and invalid parameters return HTTP `400` before enqueue,
 session open, SCPI, or artifact side effects.
 
@@ -280,8 +284,9 @@ Missing values, old versions, `"3"`, `true`, `3.0`, and `3e0` are rejected.
 Every command response includes `schema_version`, `run_id`, `status`,
 `command`, `job_id`, `kind`, `worker_job_id`, and `error`. Safely identifiable
 command and job strings are echoed even on failure; other identities are null.
-`kind` is `async_job` for existing domain commands, `control` for opted-in
-`measure-stream-start`, otherwise null.
+`kind` is `async_job` for existing domain commands and `control` for
+`measure-stream-start` (including its HTTP `400` response when streaming was
+not opted in), otherwise null.
 No created job means `worker_job_id: null`.
 
 Accepted responses use HTTP `202`:
@@ -313,8 +318,10 @@ category `worker`, code `command_failed`. HTTP 500 or a lost response does not
 prove that a command did not execute; do not automatically resend it.
 
 Every Common Error has `category`, stable `code`, non-empty `message`, and
-object `details`. Existing domain errors are retained in
-`details.domain_error`; validation also preserves `message` and `error_detail`.
+object `details`. `details.domain_error` is present only on the
+exception/error path, when an existing domain error was raised; validation
+also preserves `message` and `error_detail`. A result-type job failure
+carried by the result status alone may have an empty `details` object.
 
 `POST /stop` accepts an empty body, `{}`, or an object containing only optional
 exact integer `schema_version: 3` and string `reason`. Unknown fields and
@@ -323,7 +330,10 @@ handling failures return HTTP `500` with category `worker`, code `stop_failed`.
 The successful HTTP `202` acknowledgement contains `schema_version: 3`,
 `run_id`, `status: "accepted"`, `error: null`, plus existing `cancelled_jobs`
 and `active_job` diagnostics. Repeated stop requests do not repeat stop side
-effects. An acknowledgement alone does not establish job or cleanup completion.
+effects; because the first stop begins server shutdown, a repeated stop may
+receive no acknowledgement at all, and that missing acknowledgement is
+normal rather than a failure. An acknowledgement alone does not establish
+job or cleanup completion.
 
 `POST /stop` does not enter the normal command queue. It sets cooperative stop,
 rejects new commands, cancels queued jobs, and emits `job_finished` for each
@@ -368,9 +378,17 @@ Terminal `timestamp_utc`, state, result, error, and files are captured once at
 completion. `files` contains artifacts present at that time. Later deletion
 or movement does not rewrite the confirmed terminal; status observation time
 may advance. Existing terminal precedence and latest-terminal retention remain.
+Terminal `exit_code` mirrors the one-shot command execution code for the job
+(a Core-precedence `succeeded` terminal can therefore retain a non-zero
+mirrored code); cooperative cancellation reports exit code `3`, as does an
+exception escaping command execution.
 
-A controllable shutdown emits `summary` with `ok`, `fatal_error` (Common Error
-or null), intended `exit_code`, and accepted/succeeded/failed/cancelled counts.
+After the Worker runtime has been created, a controllable shutdown (and a
+bind failure after runtime creation) emits `summary` with `ok`,
+`fatal_error` (Common Error or null), intended `exit_code`, and
+accepted/succeeded/failed/cancelled counts. Startup validation that fails
+before runtime creation emits no `ready` or `summary` event; it reports only
+on stderr and exits `2`.
 An ordinary job failure does not itself fail the multi-job Worker summary.
 Observe subsequent error/cleanup evidence, stdout EOF, and actual exit;
 summary alone does not prove cleanup. Fatal Worker errors use category `worker`;
@@ -464,7 +482,9 @@ empty arguments and returns the existing `result.channels` shape.
 
 `list-resources` remains an explicit discovery command outside live worker
 flows. `hardware-report` remains a local report renderer. They are not accepted
-by worker `/command`.
+by worker `/command`. The one-shot-only commands `sequence`, `trigger-mode`,
+`measure-install`, and `measure-menu` are likewise not Worker `/command`
+entries and are rejected as unknown commands.
 
 Unsupported command names include `snapshot`, `restore`, `diff`, generic
 `math`, and domain `status`. Worker status is reserved for lifecycle
@@ -2441,7 +2461,8 @@ not support LIN, advanced protocols, symbolic CAN, or Search export.
 
 ### Instrument-Side Save Commands
 
-Instrument-side save commands send `:SAVE...` SCPI
+Instrument-side save commands send the model-native save SCPI (`:SAVE...`
+on Keysight, `SAVe:...` on Tektronix where the profile admits the command)
 so the oscilloscope writes to its current save directory, internal storage, or
 attached USB storage. It does not create host-side image or waveform files,
 does not resolve instrument filenames against host filesystem paths, and does
@@ -2484,8 +2505,12 @@ rejects this optional input. For example:
 ```
 
 `save-waveform-format` accepts exactly `{"query": true}` or one canonical
-`format`: `ascii-xy`, `csv`, or `binary`. Format query readbacks may use the
-instrument sentinel `NONE`, which result JSON normalizes to canonical `none`.
+`format`. On Keysight the public values are `ascii-xy`, `csv`, and `binary`,
+and format query readbacks may use the instrument sentinel `NONE`, which
+result JSON normalizes to canonical `none`. On TBS2074 the only public
+settable value is `csv` (native SPREADSheet); a query may read back
+`internal`, which is not a settable public value. The command is unsupported
+on TDS2024B/TBS1052B.
 `save-waveform-length` accepts exactly `{"query": true}` or integer `points`
 of at least 100. The
 actual maximum is instrument/model dependent. `save-waveform-length-max`
@@ -2497,10 +2522,10 @@ double quotes, control characters, CR/LF, or semicolons. Paths and explicit
 start filenames may contain `/`, `\`, and `:`. `save-filename` is base-name
 only and additionally rejects path and drive separators. The worker never
 trims, sanitizes, escapes, or appends an extension. Start commands send
-`*OPC?` after the SAVE command before reporting success. `save-image`
-temporarily uses a bounded 15-second timeout for that completion query and then
-restores the prior session timeout. `save-waveform` retains the current session timeout on Keysight; Tek uses a
-temporary 15-second completion timeout and restores it in finally.
+`*OPC?` after the SAVE command before reporting success. Both `save-image`
+and `save-waveform` temporarily use a bounded 15-second timeout for that
+completion query and then restore the prior session timeout, on Keysight and
+on Tektronix alike.
 
 Unknown keys, aliases, empty arguments, `query: false`, query/configure mixes,
 string or numeric booleans, wrong string types, non-integer points, and values

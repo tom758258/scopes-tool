@@ -79,7 +79,14 @@ authoritative for unavailable features.</p>
 <li><a href="#system-diagnostics-workflows-and-host-functions">System, diagnostics, workflows, and host functions</a></li>
 <li><a href="#other-unsupported-feature-families">Other unsupported feature families</a></li>
 <li><a href="#keysight-infiniivision-model-support">Keysight InfiniiVision Model Support</a></li>
+<li><a href="#acquisition">Acquisition</a></li>
 <li><a href="#instrument-side-math-matrix">Instrument-Side Math Matrix</a></li>
+<li><a href="#waveform-measurement-and-display">Waveform, measurement, and display</a></li>
+<li><a href="#reference-dvm-demo-and-wgen">Reference, DVM, Demo, and WGEN</a></li>
+<li><a href="#serial-search-and-save">Serial, search, and save</a></li>
+<li><a href="#series-differences">Series differences</a></li>
+<li><a href="#screenshot-search-labels-and-annotation">Screenshot, search, labels, and annotation</a></li>
+<li><a href="#segmented-memory-and-serial-details">Segmented memory and Serial details</a></li>
 </ul>
 <h2 id="canonical-physical-model-identity">Canonical Physical Model Identity</h2>
 <p>Scopes Tool supports these registered oscilloscope models. Use the model ID
@@ -219,11 +226,13 @@ model-support section below.</p>
 <li>All three support BYTE waveform capture, model-specific single-source measurements, voltage channel
   offsets, native-status workflows, capability-driven acquisition checks and cleanup, and a
   model-specific sequence subset.</li>
-<li>TBS2074 supports native PNG screenshots with black background and the Smoke workflow and
-  instrument-side setup/reference/file storage; TDS2024B supports explicit BMP screenshots and TBS1052B
-  supports explicit JPEG screenshots over USBTMC.</li>
-<li>Setup, reference memory, and instrument-side storage are not public operations on TDS2024B or TBS1052B.
-  Normalized <code>check-error</code> is unsupported on all three.</li>
+<li>TBS2074 supports native PNG screenshots (black background), the Smoke
+  workflow, and instrument-side setup/reference/file storage.</li>
+<li>TDS2024B supports explicit BMP screenshots; TBS1052B supports explicit JPEG
+  screenshots over USBTMC.</li>
+<li>Setup, reference memory, and instrument-side storage are not public
+  operations on TDS2024B or TBS1052B.</li>
+<li>Normalized <code>check-error</code> is unsupported on all three.</li>
 <li>Tek workflow status remains separate from the normalized Keysight system-error queue.</li>
 </ul>
 <p>Simulation does not establish live hardware support. Signal presets and
@@ -851,7 +860,7 @@ installation does not enable native result dumps or a global measurement source.
 <td>SUPPORTED</td>
 <td>UNSUPPORTED</td>
 <td>UNSUPPORTED</td>
-<td>TBS2074 public subset is CSV/SPREADSheet with readback. B1 CSV export has no independent format setter/readback.</td>
+<td>TBS2074: the only public settable value is <code>csv</code> (native SPREADSheet). A query may read back <code>internal</code>, but that value cannot be configured through the public surface. B1 CSV export has no independent format setter/readback.</td>
 </tr>
 <tr>
 <td><code>save-waveform</code></td>
@@ -1167,6 +1176,7 @@ dialect.</p>
 <p>Bus timing and bus state are not supported because the required MSO/digital-
 channel foundation is not available. They are absent from enabled capability
 operations, CLI choices, Worker commands, Core builders, and simulator behavior.</p>
+<h3 id="waveform-measurement-and-display">Waveform, measurement, and display</h3>
 <ul>
 <li>BYTE and WORD waveform capture with a conservative 10,000-point safe maximum.</li>
 <li>Read-only measurement helpers and screenshot capture.</li>
@@ -1181,6 +1191,9 @@ operations, CLI choices, Worker commands, Core builders, and simulator behavior.
   standard-deviation, and count results and controls statistics mode, LCD
   display, maximum count, relative standard deviation, reset, and manual
   increment. The 2000X profile does not advertise this capability.</li>
+</ul>
+<h3 id="reference-dvm-demo-and-wgen">Reference, DVM, Demo, and WGEN</h3>
+<ul>
 <li>Reference waveform helpers for runtime-managed reference waveform
   slots 1 and 2. The instrument may turn off one slot's display when the other
   is enabled.</li>
@@ -1196,13 +1209,16 @@ operations, CLI choices, Worker commands, Core builders, and simulator behavior.
   aggregate query helpers. The 2000X/3000X profiles use <code>:WGEN</code>; the 4000X
   profile uses only generator 1 through <code>:WGEN1</code>. Settable functions are
   <code>sine</code>, <code>square</code>, <code>ramp</code>, <code>pulse</code>, <code>noise</code>, and <code>dc</code>.</li>
+</ul>
+<h3 id="serial-search-and-save">Serial, search, and save</h3>
+<ul>
 <li>Serial bus aggregate query, mode, and display controls plus UART, I2C, SPI,
   and CAN basic protocol settings. Capability profiles
   guard bus count and settable modes. Serial decode can require an
   instrument license; Core does not probe licenses and preserves instrument
   errors for unavailable hardware or options.</li>
-<li>Serial trigger support provides the documented common I2C, SPI, and CAN trigger
-  subset on the same capability profiles. It does not add a capability field;
+<li>Serial trigger support provides the documented common UART, I2C, SPI, and CAN
+  trigger subset on the same capability profiles. It does not add a capability field;
   model profiles continue to guard bus count and protocol mode availability.</li>
 <li>Waveform search state and count queries plus profile-guarded mode
   configuration. Unsupported modes are rejected before search SCPI is sent.</li>
@@ -1218,7 +1234,7 @@ operations, CLI choices, Worker commands, Core builders, and simulator behavior.
 <li>Triggered capture wait classification for DSO-X 2000X/3000X/4000X using the
   Operation Status Condition Run bit.</li>
 </ul>
-<p>Series-specific differences:</p>
+<h3 id="series-differences">Series differences</h3>
 <table>
 <thead>
 <tr>
@@ -1263,6 +1279,7 @@ operations, CLI choices, Worker commands, Core builders, and simulator behavior.
 <code>edge-then-edge</code>, <code>i2c</code>, <code>uart</code>, <code>spi</code>, <code>can</code>, and <code>lin</code>. The documented DEMO
 function set excludes additional 4000X-only functions. It does not include WGEN
 behavior and adds no WebUI runtime behavior.</p>
+<h3 id="screenshot-search-labels-and-annotation">Screenshot, search, labels, and annotation</h3>
 <p>Screenshot format support is capability-gated to 4000X because its explicit
 format transfer uses the documented <code>:HCOPY:SDUMp</code> command family.</p>
 <p>All three profiles support <code>search-state</code> and query-only <code>search-count</code>.
@@ -1281,6 +1298,7 @@ selected Serial bus must be configured with the matching Serial command first.</
   not expose that helper because their delay query depends on measurement
   definition state.</li>
 </ul>
+<h3 id="segmented-memory-and-serial-details">Segmented memory and Serial details</h3>
 <p>Raw waveform points mode remains disabled.</p>
 <ul>
 <li>Segmented memory query, explicit mode/count configuration, and the finite single-channel

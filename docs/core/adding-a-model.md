@@ -4,10 +4,15 @@ Model differences belong in Core. CLI, Worker and WebUI consume the registered
 identity, capabilities, driver plans and results; they must not add their own
 SCPI or model-name branches.
 
-1. Register the physical identity in `identity.py`, including accepted vendor
+### Step 1: Register the physical identity
+
+- [ ] Register the physical identity in `src/scopes_tool_core/identity.py`, including accepted vendor
    and model names, the capability profile ID and the driver ID. Live identity
    comes from `*IDN?`. A planning identity must never override live detection.
-2. Define the profile in `capabilities.py`. List supported operations and their
+
+### Step 2: Define the capability profile
+
+- [ ] Define the profile in `src/scopes_tool_core/capabilities.py`. List supported operations and their
    actual channel, measurement, acquisition, waveform, screenshot and sequence
    subsets. For screenshots, specify `screenshot_formats` explicitly (empty for
    no capture). This tuple is the sole format capability source;
@@ -17,22 +22,34 @@ SCPI or model-name branches.
    does not imply identical model capabilities. An
    operation may use multiple native commands to satisfy the existing public
    semantic; a different command spelling is not a reason to disable it.
-3. Implement only the necessary driver differences. Reuse existing strategies
+
+### Step 3: Implement driver differences
+
+- [ ] Implement only the necessary driver differences. Reuse existing strategies
    when the manual establishes the same behavior. Branches for a finite set of
    series must reject all other series explicitly. Preserve actual raw
    responses, completion, temporary-state restoration and artifact encodings.
-4. Pass the registered physical model ID through planning and simulation. Do
+
+### Step 4: Wire planning and simulation
+
+- [ ] Pass the registered physical model ID through planning and simulation. Do
    not select a representative model from a series name. The planning backend
    must reject an identity/profile mismatch. Capture and measurement plans use
    `plan_capture_scpi` and `plan_measure_scpi` on the registered driver. Simulate
    the same native command
    vocabulary, state changes, error/status behavior and model restrictions.
-5. Compose workflows from the driver boundary: `preflight_status`,
+
+### Step 5: Compose workflows from the driver boundary
+
+- [ ] Compose workflows from the driver boundary: `preflight_status`,
    `workflow_status`, `wait_for_current_trigger_completion`, and driver-owned
    `plan_workflow_step`. Waiting for the current acquisition never arms it.
    Keep native status distinct from a normalized error queue. Derive optional
    cleanup steps and sequence actions from capabilities.
-6. Project the Core profile into adapter metadata. Measurement choices,
+
+### Step 6: Project adapter metadata
+
+- [ ] Project the Core profile into adapter metadata. Measurement choices,
    channels, capture formats/points and sequence actions must agree in WebUI,
    CLI validation, Worker validation and runtime, including bypassed UI inputs.
    Set `horizontal_display_divisions` and `timebase_reference_mode` in Core;
@@ -48,6 +65,31 @@ SCPI or model-name branches.
    architecture establishes a fixed `realtime`, `segmented`, or
    `equivalent_time` mode; absence of segmented support is insufficient.
    Acquisition processing type remains a separate driver query.
+
+### Step 7: Register the driver and live connections
+
+- [ ] If the model needs a new driver implementation, register its driver ID
+  in `DRIVER_REGISTRY` in `src/scopes_tool_core/drivers.py`; an identity that
+  references an unregistered driver ID fails closed.
+- [ ] Register every approved live connection in
+  `src/scopes_tool_core/support_policy.py`: exact
+  (physical model ID, transport) pairs per backend in
+  `PRODUCT_LIVE_CONNECTIONS` for Product Live support, or in
+  `PENDING_LIVE_CONNECTIONS` for contributor-validation-only access. A model
+  with no registered connection is not Product-open on any backend, however
+  complete its capability profile is; do not widen an existing model's
+  connections to cover the new one.
+
+### Step 8: Update bilingual documentation and Help
+
+- [ ] Update the model/connection matrix in both
+  `docs/core/supported-models.md` and `docs/core/supported-models.zh-TW.md`,
+  and the profile table in both `docs/core/README.md` and
+  `docs/core/README.zh-TW.md`. This guide and `docs/core/integration.md`
+  remain English-only.
+- [ ] Regenerate the bundled Help from the updated sources with
+  `scripts/generate_help.py` following `docs/help/README.md`; never hand-edit
+  the generated Help HTML.
 
 Verify identity rejection, profile/driver consistency, dry-run plans, simulator
 execution, adapter payloads and unsupported-option rejection before writes.

@@ -14,6 +14,13 @@ Maintainers should read [WebUI Change Rules](web-ui-change-rules.md) before
 changing command exposure, browser state, capability presentation, or result
 behavior.
 
+Contents: [Installation](#installation) · [Start the WebUI](#start-the-webui) ·
+[Device and Resource](#device-and-resource) ·
+[Basic Controls and Commands](#basic-controls-and-commands) ·
+[Live Data](#live-data) · [Jobs, results, and artifacts](#jobs-results-and-artifacts) ·
+[HTTP API](#http-api) · [Core coverage boundary](#core-coverage-boundary) ·
+[Language, Help, and current limitations](#language-help-and-current-limitations)
+
 ## Installation
 
 From the repository root, create or reuse the local virtual environment and
@@ -127,12 +134,14 @@ Math/FFT readback first identifies the active operation family for a Math functi
 Basic Controls provides Acquisition (Run, Stop, Single), Trigger (Force Trigger), and Screenshot
 (black-background and white-background shortcuts).
 
-- These are shortcuts that submit the same command jobs used by the Command workbench. It also owns the
+- These are shortcuts that submit the same command jobs used by the Command Workbench. It also owns the
   WebUI's single **PC output folder** setting. A blank input uses the default `data` root.
 - **Select Folder** opens the Windows folder picker and leaves the current value unchanged when
   cancelled.
 - **Open Folder** creates the effective folder when needed and opens it through the Windows shell; this
   is the primary WebUI entry point for viewing host-side outputs.
+- **Select Folder** and **Open Folder** are Windows-only: on non-Windows hosts they are unavailable
+  (the API returns `503`) and the folder path must be typed manually.
 - The value is browser-session state only and is snapshotted when each job is submitted.
 
 The setting applies to host-side artifacts created by `screenshot`, `capture`, `serial-lister-export`,
@@ -164,107 +173,35 @@ Autoscale is an explicit Live/Simulate state-changing command.
   cursors, measurements, Math waveforms, and reference waveforms.
 - The WebUI adds no readback, rollback, or browser-side SCPI behavior for this operation.
 
-The Command workbench exposes:
+The Command Workbench exposes the following categories:
 
-- System Information is available as a read-only presentation view under the System category in the Command workbench. Its Read system information action runs the hidden `system-information-snapshot` command; the `identify` backend remains responsible for live resource/model detection and capability gating.
-- Acquisition: Acquisition Control combines `run`, `single`,
-  `single-wait`, `stop-acquisition`, and `force-trigger` in one workspace
-  using the existing commands and validation, Acquisition Settings is the
-  existing `acquisition` query/apply command, and `autoscale` remains
-  independent
-- Timebase: `timebase-scale`, Time Offset (`timebase-position`) with Div quick-fill based on the current time/div after a successful read, `timebase-reference`
-- Channel: Vertical Scale / Range (`channel-scale-range`) combines
-  `channel-scale` and `channel-range` in one presentation workspace, while the
-  underlying commands remain available to CLI and Worker execution;
-  Vertical Offset (`channel-offset`) offers Div quick-fill based on the
-  selected channel's current scale after a successful read;
-  `channel-display`, `channel-summary`, `channel-label`,
-  `channel-coupling`, `channel-probe`, `channel-bandwidth-limit`,
-  `channel-impedance`, `channel-invert`, `channel-units`, `channel-vernier`,
-  `channel-probe-skew`
-- Display: `display-label`, `display-clear`, `display-persistence`,
-  `display-intensity`
-- Measurement:
-  - Single Measurement combines `measure` with the persistent `measure-window` setting. Single Measurement uses the canonical `channel` field and canonical measurement item names; `phase` and `delay` also require `reference_channel`.
-  - Multiple Measurements runs selected measurements across model-projected analog channels and optional channel pairs, with Dry-run using the existing Core planner.
-  - Front Panel Measurements combines `measure-install`, `measure-results`, `measure-show`, and `measure-clear` for installing one measurement at a time and managing the instrument's displayed measurements and measurement markers.
-  - The same workspace also offers an explicit action that opens the instrument Measurement page (`measure-menu`).
-  - A successful install refreshes the displayed results when batch result queries are supported; installation remains available on models without that query capability.
-  - On capability-supported 3000X and 4000X models, the same workspace also exposes Advanced Measurement Statistics with Results Mode fixed to All: independent instrument statistics display, Infinite or 2..2000 maximum count, relative standard deviation, reset, explicit Read statistics, and the instrument-accumulated statistics table.
-  - Reading statistics is read-only, and Apply is available after a successful readback. It does not poll automatically or compute statistics in the browser.
-  - The 2000X profile does not expose this section.
-  - Measurement markers are always on for 2000X/3000X models; 4000X models support showing or hiding them.
-  - The `measure-source` backend helper remains available to existing API clients but is not shown in the normal workbench.
-- Capture: `screenshot`, `capture`
-- Reference: a Reference waveform workspace over `reference-save`,
-  `reference-clear`, and `reference-query`, a separate Reference waveform
-  display workspace over `reference-display` for slots 1 and 2, plus a
-  separate Reference labels workspace over `reference-label` and the shared
-  `display-label` visibility
-- Save / Export: three independent visible commands, Save Image
-  (`save-image`), Save Waveform (`save-waveform`), and Save Setup
-  (`setup-save`), sharing the dedicated Save / Export editor
-  (`editor: save-export`). Low-level save settings stay hidden and are read
-  or applied through the editor; `setup-recall` stays hidden from the Command
-  Browser and is not exposed through the Save Setup UI
-- System: a Diagnostics workspace combining the `doctor` operation, which does
-  not change scope configuration, checks for an existing instrument error
-  before taking the snapshot, proceeds with the snapshot only when no
-  pre-existing error is found, and still performs a final system-error check
-  afterward,
-  and the full `smoke` workflow, plus `check-error`, `system-status-byte`,
-  `system-operation-status`,
-  `system-clear-status`, `system-opc`, `system-standard-event`,
-  `system-options`
-- DVM: `dvm-enable`, `dvm-source`, `dvm-mode`, `dvm-auto-range`,
-  `dvm-query`. The underlying `dvm-current` command remains available to
-  backend callers but is hidden from the Command Browser.
-- FFT / MATH: capability-driven `fft` with basic controls on all supported
-  models and Advanced FFT controls on 4000X, plus `math-display`,
-  `math-vertical`, `math-operator`, `math-transform`, `math-filter`,
-  `math-visualization`, `math-composite-source`, and `math-clear`
-- Trigger: a dedicated Trigger editor over the existing Edge, external,
-  glitch/pulse-width, runt, transition, delay, setup/hold, edge-burst, TV,
-  pattern/OR, sweep, reject, coupling, and holdoff commands
-- Search: a dedicated Search editor covering independent Search state, mode,
-  and count commands, capability-gated Search event navigation, and Serial
-  Search over UART/I2C/SPI/CAN with Bus selection
-- Serial: three task workspaces — Serial Decode (bus, current and pending
-  protocol, display, and UART/I2C/SPI/CAN configuration with one ordered
-  Apply), Serial Trigger (current decode protocol plus its trigger criteria
-  with Apply and a mode re-check), and a Serial Lister
-  workspace (decoded-bus display, reference, and host-side export) — over the existing
-  hidden Serial building-block commands
-- Segmented Memory: a dedicated state view for explicit Read current state, Enter, Exit,
-  segment selection, and current Time Tag readback over `segmented-memory`. It owns
-  the target segment count; Enter/Apply uses it for Segmented mode.
-- Segmented Capture: a dedicated capture view over `segmented-capture` with channel,
-  points, format, and Start capture. It has no editable segment count: Live/Simulate
-  reads the configured segment count from Segmented Memory when capture starts and
-  passes that same value to the capture command. That prerequisite read is execution-only
-  and does not replace the Segmented Memory workspace result or cached state. Dry-run
-  instead keeps a planning-only segment input because there is no instrument state.
-- Cursor: a dedicated Cursor editor for explicit Read cursor state
-  (`cursor-query`), manual cursor configuration (`cursor-set`), turning
-  cursors off (`cursor-off`), and current state readback
-- Annotation: a dedicated Annotation editor for explicit Read annotation settings
-  (`annotation-query`), annotation text/color/background editing
-  (`annotation-set`), on/off/clear actions (`annotation-on`, `annotation-off`,
-  `annotation-clear`), and current state readback, with slot and position
-  controls projected from Core capabilities
-- WGEN: a dedicated Waveform Generator editor for explicit Read generator settings through the
-  aggregate `wgen-query` and independent output, function, frequency,
-  amplitude, offset, and load settings; settings never switch the output on
-- DEMO: a dedicated Demo Signals editor for explicit Read demo settings through the
-  aggregate `demo-query` and independent output, function, and phase settings;
-  function options are projected from the model's `demo_functions` capability
-  and settings never switch the output on
-- Workflow: `capture-batch`, `capture-until`, `capture-monitor`, `measure-log`,
-  `measure-until`, `triggered-measure-loop`, and
-  `triggered-capture-series`, plus Generic Sequence v1 under Automation
+| Category | Commands and workspaces |
+| --- | --- |
+| System Information | Read-only presentation view under the System category; its Read system information action runs the hidden `system-information-snapshot` command. The `identify` backend remains responsible for live resource/model detection and capability gating. |
+| Acquisition | Acquisition Control combines `run`, `single`, `single-wait`, `stop-acquisition`, and `force-trigger` in one workspace using the existing commands and validation; Acquisition Settings is the existing `acquisition` query/apply command; `autoscale` remains independent. |
+| Timebase | `timebase-scale`; Time Offset (`timebase-position`) with Div quick-fill based on the current time/div after a successful read; `timebase-reference`. |
+| Channel | Vertical Scale / Range (`channel-scale-range`) combines `channel-scale` and `channel-range` in one presentation workspace, while the underlying commands remain available to CLI and Worker execution; Vertical Offset (`channel-offset`) offers Div quick-fill based on the selected channel's current scale after a successful read; `channel-display`, `channel-summary`, `channel-label`, `channel-coupling`, `channel-probe`, `channel-bandwidth-limit`, `channel-impedance`, `channel-invert`, `channel-units`, `channel-vernier`, `channel-probe-skew`. |
+| Display | `display-label`, `display-clear`, `display-persistence`, `display-intensity`, and `display-vectors`. `display-vectors` (Display vectors: draw lines between adjacent acquired points) is hidden from the Command Browser and remains available to API/backend callers in Live/Simulate; it supports query and enable only (no disable), and is unsupported on TBS2074. |
+| Measurement | Single Measurement combines `measure` with the persistent `measure-window` setting, using the canonical `channel` field and canonical measurement item names (`phase` and `delay` also require `reference_channel`).<br>Multiple Measurements runs selected measurements across model-projected analog channels and optional channel pairs, with Dry-run using the existing Core planner.<br>Front Panel Measurements combines `measure-install`, `measure-results`, `measure-show`, and `measure-clear`, and offers an explicit action that opens the instrument Measurement page (`measure-menu`); a successful install refreshes displayed results when batch result queries are supported, and installation remains available on models without that query capability.<br>On capability-supported 3000X and 4000X models, Advanced Measurement Statistics uses Results Mode fixed to All: independent instrument statistics display, Infinite or 2..2000 maximum count, relative standard deviation, reset, explicit Read statistics, and the instrument-accumulated statistics table; reading statistics is read-only, Apply is available after a successful readback, and it does not poll automatically or compute statistics in the browser. The 2000X profile does not expose this section.<br>Measurement markers are always on for 2000X/3000X models; 4000X models support showing or hiding them.<br>The `measure-source` backend helper remains available to existing API clients but is not shown in the normal Command Workbench. |
+| Capture | `screenshot`, `capture`. |
+| Reference | A Reference waveform workspace over `reference-save`, `reference-clear`, and `reference-query`; a separate Reference waveform display workspace over `reference-display` for slots 1 and 2; plus a separate Reference labels workspace over `reference-label` and the shared `display-label` visibility. |
+| Save / Export | Three independent visible commands, Save Image (`save-image`), Save Waveform (`save-waveform`), and Save Setup (`setup-save`), sharing the dedicated Save / Export editor (`editor: save-export`). Low-level save settings stay hidden and are read or applied through the editor; `setup-recall` stays hidden from the Command Browser and is not exposed through the Save Setup UI. |
+| System | A Diagnostics workspace combining the `doctor` operation (does not change scope configuration, checks for an existing instrument error before taking the snapshot, proceeds only when no pre-existing error is found, and still performs a final system-error check afterward) and the full `smoke` workflow, plus `check-error`, `system-status-byte`, `system-operation-status`, `system-clear-status`, `system-opc`, `system-standard-event`, `system-options`. |
+| DVM | `dvm-enable`, `dvm-source`, `dvm-mode`, `dvm-auto-range`, `dvm-query`. The underlying `dvm-current` command remains available to backend callers but is hidden from the Command Browser. |
+| FFT / MATH | Capability-driven `fft` with basic controls on all supported models and Advanced FFT controls on 4000X, plus `math-display`, `math-vertical`, `math-operator`, `math-transform`, `math-filter`, `math-visualization`, `math-composite-source`, and `math-clear`. |
+| Trigger | A dedicated Trigger editor over the existing Edge, external, glitch/pulse-width, runt, transition, delay, setup/hold, edge-burst, TV, pattern/OR, sweep, reject, coupling, and holdoff commands. |
+| Search | A dedicated Search editor covering independent Search state, mode, and count commands, capability-gated Search event navigation, and Serial Search over UART/I2C/SPI/CAN with Bus selection. |
+| Serial | Three task workspaces — Serial Decode (bus, current and pending protocol, display, and UART/I2C/SPI/CAN configuration with one ordered Apply), Serial Trigger (current decode protocol plus its trigger criteria with Apply and a mode re-check), and a Serial Lister workspace (decoded-bus display, reference, and host-side export) — over the existing hidden Serial building-block commands. |
+| Segmented Memory | A dedicated state view for explicit Read current state, Enter, Exit, segment selection, and current Time Tag readback over `segmented-memory`. It owns the target segment count; Enter/Apply uses it for Segmented mode. |
+| Segmented Capture | A dedicated capture view over `segmented-capture` with channel, points, format, and Start capture. It has no editable segment count: Live/Simulate reads the configured segment count from Segmented Memory when capture starts and passes that same value to the capture command. That prerequisite read is execution-only and does not replace the Segmented Memory workspace result or cached state. Dry-run instead keeps a planning-only segment input because there is no instrument state. |
+| Cursor | A dedicated Cursor editor for explicit Read cursor state (`cursor-query`), manual cursor configuration (`cursor-set`), turning cursors off (`cursor-off`), and current state readback. |
+| Annotation | A dedicated Annotation editor for explicit Read annotation settings (`annotation-query`), annotation text/color/background editing (`annotation-set`), on/off/clear actions (`annotation-on`, `annotation-off`, `annotation-clear`), and current state readback, with slot and position controls projected from Core capabilities. |
+| WGEN | A dedicated Waveform Generator editor for explicit Read generator settings through the aggregate `wgen-query` and independent output, function, frequency, amplitude, offset, and load settings; settings never switch the output on. |
+| DEMO | A dedicated Demo Signals editor for explicit Read demo settings through the aggregate `demo-query` and independent output, function, and phase settings; function options are projected from the model's `demo_functions` capability and settings never switch the output on. |
+| Workflow | `capture-batch`, `capture-until`, `capture-monitor`, `measure-log`, `measure-until`, `triggered-measure-loop`, and `triggered-capture-series`, plus Generic Sequence v1 under Automation. |
 
 Resource scanning uses the internal `list-resources` command. Its jobs remain
-in Result History, but it is not shown in the Command workbench. This command
+in Result History, but it is not shown in the Command Workbench. This command
 uses real VISA only in Live mode; Simulate returns a planning-model virtual
 resource and Dry-run rejects the request.
 
@@ -587,8 +524,8 @@ validation boundaries.
   slot.
 - Cascaded Math sources remain subject to Core's lower-numbered function rule.
 
-Dry-run is limited to commands with existing Core planners, including acquisition **query**, measurement,
-measurement sweep, waveform capture, and Generic Sequence.
+Dry-run is limited to the 11 commands with existing Core planners: `acquisition`, `measure`, `measure-sweep`, `capture`, `segmented-capture`, `capture-until`, `capture-monitor`, `measure-until`, `triggered-measure-loop`, `triggered-capture-series`, and `sequence`. Acquisition Dry-run is
+**query** only.
 
 - WebUI resource discovery is not available in Dry-run. Dry-run acquisition `set` is rejected before a
   job is queued.
@@ -754,13 +691,56 @@ time for the active job.
   Sequence keeps its own step-execution progress; these remain separate from the generic workflow
   progress shown in Result History.
 
+## HTTP API
+
+The local server exposes the following HTTP routes. They are a localhost adapter
+contract for the browser UI and local API clients; command semantics, capability
+gating, and validation remain owned by Core and the WebUI backend.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /` | Browser UI entry page (HTML). |
+| `GET /api/health` | Liveness and identity: returns `status`, `package`, and `version`. |
+| `GET /api/commands` | Command catalog metadata. `include_hidden=true` also returns browser-hidden commands (for example `display-vectors` and `list-resources`); the default is `false`. |
+| `GET /api/models` | Registered planning-model catalog. |
+| `GET /api/supported-devices` | Product-open connections per backend. Query `backend` is `system_visa` (default) or `@py`; any other value returns `400`. |
+| `POST /api/sequence/validate` | Validate and normalize a Sequence document object; returns `ok` and the normalized `document`, or `400` on a validation error. |
+| `POST /api/sequence/validate-text` | Validate Sequence JSON text sent as `{"text": "..."}` with the strict Core parser; returns `ok` and `document`, or `400` when `text` is not a string or parsing/validation fails. |
+| `POST /api/pc-output/select-folder` | Open the Windows folder picker; returns `selected` and `folder_path` (`selected: false` when cancelled). Returns `503` when the picker is unavailable, including on non-Windows hosts. |
+| `POST /api/pc-output/open-folder` | Create the effective folder when needed and open it through the Windows shell. Body `pc_output_dir` defaults to `data` (blank also means `data`); a non-string value returns `400`, and an unavailable shell opener (including non-Windows) returns `503`. |
+| `POST /api/jobs` | Submit a command job (payload below). Success returns `202` with `ok`, `job_id`, and `status`. |
+| `GET /api/jobs/{job_id}` | Job status/result snapshot. Query `after_sequence` (default `0`) limits monitor updates to those after that sequence; `release_monitor` (default `true`) controls whether retained monitor updates are released by this consuming read — pass `release_monitor=false` for a non-consuming recovery read. Unknown job returns `404`. |
+| `POST /api/jobs/{job_id}/cancel` | Request cancellation. Unknown job returns `404`; a job that cannot accept cancellation returns `409`. |
+| `GET /api/jobs/{job_id}/events` | Server-Sent Events stream of job snapshots. Supports `after_sequence` and the `Last-Event-ID` header for replay; unknown job returns `404`, and excess concurrent subscriptions return `503` (retry after a status recovery read). |
+| `GET /api/jobs/{job_id}/artifacts/{name}` | Download one artifact file registered by that exact job; unknown job or artifact returns `404`. |
+| `GET /static/...` | Static assets with `Cache-Control: no-store`, including the offline Help pages under `/static/help/` (`webui.html`, `webui.zh-TW.html`, and the supported-models pages). |
+
+`POST /api/jobs` accepts a JSON object payload:
+
+| Field | Meaning |
+| --- | --- |
+| `command` | Required command ID from the catalog; an unsupported command returns `400`. |
+| `mode` | `live`, `simulate`, or `dry-run`; defaults to `live`. A mode the command does not offer returns `400`. |
+| `parameters` | Command parameter object; defaults to `{}`. Unknown parameters and invalid values return `400`. |
+| `resource` | Explicit VISA resource. Required for Live execution except `list-resources`; when provided it must be a non-empty string. |
+| `model_id` | Registered planning model for Simulate/Dry-run; defaults to `keysight-dsox4024a`. Ignored for Live, where the detected `*IDN?` model is authoritative. |
+| `pc_output_dir` | Host output root; defaults to `data`. Must be a non-empty string unless the command's `save_results` is `false` where that option exists. |
+| `visa_library` | `system_visa`, `@py`, or empty/omitted for the default. Only `@py` in Live mode selects PyVISA-py; other accepted values use System VISA. Any other value returns `400`. |
+
+Status codes used by these routes: `202` job accepted; `400` invalid request,
+payload, or business validation failure; `422` request parameter type or shape
+rejected by framework validation before business validation; `404` unknown job or artifact; `409`
+cancellation not accepted for the job's current state; `503` a local facility is
+unavailable (folder picker/shell opener, job manager shutting down, or excess
+SSE subscriptions).
+
 ## Core coverage boundary
 
-The Command workbench intentionally exposes operator-facing settings, captures, finite workflows, and
+The Command Workbench intentionally exposes operator-facing settings, captures, finite workflows, and
 structured information commands that have a clear browser interaction.
 
 - Resource discovery uses the hidden `list-resources` helper.
-- System Information is a read-only presentation view under the System category in the Command workbench.
+- System Information is a read-only presentation view under the System category in the Command Workbench.
   It has no standalone main-page section; its Read system information action runs the hidden
   `system-information-snapshot` command.
 - The underlying `identify` backend remains responsible for resource/model detection and capability

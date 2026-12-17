@@ -45,10 +45,11 @@ Python 安裝請將 `.\scopes-tool.exe` 換成 `scopes-tool`。
 | 模式 | 使用方式與行為 |
 | --- | --- |
 | 模擬 | `--simulate` 使用 Core 模擬器，不連接硬體；會儲存產物的命令仍會在電腦寫入模擬檔案。 |
-| 規劃 | `--dry-run` 驗證並規劃支援的操作，不開啟儀器 Session，也不建立輸出檔案。 是否可用依命令而定。 |
-| 實機 | 單次 Live 命令需要明確提供 `--resource` 或 `SCOPES_TOOL_RESOURCE`。 `--model` 不可取代偵測到的 Live 身分。 |
+| 規劃 | `--dry-run` 驗證並規劃支援的操作，不開啟儀器 Session，也不建立輸出檔案。是否可用依命令而定。 |
+| 實機 | 單次 Live 命令需要明確提供 `--resource` 或 `SCOPES_TOOL_RESOURCE`。`--model` 不可取代偵測到的 Live 身分。 |
 
-模擬及規劃時，`--model` 選擇已註冊的標準 Model ID。
+模擬及規劃時，`--model` 選擇已註冊的標準 Model ID，省略時預設
+`keysight-dsox4024a`。
 
 先在無硬體環境操作：
 
@@ -115,7 +116,7 @@ $env:SCOPES_TOOL_RESOURCE = "<RESOURCE>"
 
 Run、Stop、Single、Force Trigger、Autoscale、Setup Recall、輸出控制與設定命令 可能改變前面板狀態。
 
-- Autoscale 可改變通道、時基、觸發及顯示中的分析功能。 確認可接受影響後再操作。
+- Autoscale 可改變通道、時基、觸發及顯示中的分析功能。確認可接受影響後再操作。
 - 一般清理不會自動執行 Reset、Preset、Autoscale、 Setup Recall 或 Return-to-local。
 
 `single` 啟動單次擷取等待；`single-wait` 另外提供有界限的觸發等待。
@@ -132,8 +133,8 @@ Run、Stop、Single、Force Trigger、Autoscale、Setup Recall、輸出控制與
 
 `capture` 儲存電腦端 CSV、Metadata，並可選擇繪圖。
 
-- Tektronix 擷取使用 BYTE、已顯示的類比通道，最多要求 1000 點；`all` 包含隱藏通道， 可能直接失敗，不會自動開啟通道。
-- Tektronix 截圖格式依型號而異：TBS2074 為黑底 PNG、 TDS2024B 為 BMP、TBS1052B 為透過 USBTMC 的 JPEG。 選擇格式或選配功能前請查閱支援型號。
+- Tektronix 擷取使用 BYTE、已顯示的類比通道，最多要求 1000 點；`all` 包含隱藏通道，可能直接失敗，不會自動開啟通道。
+- Tektronix 截圖格式依型號而異：TBS2074 為黑底 PNG、 TDS2024B 為 BMP、TBS1052B 為透過 USBTMC 的 JPEG。選擇格式或選配功能前請查閱支援型號。
 
 - `screenshot` 與 `capture` 將檔案取回電腦；`save-image`、`save-waveform`、
   `setup-save` 寫入儀器端儲存空間，不是電腦。
@@ -145,7 +146,9 @@ Run、Stop、Single、Force Trigger、Autoscale、Setup Recall、輸出控制與
 `triggered-capture-series`、`segmented-capture`、`sequence`。
 
 - 請選擇有限次數、逾時及輸出位置。
-- 部分流程提供 `--no-save`；獨立 `capture` 一定產生檔案。
+- `capture-monitor`、`measure-log`、`measure-until`、`triggered-measure-loop`、
+  `sequence` 提供 `--no-save`，可略過主機端結果檔案；獨立 `capture`
+  一定產生檔案。
 
 Generic Sequence 支援 `wait`、`single`、`wait-trigger`、`measure`、`capture`、
 `screenshot`、`cleanup`，並受型號能力限制。
@@ -183,10 +186,21 @@ Live Worker 必須同時提供 `--live --resource <RESOURCE>` 及正確的預期
   才視為關閉完成。
 - 不要將 Worker 或 WebUI 連接埠暴露至不受信任的網路。
 
-- 若要選用唯讀數值量測串流，請以 `--streaming` 啟動獨立 Worker，例如
-  `scopes-tool worker --simulate --model keysight-dsox4024a --streaming --format jsonl`。
-- 完成必要設定工作後，透過 `POST /command` 傳送一次性 `measure-stream-start` 控制命令。
-- 可指定有限循環或持續量測直到 `POST /stop`；
+- 若要選用唯讀數值量測串流，請以 `--streaming` 啟動獨立 Worker：
+
+```powershell
+.\scopes-tool.exe worker --simulate --model keysight-dsox4024a --streaming --port 8765 --format jsonl
+```
+
+- 完成必要設定工作後，傳送一次性 `measure-stream-start` 控制命令。
+  透過 `send-command` 的最小有限循環範例：
+
+```powershell
+.\scopes-tool.exe send-command --port 8765 --command measure-stream-start --arguments-json '{"measurements":[{"id":"ch1_vpp","channel":1,"item":"vpp"}],"count":3,"interval_seconds":1.0}' --json
+```
+
+- `count` 是完整量測循環次數；省略（或使用 `null`）則持續量測直到
+  `POST /stop`。
 - 不支援波形串流、資料持久化或
   重新開始／暫停／恢復串流。
 - 此選用模式與一般排隊的 Async Job 不同。

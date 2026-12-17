@@ -57,6 +57,12 @@
   using Worker responses.
 - Preserve completed workflow artifacts and terminal state when later manifest
   writes fail, and classify manifest I/O errors consistently.
+- Migrate the Windows bundle, Desktop, release, and acceptance builders from
+  PowerShell to shared Python tooling. The four PowerShell entry points remain
+  as thin wrappers with the same names and parameters. Formal acceptance runs
+  the complete no-hardware test suite once and never reuses earlier test
+  evidence; the historical Test Evidence mechanism and its GitHub CI token
+  dependency are removed, so local acceptance needs no GitHub connection.
 - Add `release-acceptance` to the manual Build Windows workflow. It builds once
   through the formal eleven-step acceptance gate, verifies the report against
   the release version and source commit, and stages only that run's assets.

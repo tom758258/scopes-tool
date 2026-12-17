@@ -7,12 +7,48 @@ import scopes_tool_core
 ```
 
 The public import surface is defined by `scopes_tool_core.__all__`. These
-names are intended for package consumers and tests:
+names are intended for package consumers and tests, grouped by domain:
+
+### Identity, capabilities, and runtime
+
+- `IDN`
+- `PHYSICAL_MODEL_REGISTRY`
+- `VENDOR_REGISTRY`
+- `PhysicalModelInfo`
+- `VendorInfo`
+- `Oscilloscope`
+- `ResolvedRunConfig`
+- `RunModeOptions`
+- `ScopeCapabilities`
+- `capabilities_for_model`
+- `capabilities_for_model_id`
+- `canonical_physical_model_id`
+- `physical_model_for_id`
+- `detect_series`
+- `parse_idn`
+- `resolve_run_mode`
+- `resolve_physical_model_identity`
+- `resolve_resource`
+- `require_resource`
+- `open_scope_for_run`
+- `query_instrument_summary`
+
+### Channels, display, timebase, and annotation
+
+- `TimebaseController`
 
 - `ChannelController`
 - `DisplayController`
 - `AnnotationState`
 - `DisplayPersistence`
+- `parse_channel_display`
+- `parse_channel_coupling`
+- `parse_channel_impedance`
+- `parse_channel_units`
+- `parse_display_label`
+
+### Measurements, DVM, Demo, and WGEN
+
 - `DVM_MODES`
 - `DvmAutoRangeState`
 - `DvmBooleanState`
@@ -28,25 +64,44 @@ names are intended for package consumers and tests:
 - `DemoOutputState`
 - `DemoPhaseState`
 - `DemoState`
+- `MeasurementController`
+- `MeasurementResult`
+- `MeasurementShowState`
+- `MeasurementSourceState`
+- `MeasurementWindowState`
+- `WGEN_FUNCTIONS`
+- `WGEN_FUNCTION_TOKENS`
+- `WGEN_LOADS`
+- `WGEN_LOAD_TOKENS`
+- `WgenController`
+- `WgenFrequencyState`
+- `WgenFunctionState`
+- `WgenLoadState`
+- `WgenOffsetState`
+- `WgenOutputState`
+- `WgenState`
+- `WgenVoltageState`
+
+### Trigger
+
 - `DelayTriggerController`
 - `DelayTriggerState`
 - `EdgeBurstTriggerController`
 - `EdgeBurstTriggerState`
 - `EdgeTriggerController`
-- `EdgeTriggerState`
-- `EdgeTriggerExternalLevelController`
-- `EdgeTriggerExternalLevelState`
-- `EdgeTriggerSourceController`
-- `EdgeTriggerSourceState`
-- `GlitchTriggerController`
 - `EdgeTriggerCouplingController`
 - `EdgeTriggerCouplingState`
+- `EdgeTriggerExternalLevelController`
+- `EdgeTriggerExternalLevelState`
 - `EdgeTriggerLevelController`
 - `EdgeTriggerLevelState`
 - `EdgeTriggerRejectController`
 - `EdgeTriggerRejectState`
 - `EdgeTriggerSlopeController`
 - `EdgeTriggerSlopeState`
+- `EdgeTriggerSourceController`
+- `EdgeTriggerSourceState`
+- `EdgeTriggerState`
 - `ExternalTriggerRangeController`
 - `ExternalTriggerRangeState`
 - `ExternalTriggerProbeController`
@@ -55,6 +110,7 @@ names are intended for package consumers and tests:
 - `ExternalTriggerSettingsState`
 - `ExternalTriggerUnitsController`
 - `ExternalTriggerUnitsState`
+- `GlitchTriggerController`
 - `GlitchTriggerState`
 - `OrTriggerController`
 - `OrTriggerState`
@@ -71,19 +127,53 @@ names are intended for package consumers and tests:
 - `TriggerRejectState`
 - `TriggerSweepController`
 - `TriggerSweepState`
-- `IDN`
-- `PHYSICAL_MODEL_REGISTRY`
-- `VENDOR_REGISTRY`
-- `PhysicalModelInfo`
-- `VendorInfo`
-- `Oscilloscope`
-- `SegmentedMemoryController`
-- `SegmentedMemoryQueryResult`
-- `MeasurementController`
-- `MeasurementResult`
-- `MeasurementShowState`
-- `MeasurementSourceState`
-- `MeasurementWindowState`
+- `TriggerWaitConfig`
+- `TriggerWaitResult`
+- `TvTriggerController`
+- `TvTriggerState`
+
+### Serial, search, and lister
+
+- `SEARCH_MODES`
+- `SearchController`
+- `SearchCountState`
+- `SearchEventState`
+- `SearchModeState`
+- `SearchState`
+- `SerialSearchUartState`
+- `SerialSearchI2CState`
+- `SerialSearchSpiState`
+- `SerialSearchCanState`
+- `SERIAL_MODES`
+- `CAN_SIGNAL_DEFINITIONS`
+- `CAN_TRIGGER_ID_MODES`
+- `CAN_TRIGGER_TYPES`
+- `I2C_ADDRESS_SIZES`
+- `I2C_TRIGGER_QUALIFIERS`
+- `I2C_TRIGGER_TYPES`
+- `SERIAL_BIT_ORDERS`
+- `SPI_CLOCK_SLOPES`
+- `SPI_FRAMINGS`
+- `SPI_TRIGGER_TYPES`
+- `UART_PARITIES`
+- `UART_POLARITIES`
+- `UART_TRIGGER_QUALIFIERS`
+- `UART_TRIGGER_TYPES`
+- `SerialCanState`
+- `SerialCanTriggerState`
+- `SerialController`
+- `SerialDisplayState`
+- `SerialI2CState`
+- `SerialI2CTriggerState`
+- `SerialModeState`
+- `SerialQueryState`
+- `SerialSpiState`
+- `SerialSpiTriggerState`
+- `SerialUartState`
+- `SerialUartTriggerState`
+
+### Save, screenshot, reference, and segmented memory
+
 - `ReferenceWaveformController`
 - `ReferenceWaveformState`
 - `SAVE_IMAGE_FORMATS`
@@ -98,107 +188,53 @@ names are intended for package consumers and tests:
 - `SavePwdState`
 - `SaveWaveformFormatState`
 - `SaveWaveformLengthState`
-- `SEARCH_MODES`
-- `SearchController`
-- `SearchCountState`
-- `SearchEventState`
-- `SearchModeState`
-- `SearchState`
-- `SerialSearchUartState`
-- `SerialSearchI2CState`
-- `SerialSearchSpiState`
-- `SerialSearchCanState`
-- `UART_SEARCH_MODES`
-- `I2C_SEARCH_MODES`
-- `SPI_SEARCH_MODES`
-- `CAN_SEARCH_MODES`
-- `CAN_SEARCH_ID_MODES`
-- `SEARCH_QUALIFIERS`
-- `SERIAL_MODES`
-- `CAN_SIGNAL_DEFINITIONS`
-- `I2C_ADDRESS_SIZES`
-- `SERIAL_BIT_ORDERS`
-- `SPI_CLOCK_SLOPES`
-- `SPI_FRAMINGS`
-- `UART_PARITIES`
-- `UART_POLARITIES`
-- `SerialController`
-- `SerialDisplayState`
-- `SerialCanState`
-- `SerialI2CState`
-- `SerialModeState`
-- `SerialQueryState`
-- `SerialSpiState`
-- `SerialUartState`
-- `MultiChannelWaveformCapture`
+- `HardcopyState`
+- `ScreenshotCapture`
+- `ScreenshotController`
+- `ScreenshotOptions`
+- `SegmentedMemoryController`
+- `SegmentedMemoryQueryResult`
+
+### Status and system
+
 - `OperationCompleteState`
+- `SystemErrorEntry`
+- `StatusController`
+- `StatusRegisterState`
+- `SystemOptionsState`
+- `parse_operation_complete`
+- `parse_status_register`
+- `parse_system_error`
+- `parse_system_options`
+
+### Waveform capture
+
+- `MultiChannelWaveformCapture`
+- `WaveformCapture`
+- `WaveformPreamble`
+
+### Workflows, planning, and sequence
+
 - `OperationPlan`
 - `OperationResult`
-- `ResolvedRunConfig`
-- `RunModeOptions`
 - `CaptureBatchRequest`
-- `CaptureUntilRequest`
-- `CaptureMonitorRequest`
 - `CaptureRequest`
 - `MeasureLogRequest`
 - `MeasureRequest`
 - `MeasureSweepRequest`
 - `SmokeRequest`
 - `AcquisitionCheckRequest`
-- `HardcopyState`
-- `ScreenshotCapture`
-- `ScreenshotController`
-- `ScreenshotOptions`
 - `SequenceDocument`
 - `SequenceRequest`
 - `SequenceStep`
-- `ScopeCapabilities`
-- `SystemErrorEntry`
-- `StatusController`
-- `StatusRegisterState`
-- `SystemOptionsState`
-- `TimebaseController`
-- `WGEN_FUNCTIONS`
-- `WGEN_FUNCTION_TOKENS`
-- `WGEN_LOADS`
-- `WGEN_LOAD_TOKENS`
-- `WgenController`
-- `WgenFrequencyState`
-- `WgenFunctionState`
-- `WgenLoadState`
-- `WgenOffsetState`
-- `WgenOutputState`
-- `WgenState`
-- `WgenVoltageState`
-- `TriggerWaitConfig`
-- `TriggerWaitResult`
-- `TvTriggerController`
-- `TvTriggerState`
-- `WaveformCapture`
-- `WaveformPreamble`
+- `TriggeredMeasureLoopRequest`
+- `TriggeredCaptureSeriesRequest`
+- `MeasureUntilRequest`
+- `CaptureUntilRequest`
+- `CaptureMonitorRequest`
 - `ProgressReporter`
 - `StopRequested`
 - `WorkflowProgress`
-- `capabilities_for_model`
-- `capabilities_for_model_id`
-- `canonical_physical_model_id`
-- `physical_model_for_id`
-- `detect_series`
-- `parse_channel_display`
-- `parse_channel_coupling`
-- `parse_channel_impedance`
-- `parse_channel_units`
-- `parse_display_label`
-- `parse_idn`
-- `parse_operation_complete`
-- `parse_status_register`
-- `parse_system_error`
-- `parse_system_options`
-- `resolve_run_mode`
-- `resolve_physical_model_identity`
-- `resolve_resource`
-- `require_resource`
-- `open_scope_for_run`
 - `plan_capture`
 - `plan_doctor`
 - `plan_measure`
@@ -211,7 +247,6 @@ names are intended for package consumers and tests:
 - `plan_capture_until`
 - `plan_capture_monitor`
 - `plan_acquisition_check`
-- `query_instrument_summary`
 - `run_capture`
 - `run_capture_batch`
 - `run_doctor`
@@ -219,13 +254,13 @@ names are intended for package consumers and tests:
 - `run_measure`
 - `run_measure_sweep`
 - `run_smoke`
-- `run_acquisition_check`
 - `run_sequence`
 - `run_triggered_measure_loop`
 - `run_triggered_capture_series`
 - `run_measure_until`
 - `run_capture_until`
 - `run_capture_monitor`
+- `run_acquisition_check`
 - `interruptible_wait`
 - `load_sequence_document`
 - `normalize_sequence_document`
@@ -234,9 +269,13 @@ names are intended for package consumers and tests:
 - `SEQUENCE_MAX_LOOPS`
 - `SEQUENCE_MAX_STEPS`
 - `SEQUENCE_MAX_TOTAL_STEP_EXECUTIONS`
-- `TriggeredMeasureLoopRequest`
-- `TriggeredCaptureSeriesRequest`
-- `MeasureUntilRequest`
+
+The Search mode/qualifier constants (`UART_SEARCH_MODES`,
+`I2C_SEARCH_MODES`, `SPI_SEARCH_MODES`, `CAN_SEARCH_MODES`,
+`CAN_SEARCH_ID_MODES`, and `SEARCH_QUALIFIERS`) are not part of the public
+surface and must not be imported from the package root. `SearchResponseError`
+is likewise not exported from the package root; import it from
+`scopes_tool_core.errors` when handling malformed Serial Search readbacks.
 
 ## Runtime Guidance
 
@@ -282,6 +321,11 @@ operation-specific payloads; Core does not define a universal sample contract.
 Callbacks are synchronous, run only after the corresponding completed data is
 persisted, and propagate exceptions unchanged.
 
+`MeasureLogRequest` contains optional `channels`, `items`, `pairs`, and
+`pair_items`, plus `interval_seconds`, `requested_count`,
+`requested_duration_seconds`, optional `output_dir`, `save_results`
+(default `true`), `stop_on_error`, and `log_scpi`.
+
 Finite workflow termination uses `instrument_error > completed > cancelled`.
 Once a count, duration, or measurement condition is satisfied, a later
 observed stop request does not replace the completed result. Cancellation is
@@ -292,6 +336,26 @@ activity from adapter-level resource opening, live identity validation, driver
 selection, or other preflight before the operation is not guaranteed to be
 present. Consumers must not treat this artifact as a complete process or
 session trace or add a parallel adapter logging lifecycle.
+
+## Workflow Vendor Differences
+
+The workflow sections below describe the shared Core request, artifact, and
+termination contracts. Where a section names Keysight SCPI such as `:SINGle`,
+the Operation Status Condition Run bit, or `:SYSTem:ERRor?`, that spelling is
+Keysight-specific; the Tektronix driver satisfies the same workflow contract
+through its native mechanisms:
+
+| Concern | Keysight | Tektronix |
+| --- | --- | --- |
+| Single acquisition and trigger wait | `:SINGle`, then Operation Status Condition (`:OPERegister:CONDition?`) Run-bit polling | `ACQuire:STOPAfter SEQuence` plus `ACQuire:STATE ON`, then `BUSY?` polling |
+| Workflow status checkpoint | `:SYSTem:ERRor?` system-error queue | `DESE?` (error bits 2-5 must be enabled), one destructive `*ESR?`, then `ALLEv?` before any later SESR read |
+| Waveform transfer in workflows | BYTE or WORD, up to the profile safe maximum (10,000 points) | BYTE only, at most 1000 requested points |
+| Sequence screenshot step | PNG capture, `black` or `white` background where the profile supports it | TBS2074 only: native PNG with `black` background only; TDS2024B/TBS1052B do not admit the sequence screenshot step |
+
+Tektronix workflow results keep `system_error: null` and expose the native
+SESR/event cohort as `post_command_status`; they do not emulate the Keysight
+system-error queue. Planning output likewise shows the selected model's
+native commands, not the Keysight spellings quoted in the sections below.
 
 ## Periodic Capture v1
 
@@ -351,16 +415,18 @@ finite `Single` -> trigger wait -> measurement loop. It uses the trigger
 configuration already present on the oscilloscope.
 
 The request contains `count`, `trigger_timeout_seconds`, optional `channels`,
-`items`, `pairs`, and `pair_items`, plus `interval_seconds`, `output_dir`, and
-`log_scpi`. Count must be at least one, trigger timeout must be positive and
-finite, and interval must be finite and non-negative. Measurement defaults and
+`items`, `pairs`, and `pair_items`, plus `interval_seconds`, `output_dir`,
+`save_results` (default `true`), and `log_scpi`. With `save_results=false`,
+no run directory, CSV, manifest, or `scpi.log` is created. Count must be at
+least one, trigger timeout must be positive and finite, and interval must be finite and non-negative. Measurement defaults and
 selection rules match `measure-log`: omitted channels use the existing default
 channel selection, `items` defaults to `vpp,frequency`, `pairs` defaults to
 none, and `pair_items` defaults to `phase,delay`. `interval_seconds` defaults
 to zero.
 
-Each cycle starts `Single`, waits through the existing Operation Status
-Condition Run-bit path, queries the selected measurements, persists the
+Each cycle starts a single acquisition, waits for trigger/acquisition
+completion through the driver-native path (Keysight: Operation Status
+Condition Run bit; Tektronix: `BUSY?`), queries the selected measurements, persists the
 completed cycle, and then reports progress and the operation-specific sample.
 The interval starts after that persistence and reporting boundary. Invalid
 measurement sentinels are stored as `NaN` and do not fail the cycle. Query,
@@ -373,9 +439,11 @@ Runtime artifacts contain `measurements.csv`, `manifest.json`, and `scpi.log`.
 The measurement CSV contains `index`, `timestamp_iso`, `elapsed_seconds`,
 `trigger_elapsed_seconds`, and the selected measurement columns.
 Planning validates the request and one representative cycle without opening
-VISA or writing artifacts. The representative plan contains `:SINGle`, one
-Operation Status Condition query, selected measurement queries, and one
-`:SYSTem:ERRor?`. Simulator mode executes the complete finite workflow.
+VISA or writing artifacts. On Keysight the representative plan contains
+`:SINGle`, one Operation Status Condition query, selected measurement
+queries, and one `:SYSTem:ERRor?`; Tektronix plans show the native
+single/`BUSY?`/SESR sequence instead. Simulator mode executes the complete
+finite workflow.
 
 The workflow does not configure triggers, capture waveforms or screenshots,
 run cleanup, force triggers, retry, or expand Generic Sequence v1.
@@ -400,11 +468,11 @@ Each cycle performs:
 
 ```text
 check cancellation
--> :SINGle
+-> start one single acquisition (:SINGle on Keysight)
 -> wait for current trigger/acquisition completion
 -> capture waveform channels
 -> write waveform CSV and metadata
--> query :SYSTem:ERRor?
+-> run the driver-native status checkpoint (:SYSTem:ERRor? on Keysight)
 -> commit cycle to manifest.json
 -> report sample and progress
 -> optionally wait interval_seconds
@@ -436,13 +504,16 @@ current acquisition state and does not configure, start, stop, force, or wait
 for a trigger.
 
 The request contains required `channel`, `item`, `operator`, `threshold`, and
-`timeout_seconds`, plus `interval_seconds`, `output_dir`, and `log_scpi`.
+`timeout_seconds`, plus `interval_seconds`, `output_dir`, `save_results`
+(default `true`), and `log_scpi`. With `save_results=false`, no run
+directory, CSV, manifest, or `scpi.log` is created.
 The operator is one of `gt`, `gte`, `lt`, or `lte`; the threshold is finite;
 the timeout is positive and finite; and `interval_seconds` defaults to `1.0`
 and must be finite and non-negative. No unit conversion is performed.
 
 Each iteration checks cancellation and timeout, queries the measurement,
-queries `:SYSTem:ERRor?`, evaluates the condition, persists a CSV row and
+runs the driver-native status checkpoint (`:SYSTem:ERRor?` on Keysight;
+`DESE?`/`*ESR?`/`ALLEv?` on Tektronix), evaluates the condition, persists a CSV row and
 manifest update, reports sample and progress, and waits the relative interval
 when another sample is allowed. The timeout controls whether another
 measurement query may start; a blocking read that started before the deadline
@@ -459,8 +530,9 @@ manifest stores the request, runtime identity, compact matching summary,
 terminal state, paths, and error while measurement values remain in CSV.
 The CSV columns are `index`, `timestamp_iso`, `elapsed_seconds`, `value`, and
 `matched`.
-Planning validates one representative query and system-error iteration without
-opening VISA or writing artifacts. Simulator mode executes the finite workflow.
+Planning validates one representative query and status-checkpoint iteration
+without opening VISA or writing artifacts. Simulator mode executes the
+finite workflow.
 
 The workflow does not provide multiple conditions, aggregation, parameterized
 measurements, equality/tolerance/debounce, retry, trigger or acquisition
@@ -478,7 +550,10 @@ one metric (`max`, `min`, `peak-to-peak`, or `abs-max`) and one operator (`gt`,
 the condition channel's already-retrieved `WaveformCapture.vertical_values`;
 the workflow does not issue another waveform query for analysis.
 
-`count` means matching acquisitions, defaults to `1`, and is limited by the
+The request also contains `points` (default `1000`), `waveform_format`
+(default `byte`; Tektronix admits BYTE/1000 only), `interval_seconds`
+(default `0.0`), optional `output_dir`, and `log_scpi`. `count` means
+matching acquisitions, defaults to `1`, and is limited by the
 Scopes Tool product contract to `1..255`. It is not a hardware limit. Every
 iteration preserves the invariant `capture -> analyze -> persist the same
 capture`: a match writes all selected channels from that acquisition through
@@ -493,7 +568,7 @@ waveform capture count, and execution returns non-zero. Cancellation likewise
 preserves completed matches. The workflow uses the current waveform retrieval
 behavior and does not configure, arm, wait for, or force a trigger.
 
-Planning validates one representative waveform capture and system-error check
+Planning validates one representative waveform capture and status checkpoint
 without expanding the possible acquisition count. Runtime artifacts also
 include `manifest.json` and `scpi.log`. Final results contain compact request,
 count, termination, and path metadata only; waveform samples and discarded
@@ -502,12 +577,15 @@ evaluation history remain absent.
 ## Capture Monitor v1
 
 Capture Monitor uses `CaptureMonitorRequest`, `plan_capture_monitor()`, and
-`run_capture_monitor()` for a finite repeated waveform capture session. It
-supports multiple selected channels, `1000`, `5000`, or `10000` points per
-capture, BYTE or WORD transfer, a positive capture count, a finite
-non-negative relative interval, and optional result saving. It uses current
-waveform retrieval behavior without trigger setup, Single, trigger waiting, or
-force trigger.
+`run_capture_monitor()` for a finite repeated waveform capture session. The
+request contains required `channels` and `count`, plus `points` (default
+`1000`), `waveform_format` (default `byte`), `interval_seconds` (default
+`0.0`), `retention_points`, `save_results` (default `true`), optional
+`output_dir`, and `log_scpi`. On Keysight it supports `1000`, `5000`, or
+`10000` points per capture with BYTE or WORD transfer; Tektronix is limited
+to BYTE transfer and at most `1000` points. It uses current waveform
+retrieval behavior without trigger setup, Single, trigger waiting, or force
+trigger.
 
 Retention defaults to `250000` points per channel. It must be at least one
 capture and an integer multiple of points per capture. Core keeps a bounded
@@ -567,7 +645,9 @@ such as `NaN` and `Infinity` are rejected. The supported action contract is:
 - `capture` requires `channels`; `points` defaults to `1000`,
   `waveform_format` to `byte`, and `allow_time_axis_tolerance` to `false`.
 - `screenshot` accepts optional `background`, whose current default is `black`
-  and whose supported values are `black` and `white`.
+  and whose supported values are `black` and `white` on Keysight profiles
+  that admit the step. On Tektronix only TBS2074 admits the step, as native
+  PNG with `black` background only; `white` is rejected there.
 - `cleanup` accepts optional `profile`, defaulting to `minimal`; supported
   profiles are `minimal` and `safe`.
 
@@ -605,11 +685,13 @@ adapter artifact directories, output serialization, or presentation. The
 cross-package Worker, orchestrator, and CLI JSONL contracts remain under
 `docs/contracts/`.
 
-For 4000X Screenshot capture and hardcopy state queries:
+For Keysight 4000X screenshot capture and hardcopy state queries, first
+identify the instrument so the capability profile is established:
 
 ```python
 from scopes_tool_core import ScreenshotOptions
 
+scope.query_idn()
 capture = scope.capture_screenshot(
     options=ScreenshotOptions(
         format="bmp8bit",
@@ -621,39 +703,61 @@ capture = scope.capture_screenshot(
 state = scope.query_hardcopy_state()
 ```
 
-An explicit format uses `:HCOPY:SDUMp:DATA? PNG|BMP|BMP8bit`. The query state
-contains canonical `area`, `ink_saver`, `palette`, `layout`, and `format`
-values plus the corresponding raw instrument readbacks. The existing
-`capture_screenshot(background=...)` API with default options uses
+On Keysight, an explicit format uses `:HCOPY:SDUMp:DATA? PNG|BMP|BMP8bit`.
+The query state contains canonical `area`, `ink_saver`, `palette`, `layout`,
+and `format` values plus the corresponding raw instrument readbacks. The
+existing `capture_screenshot(background=...)` API with default options uses
 `:DISPlay:DATA? PNG, COLor` for 2000X, 3000X, and 4000X. Explicit options
 use the model-supported hardcopy controls through the same capture API.
+Tektronix screenshot capture is narrower: TBS2074 provides native PNG with
+`black` background only, TDS2024B explicit BMP and TBS1052B explicit JPEG
+over USBTMC, and hardcopy state query is UNSUPPORTED on all three. Calling
+`capture_screenshot()` or `query_hardcopy_state()` without a preceding
+`query_idn()` (or an otherwise established capability profile) fails instead
+of guessing the model.
 
 System and status operations are available through `Oscilloscope.clear_status()`,
-`query_operation_complete()`, `query_status_byte()`,
-`query_standard_event_status()`, `query_operation_status()`, and
-`query_system_options()`. These methods do not require an IDN or capability
-profile. `query_standard_event_status()` performs the destructive `*ESR?`
-event-register read. `query_operation_status()` uses
-`:OPERegister:CONDition?`; it does not introduce the intentionally unsupported
-`:RSTate?` query. Existing `query_system_error()` and `drain_system_errors()`
-remain the APIs for `:SYSTem:ERRor?`.
+`query_operation_complete()`, `query_status_byte()`, and
+`query_standard_event_status()` on both vendors; these methods do not require
+an IDN or capability profile. `query_standard_event_status()` performs the
+destructive `*ESR?` event-register read. The remaining status surfaces are
+Keysight-only: `query_operation_status()` uses `:OPERegister:CONDition?` (it
+does not introduce the intentionally unsupported `:RSTate?` query),
+`query_system_options()` reads the installed-option list, and
+`query_system_error()` / `drain_system_errors()` are the APIs for the
+`:SYSTem:ERRor?` queue. On Tektronix, operation-status, system-options, and
+the normalized system-error queue are UNSUPPORTED; workflow checkpoints use
+the native `DESE?` / `*ESR?` / `ALLEv?` cohort described above instead.
 
 Save and export operations are available through the
 `Oscilloscope.configure_save_*()` and `Oscilloscope.query_save_*()` methods,
-plus `save_image(filename)` and `save_waveform(filename)`. These methods send
-`:SAVE...` commands so the oscilloscope writes to its current instrument-side
-storage location. The start methods require an explicit printable-ASCII
-filename, reject unsafe quoted-SCPI characters, and wait with `*OPC?` before
-returning `SaveOperationResult`. Image saves temporarily use a bounded 15-second
-timeout for that completion query and then restore the prior timeout; waveform
-saves retain the current session timeout. They do not create or inspect
-host-side files.
-`capture_waveform_*()` and screenshot capture remain separate PC-side byte
-transfer APIs. The maximum accepted configured save length is model-, option-,
-and instrument-state-dependent; Core enforces the common minimum of 100 points
-and preserves the raw length readback.
+plus `save_image(filename)` and `save_waveform(filename, ...)`, subject to
+the active capability profile. On Keysight these methods send `:SAVE...`
+commands so the oscilloscope writes to its current instrument-side storage
+location, and `save_waveform()` takes a filename only (a `source_channel`
+argument is rejected). On Tektronix only the TBS2074 subset is admitted
+(save directory, image format, waveform format, `save_image()`, and
+`save_waveform()`); the corresponding operations are UNSUPPORTED on
+TDS2024B/TBS1052B, and Tektronix `save_waveform()` additionally requires a
+model-valid `source_channel`. The start methods require an explicit
+printable-ASCII filename, reject unsafe quoted-SCPI characters, and wait with
+`*OPC?` before returning `SaveOperationResult`. Both image and waveform
+saves temporarily use a bounded 15-second timeout for that completion query
+and then restore the prior timeout. They do not create or inspect host-side
+files. `capture_waveform_*()` and screenshot capture remain separate PC-side
+byte transfer APIs. On Keysight the maximum accepted configured save length
+is model-, option-, and instrument-state-dependent; Core enforces the common
+minimum of 100 points and preserves the raw length readback. Save length
+configuration is UNSUPPORTED on Tektronix.
 
-Serial support includes the following surfaces:
+For `save-waveform-format`, the Keysight public values are `ascii-xy`, `csv`,
+and `binary`. On TBS2074 the only public settable value is `csv` (native
+`SPREADSheet`); a query may read back `internal` when the instrument was set
+to its internal format outside this surface, but `internal` is a readback
+value only and cannot be configured through the public API.
+
+Serial support is Keysight-only; the surfaces below are UNSUPPORTED on
+Tektronix profiles. It includes the following surfaces:
 
 - Serial configuration provides basic bus mode and display controls through
   `Oscilloscope.query_serial()`, `configure_serial_mode()`,
@@ -700,7 +804,8 @@ Serial support includes the following surfaces:
   SBUS protocol configuration. Query results preserve canonical values and
   trimmed raw values for both Search state/mode and protocol fields.
   Known 4000X-only I2C/CAN mode readbacks return `mode: null` while preserving
-  `raw_mode`; other malformed readbacks raise `SearchResponseError`.
+  `raw_mode`; other malformed readbacks raise `SearchResponseError` (imported
+  from `scopes_tool_core.errors`, not the package root).
   SPI Search width is measured in bytes; when both `data` and `width` are
   supplied, the hexadecimal/wildcard pattern must contain exactly `width * 2`
   digits. CAN `id-data` searches ID only, while `data` searches ID, Data, and

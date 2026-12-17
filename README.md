@@ -12,32 +12,20 @@ Live identity comes from the instrument's actual `*IDN?` response. Unknown,
 unregistered, or mismatched vendors, models, profiles, or drivers fail closed;
 a planning model does not override detected identity.
 
-**VISA backend:** System VISA is the default and requires a separately installed IVI runtime, such as
-Keysight IO Libraries or NI-VISA.
+**VISA backend:** System VISA is the default and requires a separately
+installed IVI runtime (such as Keysight IO Libraries or NI-VISA); it is not
+bundled and never falls back to `@py`. Product Live support is limited to the
+exact model, transport, and backend combinations in
+[Supported Models](docs/core/supported-models.md) — PyVISA-py (`@py`) is
+Product-open only for DSOX4024A, DSOX4034A, and TBS2074 over TCPIP/LAN, and
+Bluetooth/custom backends are not Product-open. Simulation and supported
+dry-run operations do not open real instrument sessions. Scopes Worker uses
+Common Worker Protocol v3 only; see the
+[Worker contract](docs/contracts/scopes-worker-contract.md).
 
-- Scopes Tool does not bundle these runtimes or fall back to `@py`.
-- The default or `system_visa` selector loads IVI; explicitly specifying `@ivi` is treated as a custom
-  backend, not a Product-open System VISA connection.
-- Python installations and Windows packages include PyVISA, `pyvisa-py`, `psutil`, and `zeroconf`. The
-  latter two support TCPIP/VXI-11 interface discovery and HiSLIP mDNS discovery; discovery depends on the
-  instrument and network.
-
-Product Live support is limited to the exact model, transport, and backend combinations in
-[Supported Models](docs/core/supported-models.md).
-
-- PyVISA-py (`@py`) Product operation is open only for DSOX4024A, DSOX4034A, and TBS2074 over TCPIP/LAN.
-- USB through `@py` is not Product-open; its separate PyUSB, libusb, and driver requirements are not
-  bundled.
-- Bluetooth (`@bt`) and explicit custom backends are not Product-open. Connection diagnostics do not
-  imply Product authorization.
-- Simulation and supported dry-run operations do not open real instrument sessions.
-
-Scopes Worker uses Common Worker Protocol v3 only (`schema 3`, `v3-only`) with `multi_job` / `startup`
-execution.
-
-- Manifest and ordinary CLI JSON retain schema `2`; v2 integrations must migrate without fallback.
-- See the [Worker contract](docs/contracts/scopes-worker-contract.md) and [CHANGELOG](CHANGELOG.md) for
-  feature declarations and migration details.
+Scopes Tool is Windows-first: the packaged CLI, Launcher, Host, and Desktop
+target Windows x64. Linux source checkouts are a development and test
+environment, not a packaged-product target.
 
 ## Features
 
@@ -128,7 +116,7 @@ uv sync --all-extras --locked --link-mode=copy
 To select a particular compatible interpreter, use `uv venv .venv --python 3.12`
 when creating the environment. The committed `uv.lock` defines development and
 CI dependencies. For only the browser WebUI dependencies, use
-`uv sync --extra webui --link-mode=copy` instead of the all-extras sync.
+`uv sync --extra webui --locked --link-mode=copy` instead of the all-extras sync.
 
 Installation creates `scopes-tool`, `scopes-tool-webui`, and
 `scopes-tool-webui-launcher` console commands. If an existing synchronized
@@ -244,52 +232,17 @@ From a clean, fully committed HEAD, run the no-hardware acceptance gate:
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\release-acceptance.ps1
 ```
 
-Every acceptance run first executes the complete no-hardware pytest suite
-once, together with the Desktop Node runtime, JavaScript syntax, Ruff, text
-hygiene and first-parent whitespace checks. Earlier test results are never
-reused.
-
-- Acceptance requires Windows x64, the project `.venv` matching `uv.lock`,
-  PowerShell 7 (`pwsh`) and the existing Windows build tools, but no GitHub
-  account, token, CLI, or GitHub connection.
-- Python optimization must be disabled and the first parent of HEAD must be
-  available (unless HEAD is the initial commit). No Git fetch is performed
-  automatically. Local results do not claim cross-platform CI coverage.
-- Package installation and building may still require dependency downloads.
-
-Acceptance then builds once from a snapshot of the same committed HEAD and
-checks versions, artifact metadata, checksums, and Desktop layout. It installs
-the final wheel and sdist in separate clean environments using the locked
-dependency set.
-
-- It verifies imports, entry points, CLI Help, bilingual offline Help,
-  simulation, the packaged Launcher, simulated Worker and Desktop Host
-  lifecycles, no-hardware CLI preflight, unchanged HEAD/worktree, and the
-  SHA-256 of all four original artifacts.
-- Reports record step results, this run's test results, exit codes, timings,
-  artifact hashes, and command output under `.tmp_tests/release_acceptance/`.
-- `-OutputRoot` must stay inside `.tmp_tests/`. No live VISA access, commits,
-  tags, or publication occur.
-
-Conditional packaging CI builds Desktop or the release layout once per job and
-runs packaged CLI smoke, not GUI or live-instrument validation. Full acceptance
-is available locally or through the manual Action.
-
-The manual **Build Windows** Action defaults to `release` with `create_draft=false`.
-
-- Its `bundle`, `desktop`, and `release` modes upload build and packaging-smoke artifacts only.
-- `release-acceptance` runs the same eleven-step no-hardware gate once under
-  `.tmp_tests/actions-release-acceptance/`, including the complete test suite.
-- Only a zero-exit, all-PASS report with clean committed HEAD and matching
-  commit/version allows staging of that run's four original release assets;
-  their hashes are rechecked after staging and after Draft download.
-- Acceptance checks out HEAD and its first parent for the whitespace check.
-- Shareable reports and test diagnostics contain selected results, safe test
-  statistics, and artifact hashes, not raw logs, local paths or tool
-  environment strings; full reports remain local. Available failure reports
-  are uploaded separately.
-- Only this mode with `create_draft=true` on `main` may create a Draft Release for that commit. Existing
-  tags/releases are rejected; publishing remains manual.
+Every acceptance run executes the complete no-hardware pytest suite once
+(earlier results are never reused), builds once from the same committed HEAD,
+installs the final wheel and sdist in separate clean environments, and
+verifies packaged CLI/Help, simulation, Launcher, Worker, and Desktop Host
+behavior plus all four artifact hashes. It needs Windows x64, PowerShell 7,
+and the project `.venv` matching `uv.lock`, but no GitHub account, token, or
+connection. Only a successful acceptance on `main` through the manual
+**Build Windows** Action (`release-acceptance`) may optionally create a Draft
+Release; publishing remains manual. Details: [Testing
+Guidelines](docs/testing-guidelines.md) and the [Contributing
+Guide](docs/CONTRIBUTING.md).
 
 ## Test
 
@@ -328,6 +281,9 @@ user-supplied VISA resource.
 - [WebUI Change Rules](docs/webui/web-ui-change-rules.md)
 - [WebUI Localization Contract](docs/webui/localization-contract.md)
 - [Help Maintenance](docs/help/README.md)
+- [Adding a Model](docs/core/adding-a-model.md)
+- [Testing Guidelines](docs/testing-guidelines.md)
+- [Agent Instructions](AGENTS.md)
 
 ## Contributing
 

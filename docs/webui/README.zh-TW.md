@@ -14,6 +14,12 @@ Import Package：`scopes_tool_webui`
 維護者變更命令公開範圍、瀏覽器狀態、能力呈現或結果行為前，應先讀
 [WebUI Change Rules](web-ui-change-rules.md)。
 
+章節導覽：[安裝](#installation) · [啟動 WebUI](#start-the-webui) ·
+[裝置與 Resource](#device-and-resource) · [Basic Controls 與命令](#basic-controls-and-commands) ·
+[Live Data](#live-data) · [工作、結果與產物](#jobs-results-and-artifacts) ·
+[HTTP API](#http-api) · [Core 涵蓋邊界](#core-coverage-boundary) ·
+[語言、Help 與目前限制](#language-help-and-current-limitations)
+
 <a id="installation"></a>
 
 ## 安裝
@@ -103,7 +109,8 @@ Basic Controls 提供 Acquisition（Run、Stop、Single）、Trigger（Force Tri
 Workbench 相同的工作。
 
 - 它也擁有唯一 **PC output folder** 設定；空白使用 `data`。
-- **Select Folder** 開 Windows 選擇器，取消不改值；**Open Folder** 必要時建立有效資料夾， 透過 Windows Shell 開啟，是檢視主機輸出的主要入口。
+- **Select Folder** 開 Windows 選擇器，取消不改值；**Open Folder** 必要時建立有效資料夾，透過 Windows Shell 開啟，是檢視主機輸出的主要入口。
+- **Select Folder** 與 **Open Folder** 僅限 Windows：非 Windows 主機不可用（API 回傳 `503`），資料夾路徑須手動輸入。
   此值僅為瀏覽器 Session 狀態， 每次提交工作時擷取其值。
 
 此設定適用 `screenshot`、`capture`、`serial-lister-export`、`segmented-capture`、
@@ -124,68 +131,32 @@ Autoscale 是明確改變狀態的 Live/Simulate 命令。
 - 它可改 Channel Display/Scale、Timebase/Delay、Trigger Level， 可能關閉 Cursor、Measurement、Math、Reference
   Waveform。 WebUI 不新增回讀、Rollback 或瀏覽器 SCPI 行為。
 
-Command Workbench 提供：
+Command Workbench 提供以下分類：
 
-- System Information：System 分類的唯讀呈現，Read 執行隱藏 `system-information-snapshot`；
-  `identify` Backend 仍負責 Live Resource/Model 偵測與能力限制。
-- Acquisition：Acquisition Control 組合 `run`、`single`、`single-wait`、`stop-acquisition`、
-  `force-trigger`，使用既有命令／驗證；Acquisition Settings 使用 `acquisition` Query/Apply，
-  `autoscale` 保持獨立。
-- Timebase：`timebase-scale`、Time Offset（`timebase-position`，成功讀取後依目前 time/div
-  提供 Div 快填）、`timebase-reference`。
-- Channel：Vertical Scale / Range（`channel-scale-range`）組合 `channel-scale` 與
-  `channel-range`；底層命令仍供 CLI/Worker。Vertical Offset（`channel-offset`）成功讀取後
-  依所選通道 Scale 提供 Div 快填；另有 `channel-display`、`channel-summary`、`channel-label`、
-  `channel-coupling`、`channel-probe`、`channel-bandwidth-limit`、`channel-impedance`、
-  `channel-invert`、`channel-units`、`channel-vernier`、`channel-probe-skew`。
-- Display：`display-label`、`display-clear`、`display-persistence`、`display-intensity`。
-- Measurement：
-  - Single Measurement 組合 `measure` 與持續性的 `measure-window`， 使用標準 `channel` 與量測 Item；`phase`/`delay` 另需 `reference_channel`。
-  - Multiple Measurements 依型號投影通道及選用通道對，Dry-run 用既有 Core Planner。
-  - Front Panel Measurements 組合 `measure-install`、`measure-results`、`measure-show`、 `measure-clear`，每次安裝一個量測並管理顯示／Marker；亦可明確 `measure-menu` 開啟儀器 Measurement 頁。
-  - 支援批次結果查詢時，安裝成功後更新結果；不支援查詢仍可安裝。
-  - 支援的 3000X/4000X 同工作區有 Advanced Measurement Statistics，Results Mode 固定 All： 獨立儀器統計顯示、Infinite 或 2..2000 最大次數、Relative Standard Deviation、Reset、 明確 Read Statistics 與儀器累積統計表。
-  - 讀取為唯讀，成功回讀後才可 Apply，不自動輪詢， 不在瀏覽器計算。
-  - 2000X 不提供此區。
-  - 2000X/3000X Marker 永遠開啟，4000X 可顯示／隱藏。
-  - `measure-source` Backend Helper 仍供既有 API，不在一般 Workbench 顯示。
-- Capture：`screenshot`、`capture`。
-- Reference：以 `reference-save`、`reference-clear`、`reference-query` 組成 Reference
-  Waveform；獨立 `reference-display` 控制槽位 1、2；另有 `reference-label` 與共用
-  `display-label` 的 Reference Labels 工作區。
-- Save / Export：Save Image（`save-image`）、Save Waveform（`save-waveform`）、Save Setup
-  （`setup-save`）三個獨立可見命令共用專用 `editor: save-export`。
-  低階設定隱藏，由編輯器讀取／套用；`setup-recall` 不在 Command Browser 或 Save Setup UI。
-- System：Diagnostics 組合 `doctor`（不改設定、先查既存錯誤，無錯才 Snapshot，最後仍查錯）
-  與完整 `smoke`；另有 `check-error`、`system-status-byte`、`system-operation-status`、
-  `system-clear-status`、`system-opc`、`system-standard-event`、`system-options`。
-- DVM：`dvm-enable`、`dvm-source`、`dvm-mode`、`dvm-auto-range`、`dvm-query`；
-  `dvm-current` 仍供 Backend 呼叫，但在 Command Browser 隱藏。
-- FFT / MATH：依能力提供 `fft`，支援型號有基本控制，4000X 有進階控制；另有
-  `math-display`、`math-vertical`、`math-operator`、`math-transform`、`math-filter`、
-  `math-visualization`、`math-composite-source`、`math-clear`。
-- Trigger：專用編輯器涵蓋既有 Edge、External、Glitch/Pulse-width、Runt、Transition、Delay、
-  Setup/Hold、Edge-burst、TV、Pattern/OR、Sweep、Reject、Coupling、Holdoff。
-- Search：獨立 State/Mode/Count、依能力提供 Event Navigation，以及可選 Bus 的 UART/I2C/SPI/CAN
-  Serial Search。
-- Serial：以既有隱藏 Serial 基礎命令提供三個工作區：Decode（Bus、目前／待套用協定、Display、
-  UART/I2C/SPI/CAN 設定以單一有序 Apply）、Trigger（目前 Decode 協定、條件 Apply 與 Mode
-  再檢查）、Lister（Decoded-bus Display、Reference、主機匯出）。
-- Segmented Memory：透過 `segmented-memory` 提供明確 Read、Enter、Exit、Segment 選擇與
-  目前 Time Tag；持有目標 Segment Count，Enter/Apply 用它設定 Segmented Mode。
-- Segmented Capture：以 `segmented-capture` 提供 Channel、Points、Format、Start Capture。
-  無可編輯 Segment Count；Live/Simulate 開始時先讀 Memory 的設定 Count 並傳相同值。
-  此前置讀取只供執行，不覆蓋 Memory 工作區結果／Cache；Dry-run 因無儀器狀態保留規劃用 Count。
-- Cursor：明確 `cursor-query`、手動 `cursor-set`、`cursor-off` 與目前狀態回讀。
-- Annotation：`annotation-query`、文字／顏色／背景 `annotation-set`、`annotation-on`、
-  `annotation-off`、`annotation-clear` 與回讀；Slot/Position 依 Core 投影。
-- WGEN：彙總 `wgen-query` 與獨立 Output/Function/Frequency/Amplitude/Offset/Load；
-  設定不會自動開啟輸出。
-- DEMO：彙總 `demo-query` 與獨立 Output/Function/Phase，Function 來自 `demo_functions`；
-  設定不會自動開啟輸出。
-- Workflow：`capture-batch`、`capture-until`、`capture-monitor`、`measure-log`、
-  `measure-until`、`triggered-measure-loop`、`triggered-capture-series`，
-  以及 Automation 的 Generic Sequence v1。
+| 分類 | 命令與工作區 |
+| --- | --- |
+| System Information | System 分類的唯讀呈現，Read 執行隱藏 `system-information-snapshot`；`identify` Backend 仍負責 Live Resource/Model 偵測與能力限制。 |
+| Acquisition | Acquisition Control 組合 `run`、`single`、`single-wait`、`stop-acquisition`、`force-trigger`，使用既有命令／驗證；Acquisition Settings 使用 `acquisition` Query/Apply，`autoscale` 保持獨立。 |
+| Timebase | `timebase-scale`、Time Offset（`timebase-position`，成功讀取後依目前 time/div 提供 Div 快填）、`timebase-reference`。 |
+| Channel | Vertical Scale / Range（`channel-scale-range`）組合 `channel-scale` 與 `channel-range`；底層命令仍供 CLI/Worker。Vertical Offset（`channel-offset`）成功讀取後依所選通道 Scale 提供 Div 快填；另有 `channel-display`、`channel-summary`、`channel-label`、`channel-coupling`、`channel-probe`、`channel-bandwidth-limit`、`channel-impedance`、`channel-invert`、`channel-units`、`channel-vernier`、`channel-probe-skew`。 |
+| Display | `display-label`、`display-clear`、`display-persistence`、`display-intensity`、`display-vectors`。`display-vectors`（波形連線：在相鄰擷取點之間畫線）不在 Command Browser 顯示，仍供 API/Backend 於 Live/Simulate 呼叫；只支援 Query 與啟用（不可停用），TBS2074 不支援。 |
+| Measurement | Single Measurement 組合 `measure` 與持續性的 `measure-window`，使用標準 `channel` 與量測 Item；`phase`/`delay` 另需 `reference_channel`。<br>Multiple Measurements 依型號投影通道及選用通道對，Dry-run 用既有 Core Planner。<br>Front Panel Measurements 組合 `measure-install`、`measure-results`、`measure-show`、`measure-clear`，每次安裝一個量測並管理顯示／Marker；亦可明確 `measure-menu` 開啟儀器 Measurement 頁。支援批次結果查詢時，安裝成功後更新結果；不支援查詢仍可安裝。<br>支援的 3000X/4000X 同工作區有 Advanced Measurement Statistics，Results Mode 固定 All：獨立儀器統計顯示、Infinite 或 2..2000 最大次數、Relative Standard Deviation、Reset、明確 Read Statistics 與儀器累積統計表；讀取為唯讀，成功回讀後才可 Apply，不自動輪詢，不在瀏覽器計算。2000X 不提供此區。<br>2000X/3000X Marker 永遠開啟，4000X 可顯示／隱藏。<br>`measure-source` Backend Helper 仍供既有 API，不在一般 Command Workbench 顯示。 |
+| Capture | `screenshot`、`capture`。 |
+| Reference | 以 `reference-save`、`reference-clear`、`reference-query` 組成 Reference Waveform；獨立 `reference-display` 控制槽位 1、2；另有 `reference-label` 與共用 `display-label` 的 Reference Labels 工作區。 |
+| Save / Export | Save Image（`save-image`）、Save Waveform（`save-waveform`）、Save Setup（`setup-save`）三個獨立可見命令共用專用 `editor: save-export`。低階設定隱藏，由編輯器讀取／套用；`setup-recall` 不在 Command Browser 或 Save Setup UI。 |
+| System | Diagnostics 組合 `doctor`（不改設定、先查既存錯誤，無錯才 Snapshot，最後仍查錯）與完整 `smoke`；另有 `check-error`、`system-status-byte`、`system-operation-status`、`system-clear-status`、`system-opc`、`system-standard-event`、`system-options`。 |
+| DVM | `dvm-enable`、`dvm-source`、`dvm-mode`、`dvm-auto-range`、`dvm-query`；`dvm-current` 仍供 Backend 呼叫，但在 Command Browser 隱藏。 |
+| FFT / MATH | 依能力提供 `fft`，支援型號有基本控制，4000X 有進階控制；另有 `math-display`、`math-vertical`、`math-operator`、`math-transform`、`math-filter`、`math-visualization`、`math-composite-source`、`math-clear`。 |
+| Trigger | 專用編輯器涵蓋既有 Edge、External、Glitch/Pulse-width、Runt、Transition、Delay、Setup/Hold、Edge-burst、TV、Pattern/OR、Sweep、Reject、Coupling、Holdoff。 |
+| Search | 獨立 State/Mode/Count、依能力提供 Event Navigation，以及可選 Bus 的 UART/I2C/SPI/CAN Serial Search。 |
+| Serial | 以既有隱藏 Serial 基礎命令提供三個工作區：Decode（Bus、目前／待套用協定、Display、UART/I2C/SPI/CAN 設定以單一有序 Apply）、Trigger（目前 Decode 協定、條件 Apply 與 Mode 再檢查）、Lister（Decoded-bus Display、Reference、主機匯出）。 |
+| Segmented Memory | 透過 `segmented-memory` 提供明確 Read、Enter、Exit、Segment 選擇與目前 Time Tag；持有目標 Segment Count，Enter/Apply 用它設定 Segmented Mode。 |
+| Segmented Capture | 以 `segmented-capture` 提供 Channel、Points、Format、Start Capture。無可編輯 Segment Count；Live/Simulate 開始時先讀 Memory 的設定 Count 並傳相同值。此前置讀取只供執行，不覆蓋 Memory 工作區結果／Cache；Dry-run 因無儀器狀態保留規劃用 Count。 |
+| Cursor | 明確 `cursor-query`、手動 `cursor-set`、`cursor-off` 與目前狀態回讀。 |
+| Annotation | `annotation-query`、文字／顏色／背景 `annotation-set`、`annotation-on`、`annotation-off`、`annotation-clear` 與回讀；Slot/Position 依 Core 投影。 |
+| WGEN | 彙總 `wgen-query` 與獨立 Output/Function/Frequency/Amplitude/Offset/Load；設定不會自動開啟輸出。 |
+| DEMO | 彙總 `demo-query` 與獨立 Output/Function/Phase，Function 來自 `demo_functions`；設定不會自動開啟輸出。 |
+| Workflow | `capture-batch`、`capture-until`、`capture-monitor`、`measure-log`、`measure-until`、`triggered-measure-loop`、`triggered-capture-series`，以及 Automation 的 Generic Sequence v1。 |
 
 Resource Scan 使用內部 `list-resources`；工作保留於 Result History，但不在 Workbench。
 只在 Live 使用實際 VISA，Simulate 回傳規劃型號虛擬 Resource，Dry-run 拒絕。
@@ -363,7 +334,10 @@ UI 只提供 Save；Backend `setup-recall` 仍存在但在 Browser 隱藏，不�
 選命令與呈現導覽為被動。Read Current Settings 讀目前值，Apply 送既有 Set，
 其 Core 回讀更新編輯器。未儲存編輯不被後續回讀覆蓋；資訊／診斷保留明確 Read/Run。
 
-命令可用性與欄位限制投影自 Core。Live 使用偵測實體型號，Simulate/Dry-run 使用規劃型號。工作區顯示同命令與情境的最新成功結果；History/Raw Detail 保留完整工作診斷。成功的 System/Workflow 結果依操作語義摘要，完整結構與 Raw 仍保留於 Detail。
+命令可用性與欄位限制投影自 Core。Live 使用偵測實體型號，Simulate/Dry-run 使用規劃型號。
+
+工作區顯示同命令與情境的最新成功結果；History/Raw Detail 保留完整工作診斷。
+成功的 System/Workflow 結果依操作語義摘要，完整結構與 Raw 仍保留於 Detail。
 
 Timebase Scale、Position、Reference 採相同讀取、編輯、Apply、驗證模式。
 Reference 接受 Left、Center、Right。Core 尚無公開 Timebase Mode 控制，WebUI 不自行新增。
@@ -375,8 +349,7 @@ Display Persistence 使用明確 Minimum、Infinite、Timed，不要求特殊字
 - Math Transform/Filter/Visualization 同為 Metadata 表單，Operation/Source 來自 Core 常數／能力。 2000X/3000X Trend 使用
   Source/Measurement，4000X Trend 選既有量測槽。 Cascade Math Source 仍遵守較小 Function 編號規則。
 
-Dry-run 僅限已有 Core Planner 的命令，包括 Acquisition **Query**、Measurement、Sweep、 Waveform Capture、Generic
-Sequence。
+Dry-run 僅限已有 Core Planner 的 11 個命令：`acquisition`、`measure`、`measure-sweep`、`capture`、`segmented-capture`、`capture-until`、`capture-monitor`、`measure-until`、`triggered-measure-loop`、`triggered-capture-series`、`sequence`。Acquisition Dry-run 只限 **Query**。
 
 - WebUI Resource Discovery 不可用於 Dry-run。 Acquisition `set` 在排隊前拒絕；無 Planner 的額外儀器命令不宣告 Dry-run。
 - Dry-run 不開儀器 Backend，Simulate 用確定性 Core 模擬器，Live 經 Core 開明確 Resource。
@@ -409,7 +382,9 @@ Live State 以瀏覽器本地時間顯示最近成功完成時間；更新失敗
 
 ## 工作、結果與產物
 
-提交回傳 Job ID，瀏覽器透過 `/api/jobs/{job_id}/events` 的 Server-Sent Events（SSE）接收工作快照； 既有 REST API 仍負責提交、查詢及取消工作。
+提交回傳 Job ID，瀏覽器透過 `/api/jobs/{job_id}/events` 的 Server-Sent Events（SSE）接收工作快照。
+
+既有 REST API 仍負責提交、查詢及取消工作。
 
 - 狀態為 `queued`、`running`、`completed`、`failed`、`cancelled`， 呈現結構化 Core 結果、錯誤及診斷。 Workflow Result
   使用精簡專屬摘要；量測流程可顯示最後量測， 擷取流程只顯示完成／保留計數。 獨立 Capture 只顯示通道、實際／要求點數、Format、輸出檔案數。
@@ -455,6 +430,48 @@ Lister Export 用明確檔名；多檔 Workflow 保留命令專屬時戳子目�
 
 有限流程執行時，中央 Result History 顯示已完成工作與經過時間；有固定總量時另顯示完成／總計。
 `capture-monitor` 流程自有波形／Metric 呈現，Generic Sequence 自有 Step Progress，與一般流程進度分開。
+
+<a id="http-api"></a>
+
+## HTTP API
+
+本地 Server 提供以下 HTTP 路由，作為瀏覽器 UI 與本地 API 用戶端的 Localhost
+Adapter 契約；命令語義、能力限制與驗證仍由 Core 與 WebUI Backend 負責。
+
+| 方法與路徑 | 用途 |
+| --- | --- |
+| `GET /` | 瀏覽器 UI 入口頁（HTML）。 |
+| `GET /api/health` | 存活與身分：回傳 `status`、`package`、`version`。 |
+| `GET /api/commands` | 命令目錄 Metadata。`include_hidden=true` 另回傳 Command Browser 隱藏命令（例如 `display-vectors`、`list-resources`）；預設 `false`。 |
+| `GET /api/models` | 已註冊規劃型號目錄。 |
+| `GET /api/supported-devices` | 各 Backend 的 Product-open 連線。Query `backend` 為 `system_visa`（預設）或 `@py`；其他值回傳 `400`。 |
+| `POST /api/sequence/validate` | 驗證並正規化 Sequence 文件物件；回傳 `ok` 與正規化 `document`，驗證失敗回傳 `400`。 |
+| `POST /api/sequence/validate-text` | 以嚴格 Core Parser 驗證 `{"text": "..."}` 的 Sequence JSON 文字；回傳 `ok` 與 `document`，`text` 非字串或解析／驗證失敗回傳 `400`。 |
+| `POST /api/pc-output/select-folder` | 開啟 Windows 資料夾選擇器；回傳 `selected` 與 `folder_path`（取消時 `selected: false`）。選擇器不可用（包括非 Windows 主機）回傳 `503`。 |
+| `POST /api/pc-output/open-folder` | 必要時建立有效資料夾並透過 Windows Shell 開啟。Body `pc_output_dir` 預設 `data`（空白亦為 `data`）；非字串回傳 `400`，Shell 開啟不可用（包括非 Windows）回傳 `503`。 |
+| `POST /api/jobs` | 提交命令工作（Payload 見下）；成功回傳 `202` 與 `ok`、`job_id`、`status`。 |
+| `GET /api/jobs/{job_id}` | 工作狀態／結果快照。Query `after_sequence`（預設 `0`）只回傳該 Sequence 之後的 Monitor 更新；`release_monitor`（預設 `true`）控制此消耗式讀取是否釋放保留的 Monitor 更新，復原查詢請用 `release_monitor=false` 做非消耗式讀取。未知工作回傳 `404`。 |
+| `POST /api/jobs/{job_id}/cancel` | 要求取消。未知工作回傳 `404`；目前狀態不接受取消回傳 `409`。 |
+| `GET /api/jobs/{job_id}/events` | 工作快照的 Server-Sent Events 串流。支援 `after_sequence` 與 `Last-Event-ID` Header 重播；未知工作回傳 `404`，並行訂閱超額回傳 `503`（先做狀態復原查詢再重試）。 |
+| `GET /api/jobs/{job_id}/artifacts/{name}` | 下載該工作精確註冊的一個產物檔案；未知工作或產物回傳 `404`。 |
+| `GET /static/...` | 以 `Cache-Control: no-store` 提供靜態資產，包括 `/static/help/` 的離線 Help 頁（`webui.html`、`webui.zh-TW.html` 與支援型號頁）。 |
+
+`POST /api/jobs` 接受 JSON 物件 Payload：
+
+| 欄位 | 意義 |
+| --- | --- |
+| `command` | 必填，目錄中的命令 ID；不支援的命令回傳 `400`。 |
+| `mode` | `live`、`simulate` 或 `dry-run`；預設 `live`。命令不提供的模式回傳 `400`。 |
+| `parameters` | 命令參數物件；預設 `{}`。未知參數與無效值回傳 `400`。 |
+| `resource` | 明確 VISA Resource。除 `list-resources` 外，Live 執行必填；提供時須為非空字串。 |
+| `model_id` | Simulate/Dry-run 的已註冊規劃型號；預設 `keysight-dsox4024a`。Live 忽略此欄位，以偵測到的 `*IDN?` 型號為準。 |
+| `pc_output_dir` | 主機輸出根目錄；預設 `data`。須為非空字串，除非該命令提供 `save_results` 且設為 `false`。 |
+| `visa_library` | `system_visa`、`@py`，或空白／省略使用預設。只有 Live 模式的 `@py` 選擇 PyVISA-py；其他接受值使用 System VISA。其他值回傳 `400`。 |
+
+這些路由使用的狀態碼：`202` 工作已接受；`400` 請求、Payload 或業務驗證無效；
+`422` 請求參數型別或形狀在業務驗證前被框架驗證拒絕；
+`404` 未知工作或產物；`409` 目前狀態不接受取消；`503` 本地設施不可用
+（資料夾選擇器／Shell 開啟、工作管理員關閉中，或 SSE 訂閱超額）。
 
 <a id="core-coverage-boundary"></a>
 

@@ -38,7 +38,7 @@ Appearance remains a separate preference.
 
 ## Runtime and Catalogs
 
-The existing native JavaScript modules under the WebUI static directory are:
+The locale-related modules under the WebUI static directory are:
 
 - [locale_en.js](../../src/scopes_tool_webui/static/locale_en.js) exports `en`.
 - [locale_zh_tw.js](../../src/scopes_tool_webui/static/locale_zh_tw.js) exports `zhTW`.
@@ -65,6 +65,18 @@ the current locale as event detail.
 ## Translation Keys and Presentation
 
 Use semantic, namespaced keys consistent with the existing catalogs.
+
+Existing key forms are mixed and are not retroactively renamed: namespaces and
+segments variously use camelCase (for example `device.visaBackend`,
+`pcOutput.label`), snake_case (for example `supported_devices.pending`,
+`live_data.simulationHeading`), and kebab-case (for example
+`command.display-vectors`, `save-export.editor.title`), sometimes within one
+key. Do not rename an existing key only to normalize its form. A new key
+belongs to the namespace of the UI surface it serves: reuse that surface's
+existing namespace (for example `device.*` for device controls, `help.*` for
+field help, `results.*` for result presentation) and match the segment style
+already used in that namespace where practical.
+
 Add or update English and Traditional Chinese entries together; the key
 sets must remain equal. English fallback is a resilience mechanism, not
 permission to omit a maintained translation. Use the existing
