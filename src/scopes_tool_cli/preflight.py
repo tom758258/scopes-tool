@@ -236,6 +236,8 @@ def _validate_pre_open_args(args: argparse.Namespace) -> None:
             validate_segmented_count(
                 args.segments, capabilities_for_model_id(args.model)
             )
+    if getattr(args, "command", None) == "capture" and args.csv_path == "":
+        raise ParameterValidationError("--csv requires a non-empty output path")
     if getattr(args, "command", None) == "segmented-capture":
         request = _segmented_capture_request(args)
         validate_segmented_capture_request(request)
