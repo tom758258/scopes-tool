@@ -269,6 +269,12 @@ def _validate_startup_arguments(command: str, arguments: dict[str, Any]) -> None
             f"{command}: Worker requests cannot override startup settings: "
             + ", ".join(sorted(forbidden))
         )
+    if "mode" in options:
+        if any(key.startswith("mode=") for key in arguments):
+            raise OscilloscopeError(f"{command} must use the mode argument key")
+        mode = arguments.get("mode")
+        if not isinstance(mode, str) or not mode.strip():
+            raise OscilloscopeError(f"{command} argument mode must be a non-empty string")
 
 
 def validate_command_request(body: Any) -> tuple[str, dict[str, Any], str | None]:

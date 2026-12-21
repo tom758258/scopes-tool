@@ -18,6 +18,7 @@ class HelpPage(HTMLParser):
         self.lang = None
         self.ids = set()
         self.links = []
+        self.images = []
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
@@ -28,6 +29,8 @@ class HelpPage(HTMLParser):
             self.ids.add(attrs["id"])
         if tag in ("a", "link") and "href" in attrs:
             self.links.append(attrs["href"])
+        if tag == "img":
+            self.images.append(attrs.get("src"))
 
 
 def test_generated_help_languages_links_and_runtime_sync(tmp_path):
@@ -41,6 +44,7 @@ def test_generated_help_languages_links_and_runtime_sync(tmp_path):
     for name, page in pages.items():
         assert page.lang == ("zh-TW" if ".zh-TW." in name else "en")
         assert "help-content" in page.ids
+        assert not page.images
         rendered = (tmp_path / name).read_text(encoding="utf-8")
         assert not re.search(r"<code>(?:\.\./|docs/)[^<]*\.md</code>", rendered)
         for href in page.links:
@@ -80,14 +84,8 @@ def test_help_preserves_link_title_fragment_and_attribute_order():
     )
 
 
-@pytest.mark.parametrize("source", [
-    '# Help\n\n<div class="unapproved"></div>',
-    '# Help\n\n<a id="unclosed">',
-    '# Help\n\n<a id="has-content">Text</a>',
-    '# Help\n\n[Reference](../missing.md "Title")',
-    '# Help\n\n[Reference](file:///manual.html)',
-])
-def test_help_validates_all_sources_before_writing(tmp_path, source):
+@pytest.fixture
+def sample_help(tmp_path):
     generate = runpy.run_path(str(ROOT / "scripts/generate_help.py"))["generate"]
     globals_ = generate.__globals__
     globals_.update(REPO_ROOT=tmp_path, SOURCES=(
@@ -99,8 +97,32 @@ def test_help_validates_all_sources_before_writing(tmp_path, source):
     )
     (tmp_path / "docs/help/help.css").touch()
     (tmp_path / "first.md").write_text("# First", encoding="utf-8")
-    (tmp_path / "last.md").write_text(source, encoding="utf-8")
-    output = tmp_path / "output"
+    return generate, tmp_path / "last.md", tmp_path / "output"
+
+
+@pytest.mark.parametrize("body", [
+    '<div class="unapproved"></div>',
+    '<a id="unclosed">',
+    '<a id="has-content">Text</a>',
+    '[Reference](../missing.md "Title")',
+    '[Reference](file:///manual.html)',
+    '![Picture](file:///x.png)',
+    '![Picture](../missing.png)',
+    '![Picture](https://example.invalid/a.png)',
+])
+def test_help_validates_all_sources_before_writing(sample_help, body):
+    generate, source, output = sample_help
+    source.write_text(f"# Help\n\n{body}", encoding="utf-8")
     with pytest.raises(ValueError):
         generate(output)
     assert not output.exists()
+
+
+def test_help_preserves_markdown_character_entities(sample_help):
+    generate, source, output = sample_help
+    content = "A &amp; B &copy; &#169; &#xA9;"
+    source.write_text(f"# Help\n\n{content}", encoding="utf-8")
+
+    generate(output)
+
+    assert content in (output / "last.html").read_text(encoding="utf-8")

@@ -28,6 +28,7 @@ SOURCES = (
 _ANCHOR_START = r'<a id="[\w.-]+">'
 _ANCHOR_HTML = re.compile(rf'{_ANCHOR_START}|</a>|<div id="[\w.-]+">\s*</div>')
 _EMPTY_INLINE_ANCHOR = re.compile(rf'{_ANCHOR_START}\s*</a>')
+_HTML_ENTITY = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);")
 _TEMPLATE_TOKEN = re.compile(r"\{\{([^{}]*)\}\}")
 
 
@@ -50,7 +51,8 @@ def _render_markdown(text: str, source: Path) -> str:
     renderer.preprocessors.register(fenced_code, "help_fenced_code_boundary", 21)
     content = renderer.convert(text)
     raw_tags = [raw.strip() for raw in renderer.htmlStash.rawHtmlBlocks[fenced_code.count:]]
-    if any(not _ANCHOR_HTML.fullmatch(tag) for tag in raw_tags):
+    # Markdown also stashes entity references, which are text.
+    if any(not (_ANCHOR_HTML.fullmatch(tag) or _HTML_ENTITY.fullmatch(tag)) for tag in raw_tags):
         raise ValueError(f"Raw HTML is not allowed in Offline Help: {source}")
     # Markdown stores inline opening and closing tags as separate entries.
     empty_anchors = len(_EMPTY_INLINE_ANCHOR.findall(content))
@@ -72,6 +74,8 @@ class _HelpLinks(HTMLParser):
         self.close()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "img":
+            raise ValueError(f"Offline Help has no bundled image assets: {self.source}")
         if tag != "a":
             return
         hrefs = [value for name, value in attrs if name == "href"]

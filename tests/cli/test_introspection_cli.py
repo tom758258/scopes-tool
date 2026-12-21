@@ -2,7 +2,10 @@
 
 import json
 from importlib import metadata
+import os
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -172,6 +175,23 @@ def test_capabilities_text_mode_unknown_model_fails_closed_to_stderr(capsys):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "error:" in captured.err
+
+
+@pytest.mark.parametrize("arguments", [["--model", "bogus-model"], ["--bogus"]])
+@pytest.mark.parametrize("close_stdout", [False, True])
+def test_capabilities_text_error_retains_exit_code_with_closed_stderr(arguments, close_stdout):
+    read_end, write_end = os.pipe()
+    os.close(read_end)
+    with os.fdopen(write_end, "wb") as disconnected:
+        result = subprocess.run(
+            [sys.executable, "-m", "scopes_tool_cli", "capabilities", *arguments],
+            stdout=disconnected if close_stdout else subprocess.PIPE,
+            stderr=disconnected,
+            timeout=10,
+        )
+    assert result.returncode == 2
+    if not close_stdout:
+        assert result.stdout == b""
 
 
 @pytest.mark.parametrize("command", [["manifest"], ["capabilities"]])

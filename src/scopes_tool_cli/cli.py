@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 import io
 import json
@@ -59,7 +59,7 @@ from scopes_tool_cli._dry_run_serial_search import _plan_serial_search
 from scopes_tool_cli._dry_run_trigger import _plan_trigger
 from scopes_tool_cli._dry_run_workflows import _plan_workflows
 from scopes_tool_cli._stdout import (
-    CliStdout, StdoutBrokenPipe, report_broken_stdout, silence_failed_stream,
+    CliStderr, CliStdout, StdoutBrokenPipe, report_broken_stdout, silence_failed_stream,
 )
 from scopes_tool_cli.commands import (
     introspection,
@@ -73,13 +73,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run the `scopes-tool` command line interface."""
 
     output = CliStdout(sys.stdout)
+    diagnostics = CliStderr(sys.stderr)
     try:
-        with redirect_stdout(output):
+        with redirect_stdout(output), redirect_stderr(diagnostics):
             try:
                 code = _main(argv)
             except SystemExit:
                 output.flush()
                 raise
+            finally:
+                diagnostics.flush()
             output.flush()
             return code
     except StdoutBrokenPipe:

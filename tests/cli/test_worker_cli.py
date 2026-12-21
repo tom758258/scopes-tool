@@ -4095,22 +4095,25 @@ def test_worker_backend_selection_execution(monkeypatch, visa_library, command, 
         assert backend.closed
 
 
-@pytest.mark.parametrize("field", [
-    "visa_library", "visa-library", "visa_lib", "visa-library=@py",
-    "model", "resource", "simulate", "live", "dry_run",
+@pytest.mark.parametrize("field, value", [
+    ("visa_library", "system_visa"), ("visa-library", "system_visa"),
+    ("visa_lib", "system_visa"), ("visa-library=@py", "system_visa"),
+    ("model", "keysight-dsox4024a"), ("resource", "USB0::FAKE::INSTR"),
+    ("simulate", True), ("live", True), ("dry_run", True),
+    ("mode", False), ("mode", None), ("mode", []), ("mode=live", False),
 ])
 @pytest.mark.parametrize("command, arguments", [
     ("run", {}),
     ("serial-trigger-uart-set", {"bus": 1, "type": "rx-start"}),
 ])
-def test_worker_http_rejects_startup_override_before_enqueue(monkeypatch, field, command, arguments):
+def test_worker_http_rejects_startup_override_before_enqueue(monkeypatch, field, value, command, arguments):
     monkeypatch.setattr(cli_runtime.Oscilloscope, "open",
                         lambda *a, **kw: pytest.fail("unexpected instrument open"))
     runtime = _live_runtime()
     runtime.visa_library = "@py"
     body = json.dumps({
         "schema_version": 3, "command": command,
-        "arguments": {**arguments, field: "system_visa"},
+        "arguments": {**arguments, field: value},
     }).encode()
     request = (b"POST /command HTTP/1.0\r\nContent-Type: application/json\r\n"
                + f"Content-Length: {len(body)}\r\n\r\n".encode() + body)

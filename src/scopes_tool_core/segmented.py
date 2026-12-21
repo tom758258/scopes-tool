@@ -36,14 +36,21 @@ def segmented_index_query() -> str:
     return ":ACQuire:SEGMented:INDex?"
 
 
-def segmented_index_command(index: int) -> str:
-    """Build a validated selected-segment index command."""
-
+def validate_segmented_index(index: int, *, maximum: int | None = None) -> int:
+    """Validate a one-based index against the segment capacity when known."""
     if isinstance(index, bool) or not isinstance(index, int) or index < 1:
         raise ParameterValidationError(
             "segmented-memory index must be an integer of at least 1."
         )
-    return f":ACQuire:SEGMented:INDex {index}"
+    if maximum is not None and index > maximum:
+        raise ParameterValidationError(f"segmented-memory index must be at most {maximum}.")
+    return index
+
+
+def segmented_index_command(index: int, *, maximum: int | None = None) -> str:
+    """Build a validated selected-segment index command."""
+
+    return f":ACQuire:SEGMented:INDex {validate_segmented_index(index, maximum=maximum)}"
 
 
 def segmented_time_tag_query() -> str:
@@ -300,7 +307,10 @@ class SegmentedMemoryController:
         """Select one acquired segment for subsequent waveform queries."""
 
         ensure_segmented_memory_supported(self.capabilities)
-        self.scpi.write(segmented_index_command(index))
+        assert self.capabilities is not None
+        self.scpi.write(segmented_index_command(
+            index, maximum=self.capabilities.segmented_max_segments,
+        ))
 
     def query_time_tag(self) -> float:
         """Query and parse the selected segment time tag in seconds."""

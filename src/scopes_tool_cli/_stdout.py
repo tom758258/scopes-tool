@@ -1,4 +1,4 @@
-"""Keep CLI stdout failures separate from command and artifact errors."""
+"""Keep CLI output failures separate from command and artifact errors."""
 
 import os
 import sys
@@ -24,6 +24,36 @@ class CliStdout:
             self.stream.flush()
         except BrokenPipeError as exc:
             raise StdoutBrokenPipe(str(exc)) from exc
+
+    def __getattr__(self, name: str):
+        return getattr(self.stream, name)
+
+
+class CliStderr:
+    """Drop diagnostics after their reader disconnects."""
+
+    def __init__(self, stream: TextIO) -> None:
+        self.stream = stream
+        self.failed = False
+
+    def write(self, text: str) -> int:
+        if not self.failed:
+            try:
+                return self.stream.write(text)
+            except BrokenPipeError:
+                self._disconnect()
+        return len(text)
+
+    def flush(self) -> None:
+        if not self.failed:
+            try:
+                self.stream.flush()
+            except BrokenPipeError:
+                self._disconnect()
+
+    def _disconnect(self) -> None:
+        self.failed = True
+        silence_failed_stream(self.stream)
 
     def __getattr__(self, name: str):
         return getattr(self.stream, name)
