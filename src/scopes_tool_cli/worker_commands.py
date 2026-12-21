@@ -254,7 +254,7 @@ DOMAIN_COMMANDS = _NON_MATH_DOMAIN_COMMANDS | _MATH_DOMAIN_COMMANDS
 STREAM_CONTROL_COMMANDS = frozenset({"measure-stream-start"})
 
 
-def _validate_startup_arguments(arguments: dict[str, Any]) -> None:
+def _validate_startup_arguments(command: str, arguments: dict[str, Any]) -> None:
     options = {key.replace("_", "-").split("=", 1)[0] for key in arguments}
     if any("visa-library".startswith(option) for option in options) or "visa-backend" in options:
         raise OscilloscopeError("Worker requests cannot override the startup VISA backend")
@@ -266,7 +266,8 @@ def _validate_startup_arguments(arguments: dict[str, Any]) -> None:
     }
     if forbidden:
         raise OscilloscopeError(
-            "Worker requests cannot override startup settings: " + ", ".join(sorted(forbidden))
+            f"{command}: Worker requests cannot override startup settings: "
+            + ", ".join(sorted(forbidden))
         )
 
 
@@ -294,7 +295,7 @@ def validate_command_request(body: Any) -> tuple[str, dict[str, Any], str | None
     arguments = body.get("arguments", {})
     if not isinstance(arguments, dict):
         raise OscilloscopeError("arguments must be a JSON object")
-    _validate_startup_arguments(arguments)
+    _validate_startup_arguments(command, arguments)
     arguments = _normalize_optional_persistence_worker_arguments(command, arguments)
     arguments = _normalize_capture_batch_worker_arguments(command, arguments)
     arguments = _normalize_capture_until_worker_arguments(command, arguments)
@@ -348,7 +349,7 @@ def parse_domain_command(
     arguments: dict[str, Any],
     runtime: WorkerRuntime,
 ) -> argparse.Namespace:
-    _validate_startup_arguments(arguments)
+    _validate_startup_arguments(command, arguments)
     arguments = _normalize_optional_persistence_worker_arguments(command, arguments)
     arguments = _normalize_capture_batch_worker_arguments(command, arguments)
     arguments = _normalize_capture_until_worker_arguments(command, arguments)
