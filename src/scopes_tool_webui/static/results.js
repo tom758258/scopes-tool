@@ -284,7 +284,9 @@ function renderHistory(summaryContainer) {
       entry.kind === "job" && isInvalidMeasurementSentinel(entry.job);
     const checkErrorInstrumentError =
       entry.kind === "job" && hasCheckErrorInstrumentErrors(entry.job);
-    const statusValue = entry.kind === "job" ? entry.job.status : "failed";
+    const statusValue = entry.kind === "job"
+      ? (isPlannedJob(entry.job) ? "planned" : entry.job.status)
+      : "failed";
     const status = document.createElement("span");
     status.className = invalidMeasurement
       ? "badge badge-warning"
@@ -293,7 +295,9 @@ function renderHistory(summaryContainer) {
       ? translate("results.status.noValidMeasurement")
       : checkErrorInstrumentError
         ? translate("results.status.instrument_error")
-        : translateJobStatus(statusValue);
+        : statusValue === "planned"
+          ? translate("results.status.planned")
+          : translateJobStatus(statusValue);
     statusLine.append(status);
 
     const summary = document.createElement("span");
@@ -531,7 +535,7 @@ function renderCaptureWorkspaceResult(container, job) {
   ) {
     return false;
   }
-  const fields = [["summary", translate("results.summary.captureCompleted")]];
+  const fields = [["summary", successfulJobSummary(job)]];
   const channels = workflowChannelsSummary(result);
   if (channels) fields.push(["channels", channels]);
   const points = capturePointsSummary(result);
@@ -911,7 +915,12 @@ function mathFamilyInactiveSummary(job, result) {
   });
 }
 
+function isPlannedJob(job) {
+  return job.status === "completed" && job.mode === "dry-run";
+}
+
 function successfulJobSummary(job) {
+  if (isPlannedJob(job)) return translate("results.status.planned");
   const result = jobResultPayload(job);
   if (job.command === "identify") return identifySummary(result);
   if (job.command === "list-resources") return resourceSummary(result);

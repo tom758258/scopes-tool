@@ -64,3 +64,43 @@ def test_help_rejects_unbundled_local_markdown_links():
     rendered = '<a href="../contracts/scopes-cli-jsonl-contract.md">contract</a>'
     with pytest.raises(ValueError, match="Offline Help link is not bundled"):
         generator["rewrite_links"](rendered, ROOT / "docs/core/supported-models.md")
+
+
+def test_help_preserves_link_title_fragment_and_attribute_order():
+    rewrite = runpy.run_path(str(ROOT / "scripts/generate_help.py"))["rewrite_links"]
+    source = ROOT / "docs/cli/USER_GUIDE.md"
+    page = HelpPage(rewrite(
+        '<a title="Models" href="../core/supported-models.md#contents">Models</a>',
+        source,
+    ))
+    assert page.links == ["supported-models.html#contents"]
+    assert 'title="Models"' in rewrite(
+        '<a href="../core/supported-models.md#contents" title="Models">Models</a>',
+        source,
+    )
+
+
+@pytest.mark.parametrize("source", [
+    '# Help\n\n<div class="unapproved"></div>',
+    '# Help\n\n<a id="unclosed">',
+    '# Help\n\n<a id="has-content">Text</a>',
+    '# Help\n\n[Reference](../missing.md "Title")',
+    '# Help\n\n[Reference](file:///manual.html)',
+])
+def test_help_validates_all_sources_before_writing(tmp_path, source):
+    generate = runpy.run_path(str(ROOT / "scripts/generate_help.py"))["generate"]
+    globals_ = generate.__globals__
+    globals_.update(REPO_ROOT=tmp_path, SOURCES=(
+        ("first.md", "first.html", "en"), ("last.md", "last.html", "en"),
+    ))
+    (tmp_path / "docs/help").mkdir(parents=True)
+    (tmp_path / "docs/help/template.html").write_text(
+        '<html lang="{{lang}}"><title>{{title}}</title>{{content}}</html>', encoding="utf-8",
+    )
+    (tmp_path / "docs/help/help.css").touch()
+    (tmp_path / "first.md").write_text("# First", encoding="utf-8")
+    (tmp_path / "last.md").write_text(source, encoding="utf-8")
+    output = tmp_path / "output"
+    with pytest.raises(ValueError):
+        generate(output)
+    assert not output.exists()

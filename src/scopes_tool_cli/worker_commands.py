@@ -254,6 +254,22 @@ DOMAIN_COMMANDS = _NON_MATH_DOMAIN_COMMANDS | _MATH_DOMAIN_COMMANDS
 STREAM_CONTROL_COMMANDS = frozenset({"measure-stream-start"})
 
 
+def _validate_startup_arguments(arguments: dict[str, Any]) -> None:
+    options = {key.replace("_", "-").split("=", 1)[0] for key in arguments}
+    if any("visa-library".startswith(option) for option in options) or "visa-backend" in options:
+        raise OscilloscopeError("Worker requests cannot override the startup VISA backend")
+    if options & {"support-policy-mode", "validation-allow-pending-live-support"}:
+        raise OscilloscopeError("Contributor Validation Mode is not available to Worker requests")
+    forbidden = options & {
+        "model", "model-id", "resource", "simulate", "live", "dry-run",
+        "host", "port", "queue-max", "streaming",
+    }
+    if forbidden:
+        raise OscilloscopeError(
+            "Worker requests cannot override startup settings: " + ", ".join(sorted(forbidden))
+        )
+
+
 def validate_command_request(body: Any) -> tuple[str, dict[str, Any], str | None]:
     if not isinstance(body, dict):
         raise OscilloscopeError("request body must be a JSON object")
@@ -278,6 +294,7 @@ def validate_command_request(body: Any) -> tuple[str, dict[str, Any], str | None
     arguments = body.get("arguments", {})
     if not isinstance(arguments, dict):
         raise OscilloscopeError("arguments must be a JSON object")
+    _validate_startup_arguments(arguments)
     arguments = _normalize_optional_persistence_worker_arguments(command, arguments)
     arguments = _normalize_capture_batch_worker_arguments(command, arguments)
     arguments = _normalize_capture_until_worker_arguments(command, arguments)
@@ -331,22 +348,7 @@ def parse_domain_command(
     arguments: dict[str, Any],
     runtime: WorkerRuntime,
 ) -> argparse.Namespace:
-    # argparse also accepts abbreviated options and --option=value spellings.
-    if any(
-        "visa-library".startswith(key.replace("_", "-").split("=", 1)[0])
-        for key in arguments
-    ):
-        raise OscilloscopeError("Worker requests cannot override the startup VISA backend")
-    forbidden = {
-        "support_policy_mode",
-        "validation_allow_pending_live_support",
-        "validation-allow-pending-live-support",
-    } & set(arguments)
-    if forbidden:
-        raise OscilloscopeError(
-            "Contributor Validation Mode is not available to Worker requests: "
-            + ", ".join(sorted(forbidden))
-        )
+    _validate_startup_arguments(arguments)
     arguments = _normalize_optional_persistence_worker_arguments(command, arguments)
     arguments = _normalize_capture_batch_worker_arguments(command, arguments)
     arguments = _normalize_capture_until_worker_arguments(command, arguments)
@@ -417,7 +419,7 @@ def parse_domain_command(
     else:
         argv += ["--resource", runtime.resource or "", "--model", runtime.model]
     argv.append("--json")
-    parser = cli_parser._build_parser()
+    parser = cli_parser._build_parser(allow_abbrev=False)
     try:
         parsed = parser.parse_args(argv)
     except SystemExit as exc:

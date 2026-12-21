@@ -530,7 +530,7 @@ state and is captured with each submitted job.</p>
 </ul>
 <h3 id="retrieve-a-screenshot-or-waveform">Retrieve a screenshot or waveform</h3>
 <p>Choose a screenshot shortcut in Basic Controls or the Screenshot command in
-Capture and use the supported background/format. For Waveform Capture, first
+Capture and use the supported background/format. Select at least one channel for Waveform Capture. First
 enable the intended channels and complete a valid acquisition on the
 instrument. Select the channels, requested points and supported transfer
 format, then Run. Standalone waveform capture reads existing acquired data;
@@ -661,8 +661,8 @@ submits the whole sequence as one job; review step progress and Result Detail.
 Use Dry-run to validate a plan without hardware. Sequence cannot execute
 arbitrary SCPI or automatically roll back all settings.</p>
 <h2 id="jobs-results-and-stopping">Jobs, results, and stopping</h2>
-<p>Result History shows job progress and the states <code>queued</code>, <code>running</code>, <code>completed</code>, <code>failed</code>, and
-<code>cancelled</code>.</p>
+<p>Result History shows job progress and the states Queued, Running, Completed,
+Failed, and Cancelled. Successful Dry-run jobs show <strong>Planned</strong>.</p>
 <ul>
 <li>Workspace Result shows the most recent successful result for the exact command and execution context. A
   later failure does not erase it.</li>

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from functools import partial
 
 from scopes_tool_core.cleanup import CLEANUP_PROFILES
 from scopes_tool_core.save_export import (
@@ -102,9 +103,12 @@ def _add_worker_client_response_args(
     )
 
 
-def _build_parser() -> argparse.ArgumentParser:
+def _build_parser(*, allow_abbrev: bool = True) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="scopes-tool")
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    subparsers = parser.add_subparsers(
+        dest="command", required=True,
+        parser_class=partial(argparse.ArgumentParser, allow_abbrev=allow_abbrev),
+    )
 
     guide_parser = subparsers.add_parser(
         "user-guide", allow_abbrev=False, help="open the bundled offline CLI user guide"

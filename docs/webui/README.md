@@ -715,7 +715,10 @@ gating, and validation remain owned by Core and the WebUI backend.
 | `GET /api/jobs/{job_id}/artifacts/{name}` | Download one artifact file registered by that exact job; unknown job or artifact returns `404`. |
 | `GET /static/...` | Static assets with `Cache-Control: no-store`, including the offline Help pages under `/static/help/` (`webui.html`, `webui.zh-TW.html`, and the supported-models pages). |
 
-`POST /api/jobs` accepts a JSON object payload:
+`POST /api/jobs` accepts the following JSON object fields. Unknown top-level fields return
+`400` before job creation. For Live requests, parameters that can be rejected
+independently of the instrument are checked before connecting. The detected
+model determines the applicable channel, capability, and option limits.
 
 | Field | Meaning |
 | --- | --- |

@@ -444,8 +444,8 @@ choices and point back to `--help` for the full set.
 | Code | Meaning |
 | --- | --- |
 | `0` | Success. For `send-command`, this means the Worker accepted (queued) the job or control, not that the job finished. |
-| `1` | One-shot command failure: instrument, validation, file, or workflow errors. An unknown or unregistered `--model` on an ordinary instrument command also returns `1`. `user-guide` Help/browser failures return `1`. |
-| `2` | Parser usage errors (unknown option, missing required argument, invalid choice). `capabilities` with an unknown or unregistered `--model` returns `2`, unlike ordinary commands. Worker client validation failures (for example invalid `--arguments-json`) also return `2`. |
+| `1` | One-shot command failure: instrument, validation, file, workflow, or stdout delivery errors. An unknown or unregistered `--model` on an ordinary instrument command also returns `1`. `user-guide` Help/browser failures return `1`. |
+| `2` | Parser usage errors (unknown option, missing required argument, invalid choice). `capabilities` with a blank, unknown, or unregistered `--model` returns `2`, unlike ordinary commands. Worker client validation failures (for example invalid `--arguments-json`) also return `2`. |
 | `3` | Worker client runtime, connection, timeout, or admission failures, including when no Worker is listening at `--host`/`--port`. One-shot JSON identity mismatch also returns `3`. |
 | `130` | Interrupted or cancelled finite workflow or Worker (for example `Ctrl+C` during `measure-log` or `capture-monitor`). |
 

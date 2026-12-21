@@ -4095,12 +4095,15 @@ def test_worker_backend_selection_execution(monkeypatch, visa_library, command, 
         assert backend.closed
 
 
-@pytest.mark.parametrize("field", ["visa_library", "visa-library", "visa_lib", "visa-library=@py"])
+@pytest.mark.parametrize("field", [
+    "visa_library", "visa-library", "visa_lib", "visa-library=@py",
+    "model", "resource", "simulate", "live", "dry_run",
+])
 @pytest.mark.parametrize("command, arguments", [
     ("run", {}),
     ("serial-trigger-uart-set", {"bus": 1, "type": "rx-start"}),
 ])
-def test_worker_http_rejects_backend_override_before_enqueue(monkeypatch, field, command, arguments):
+def test_worker_http_rejects_startup_override_before_enqueue(monkeypatch, field, command, arguments):
     monkeypatch.setattr(cli_runtime.Oscilloscope, "open",
                         lambda *a, **kw: pytest.fail("unexpected instrument open"))
     runtime = _live_runtime()

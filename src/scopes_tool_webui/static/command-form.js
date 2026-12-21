@@ -225,6 +225,12 @@ export class CommandForm {
       }
       element.setCustomValidity?.("");
       const rawValue = typeof element.value === "string" ? element.value.trim() : element.value;
+      if (this.command?.id === "capture" && element.dataset.field === "channels" && rawValue === "") {
+        const firstChoice = this.container.querySelector('[data-multi-for="channels"]:not(:disabled)');
+        firstChoice?.setCustomValidity?.(translate("workflow.editor.channelRequired"));
+        firstChoice?.reportValidity?.();
+        return null;
+      }
       if (element.validity?.badInput || (element.required && rawValue === "")) {
         element.reportValidity?.();
         return null;
@@ -480,6 +486,9 @@ export class CommandForm {
         text.textContent = option.textContent;
         choice.append(box, text);
         box.addEventListener("change", () => {
+          if (this.command?.id === "capture" && field.name === "channels") {
+            choices.querySelectorAll("input").forEach((choice) => choice.setCustomValidity?.(""));
+          }
           option.selected = box.checked;
           input.dispatchEvent(new Event("change"));
         });

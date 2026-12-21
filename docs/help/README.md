@@ -34,8 +34,10 @@ foreach ($name in @("webui.html", "webui.zh-TW.html", "supported-models.html", "
 Commit the regenerated runtime files together with their Markdown/template/CSS
 changes. Never edit generated HTML directly. Links between canonical
 documents become local HTML links. Links to local documents outside the
-bundled Help set fail generation; keep maintainer references in engineering
-documents rather than showing repository paths to installed users.
+bundled Help set fail generation. Help sources can use Markdown, fenced code
+examples, and empty `<a id="..."></a>` or `<div id="..."></div>` anchors.
+The generator rejects other raw HTML. External links must use HTTPS. Keep
+maintainer references in engineering documents.
 
 Verify synchronization from the repository root in the locked development
 environment (`uv sync --all-extras --locked --link-mode=copy` above). The

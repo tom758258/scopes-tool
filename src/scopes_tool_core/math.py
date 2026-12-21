@@ -1135,12 +1135,26 @@ def normalize_math_source1(
         )
     return normalized
 
+def _math_operation_response_error(
+    raw: str, expected_family: str, unrecognized_message: str,
+) -> ChannelResponseError:
+    try:
+        family, operation = parse_math_function_operation(raw)
+    except ChannelResponseError:
+        return ChannelResponseError(unrecognized_message)
+    return ChannelResponseError(
+        f"Math query requires a {expected_family} operation, "
+        f"but the current operation is {operation} ({family}, response {raw!r})."
+    )
+
+
 def parse_math_operation(raw: str) -> str:
     raw_value = raw.strip()
     operation = _MATH_OPERATION_READBACKS.get(raw_value.upper())
     if operation is None:
-        raise ChannelResponseError(
-            f"Could not parse Math operation response: {raw_value!r}"
+        raise _math_operation_response_error(
+            raw_value, "operator",
+            f"Could not parse Math operation response: {raw_value!r}",
         )
     return operation
 
@@ -1181,8 +1195,9 @@ def parse_math_transform(raw: str) -> str:
     raw_value = raw.strip()
     operation = _MATH_TRANSFORM_READBACKS.get(raw_value.upper())
     if operation is None:
-        raise ChannelResponseError(
-            f"Could not parse Math transform response: {raw_value!r}"
+        raise _math_operation_response_error(
+            raw_value, "transform",
+            f"Could not parse Math transform response: {raw_value!r}",
         )
     return operation
 
@@ -1202,8 +1217,9 @@ def parse_math_filter_operation(raw: str) -> str:
     raw_value = raw.strip()
     operation = _MATH_FILTER_READBACKS.get(raw_value.upper())
     if operation is None:
-        raise ChannelResponseError(
-            f"Could not parse Math filter response: {raw_value!r}"
+        raise _math_operation_response_error(
+            raw_value, "filter",
+            f"Could not parse Math filter response: {raw_value!r}",
         )
     return operation
 
@@ -1223,8 +1239,9 @@ def parse_math_visualization_operation(raw: str) -> str:
     raw_value = raw.strip()
     operation = _MATH_VISUALIZATION_READBACKS.get(raw_value.upper())
     if operation is None:
-        raise ChannelResponseError(
-            f"Could not parse Math visualization response: {raw_value!r}"
+        raise _math_operation_response_error(
+            raw_value, "visualization",
+            f"Could not parse Math visualization response: {raw_value!r}",
         )
     return operation
 

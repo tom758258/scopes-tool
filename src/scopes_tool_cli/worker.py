@@ -12,7 +12,7 @@ from pathlib import Path
 from queue import Full, Queue
 import sys
 import threading
-from typing import Any
+from typing import Any, TextIO
 from uuid import uuid4
 
 from scopes_tool_core.capabilities import capabilities_for_model_id
@@ -26,6 +26,7 @@ from scopes_tool_core.measure_stream import (
     MeasureStreamOptions, run_measure_stream, validate_measure_stream_options,
 )
 
+from ._stdout import StdoutBrokenPipe, silence_failed_stream
 from .worker_client import (
     client_get,
     client_post,
@@ -81,7 +82,9 @@ class WorkerRuntime:
     streaming: bool = False
     visa_library: str | None = None
     run_id: str = field(default_factory=lambda: uuid4().hex)
-    queue: Queue[WorkerJob] = field(init=False)
+    queue: Queue[WorkerJob | None] = field(init=False)
+    output: TextIO = field(default_factory=lambda: sys.stdout, init=False)
+    output_failed: bool = field(default=False, init=False)
     jobs: dict[str, WorkerJob] = field(default_factory=dict)
     simulator_state: SimulatorInstrumentState | None = field(default=None, init=False)
     active_job_id: str | None = None
@@ -118,12 +121,29 @@ class WorkerRuntime:
         return features
 
     def emit(self, event: str, **values: Any) -> None:
+        if self.output_failed:
+            return
         payload = _event_payload(self, event, **values)
         with self.emit_lock:
+            if self.output_failed:
+                return
             if self.output_format == "jsonl":
-                print(json.dumps(payload, sort_keys=True, allow_nan=not self.streaming), flush=True)
+                line = json.dumps(payload, sort_keys=True, allow_nan=not self.streaming)
             else:
-                print(f"{event}: {payload}", flush=True)
+                line = f"{event}: {payload}"
+            try:
+                print(line, file=self.output, flush=True)
+                return
+            except (OSError, StdoutBrokenPipe) as exc:
+                needs_shutdown = not self.stopping
+                self.stopping = True
+                self.fatal_error = _common_error("worker", "stdout_failed", str(exc), exc)
+                self.output_failed = True
+                self.stream_stop.set()
+                silence_failed_stream(self.output)
+        # Stop may already own shutdown. Never wait for HTTP from an emitter.
+        if needs_shutdown and self.server is not None:
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
 
     def base_url(self) -> str:
         return f"http://{self.host}:{self.port}"
@@ -223,19 +243,22 @@ def run_worker(args: argparse.Namespace) -> int:
         return 3
     summary_emitted = False
     ready_emitted = False
+    worker_thread = None
     try:
         runtime.port = server.server_port
-        runtime.server = server
-        worker_thread = threading.Thread(target=_job_loop, args=(runtime,), daemon=True)
-        worker_thread.start()
         runtime.emit("ready")
-        ready_emitted = True
-        if runtime.streaming:
+        ready_emitted = not runtime.output_failed
+        if runtime.streaming and ready_emitted:
             runtime.emit("status")
-        server.serve_forever()
+        if not runtime.output_failed:
+            runtime.server = server
+            worker_thread = threading.Thread(target=_job_loop, args=(runtime,), daemon=True)
+            worker_thread.start()
+            server.serve_forever()
     except KeyboardInterrupt:
         runtime.stopping = True
-        runtime.fatal_error = _common_error("worker", "interrupted", "interrupted")
+        if not runtime.output_failed:
+            runtime.fatal_error = _common_error("worker", "interrupted", "interrupted")
         if runtime.streaming:
             _stop_stream_before_summary(runtime, ready_emitted=ready_emitted)
         runtime.emit(
@@ -243,7 +266,7 @@ def run_worker(args: argparse.Namespace) -> int:
             **_stream_summary_fields(runtime),
         )
         summary_emitted = True
-        return 130
+        return 3 if runtime.output_failed else 130
     except Exception as exc:
         runtime.fatal_error = _common_error("worker", "worker_failed", str(exc), exc)
         if runtime.streaming:
@@ -271,7 +294,13 @@ def run_worker(args: argparse.Namespace) -> int:
                     **_stream_summary_fields(runtime),
                 )
             return 3
+    # Let any admission already holding the lock finish before draining.
+    with runtime.lock:
+        runtime.stopping = True
     runtime.queue.join()
+    if worker_thread is not None:
+        runtime.queue.put_nowait(None)
+        worker_thread.join()
     if runtime.streaming:
         _stop_stream_before_summary(runtime, ready_emitted=ready_emitted)
     runtime.emit(
@@ -524,20 +553,22 @@ def _make_handler(runtime: WorkerRuntime):
                     "worker", "stop_failed", str(exc), exc
                 )})
                 return
-            self._send(
-                202,
-                {
-                    "status": "accepted",
-                    "run_id": runtime.run_id,
-                    "cancelled_jobs": cancelled,
-                    "active_job": runtime.active_job_id,
-                    "error": None,
-                },
-            )
-            if runtime.streaming and not runtime.stream_started:
-                _mark_stream_ended(runtime, "stopped_before_start")
-            if first_stop:
-                threading.Thread(target=self.server.shutdown, daemon=True).start()
+            try:
+                self._send(
+                    202,
+                    {
+                        "status": "accepted",
+                        "run_id": runtime.run_id,
+                        "cancelled_jobs": cancelled,
+                        "active_job": runtime.active_job_id,
+                        "error": None,
+                    },
+                )
+            finally:
+                if runtime.streaming and not runtime.stream_started:
+                    _mark_stream_ended(runtime, "stopped_before_start")
+                if first_stop:
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
 
         def _send(self, status: int, payload: dict[str, Any]) -> None:
             payload = {**payload, "schema_version": WORKER_SCHEMA_VERSION,
@@ -614,15 +645,27 @@ def _stream_loop(runtime: WorkerRuntime) -> None:
 def _job_loop(runtime: WorkerRuntime) -> None:
     while True:
         job = runtime.queue.get()
+        if job is None:
+            runtime.queue.task_done()
+            return
         with runtime.lock:
             if job.state == "cancelled":
+                runtime.queue.task_done()
+                continue
+            if runtime.output_failed:
+                _finish_cancelled_job(runtime, job, started=False)
                 runtime.queue.task_done()
                 continue
             job.state = "running"
             job.started_time = _now()
             runtime.active_job_id = job.worker_job_id
-        runtime.emit("job_started", worker_job_id=job.worker_job_id, command=job.command)
         try:
+            runtime.emit("job_started", worker_job_id=job.worker_job_id, command=job.command)
+            if runtime.output_failed:
+                job.state = "cancelled"
+                job.exit_code = 3
+                job.error = {"type": "cancelled", "message": "worker stdout failed"}
+                continue
             parsed = parse_domain_command(job.command, job.arguments, runtime)
             _guard_no_overwrite(parsed)
             simulator_states: list[SimulatorInstrumentState] = []
@@ -683,11 +726,10 @@ def _job_loop(runtime: WorkerRuntime) -> None:
                 else:
                     runtime.failed += 1
                 _retain_terminal_job(runtime, job)
-            runtime.emit(
-                "job_finished",
-                **_terminal_job_view(job),
-            )
-            runtime.queue.task_done()
+            try:
+                runtime.emit("job_finished", **_terminal_job_view(job))
+            finally:
+                runtime.queue.task_done()
 
 
 def _core_workflow_result_status(

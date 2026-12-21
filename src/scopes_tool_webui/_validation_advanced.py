@@ -6,7 +6,12 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from scopes_tool_core import capabilities_for_model_id
+from scopes_tool_core.capture_monitor import (
+    DEFAULT_RETENTION_POINTS, validate_capture_monitor_retention,
+)
 from scopes_tool_core.channel import validate_analog_channel
+from scopes_tool_core.errors import ParameterValidationError
+from scopes_tool_core.identity import PHYSICAL_MODEL_REGISTRY
 from scopes_tool_core.measurements import (
     measurement_query,
     normalize_measurement_item,
@@ -173,6 +178,44 @@ def _segmented_capture_request(parameters: Mapping[str, Any], artifact_dir: Path
     )
 
 
+def _validate_finite_measure_log(parameters: Mapping[str, Any]) -> None:
+    if "count" not in parameters and "duration_seconds" not in parameters:
+        raise WebUIRequestError("measure-log requires count or duration_seconds")
+
+
+def _validate_monitor_retention(parameters: Mapping[str, Any]) -> None:
+    try:
+        validate_capture_monitor_retention(
+            parameters.get("retention_points", DEFAULT_RETENTION_POINTS),
+            parameters.get("points", 1000),
+        )
+    except ParameterValidationError as exc:
+        raise WebUIRequestError(str(exc)) from exc
+
+
+def _validate_live_workflow_parameters(command: str, parameters: Mapping[str, Any]) -> None:
+    if command == "measure-log":
+        _validate_finite_measure_log(parameters)
+    elif command == "capture-monitor":
+        if not _csv_values(parameters["channels"]):
+            raise WebUIRequestError("channels are required")
+        # Only channel selection uses this maximum. Exact channel and format
+        # support still depends on the detected instrument.
+        widest = max(
+            (capabilities_for_model_id(model.model_id) for model in PHYSICAL_MODEL_REGISTRY),
+            key=lambda capabilities: capabilities.analog_channels,
+        )
+        _workflow_channels(parameters["channels"], widest, required=True)
+        _validate_monitor_retention(parameters)
+    elif command in {"segmented-capture", "segmented-memory"} and "segments" in parameters:
+        maximum = max(
+            capabilities_for_model_id(model.model_id).segmented_max_segments
+            for model in PHYSICAL_MODEL_REGISTRY
+        )
+        if parameters["segments"] > maximum:
+            raise WebUIRequestError(f"segments must be at most {maximum}")
+
+
 def _validate_trigger_search_serial_segmented_workflow_parameters(command: str, parameters: dict[str, Any], mode: str, model_id: str) -> None:
     capabilities = capabilities_for_model_id(model_id)
     if command == "segmented-memory":
@@ -276,16 +319,9 @@ def _validate_trigger_search_serial_segmented_workflow_parameters(command: str, 
             if parameters["interval_seconds"] < 0:
                 raise WebUIRequestError("interval_seconds must be non-negative")
             parameters["retention_points"] = _integer(
-                parameters.get("retention_points", 250000), "retention_points"
+                parameters.get("retention_points", DEFAULT_RETENTION_POINTS), "retention_points"
             )
-            if parameters["retention_points"] < parameters["points"]:
-                raise WebUIRequestError(
-                    "retention_points must be at least points per capture"
-                )
-            if parameters["retention_points"] % parameters["points"] != 0:
-                raise WebUIRequestError(
-                    "retention_points must be a multiple of points per capture"
-                )
+            _validate_monitor_retention(parameters)
             _require_boolean(parameters.setdefault("save_results", True), "save_results")
         elif command == "measure-log":
             parameters["channels"] = _workflow_channels(parameters.get("channels"), capabilities, required=False)
@@ -297,8 +333,7 @@ def _validate_trigger_search_serial_segmented_workflow_parameters(command: str, 
                 parse_measurement_item_list(parameters["pair_items"], allow_pair=True)
             except Exception as exc:
                 raise WebUIRequestError(str(exc)) from exc
-            if "count" not in parameters and "duration_seconds" not in parameters:
-                raise WebUIRequestError("measure-log requires count or duration_seconds")
+            _validate_finite_measure_log(parameters)
             if "count" in parameters:
                 parameters["count"] = _integer(parameters["count"], "count")
             if "duration_seconds" in parameters:

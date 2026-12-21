@@ -481,7 +481,7 @@ Tektronix 不提供正規化的全幅範圍或時基參考設定；精確限制�
 <h3 id="取回截圖或波形">取回截圖或波形</h3>
 <p>在基本控制選擇截圖捷徑，或在擷取資料（Capture）選擇螢幕截圖（Screenshot）指令，
 使用支援的背景／格式。波形擷取（Waveform capture）前先開啟所需通道，並在儀器完成有效擷取。
-選擇通道、要求點數及支援的傳輸格式後執行（Run）。獨立波形擷取讀取既有擷取資料，
+至少選擇一個通道，再設定要求點數及支援的傳輸格式後執行（Run）。獨立波形擷取讀取既有擷取資料，
 不會啟動新的觸發擷取或開啟隱藏通道。檢查結果中的實際／要求點數及檔案數，
 再使用開啟資料夾（Open Folder）查看電腦端檔案。</p>
 <h3 id="儲存至儀器">儲存至儀器</h3>
@@ -595,7 +595,8 @@ TBS2074 儲存波形時另需指定來源通道。設定使用支援的儀器槽
 執行（Execute）會將整個序列提交為一個工作；請查看步驟進度及結果詳細資料（Result Detail）。
 使用 Dry-run（規劃）模式可在無硬體情況下驗證計畫。序列不接受任意 SCPI，也不會自動還原所有設定。</p>
 <h2 id="工作結果與停止">工作、結果與停止</h2>
-<p>結果歷程（Result History）顯示進度及 <code>queued</code>、<code>running</code>、<code>completed</code>、<code>failed</code>、<code>cancelled</code>。</p>
+<p>結果歷程（Result History）顯示工作的進度及排隊中、執行中、完成、失敗或已取消。
+成功的 Dry-run（規劃）工作會顯示 <strong>已規劃</strong>。</p>
 <ul>
 <li>工作區結果（Workspace Result）顯示該命令及執行情境最近的成功結果，後續失敗不會清除它。</li>
 <li>完整結構化內容與原始診斷請查看結果詳細資料（Result Detail），檔案請使用開啟資料夾（Open Folder）。</li>

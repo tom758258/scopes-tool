@@ -260,7 +260,7 @@ Core canonical model registry:
 - `capabilities`: the same documented Capability JSON object used by other
   single-response commands.
 
-Unknown, unregistered, or mismatched model IDs fail closed with no fallback to
+Blank, unknown, unregistered, or mismatched model IDs fail closed with no fallback to
 another model: text mode reports the error on stderr and JSON mode emits one
 structured error object (`event: "error"`, `ok: false`, typed `error`, and
 `exit_code: 2`), both exiting `2` per the Common usage-failure exit code.

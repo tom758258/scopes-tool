@@ -17,6 +17,7 @@ from ._validation_shared import (
 )
 from ._validation_advanced import (
     _segmented_capture_request as _segmented_capture_request,
+    _validate_live_workflow_parameters,
     _validate_measure_sweep_parameters,
     _validate_trigger_search_serial_segmented_workflow_parameters,
 )
@@ -37,11 +38,17 @@ DEFAULT_PC_OUTPUT_DIR = "data"
 def validate_job_request(payload: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, Mapping):
         raise WebUIRequestError("request body must be an object")
+    unknown = set(payload) - {
+        "command", "mode", "resource", "visa_library", "model_id",
+        "pc_output_dir", "parameters",
+    }
+    if unknown:
+        raise WebUIRequestError(f"unknown job field: {min(unknown)}")
     command = payload.get("command")
     if not isinstance(command, str) or command not in _COMMAND_BY_ID:
         raise WebUIRequestError("command is not supported by the Scopes Tool WebUI")
     mode = payload.get("mode", "live")
-    if mode not in {"live", "simulate", "dry-run"}:
+    if not isinstance(mode, str) or mode not in {"live", "simulate", "dry-run"}:
         raise WebUIRequestError("mode must be live, simulate, or dry-run")
     if mode not in _COMMAND_BY_ID[command]["modes"]:
         raise WebUIRequestError(f"command {command!r} is not available in {mode} mode")
@@ -100,6 +107,7 @@ def validate_job_request(payload: Mapping[str, Any]) -> dict[str, Any]:
     _validate_exclusive_minimum_fields(command, normalized)
     if mode == "live" and command != "list-resources":
         _validate_parameter_shapes(command, normalized, mode)
+        _validate_live_workflow_parameters(command, normalized)
     else:
         _validate_parameters(command, normalized, mode, model_id)
     return {

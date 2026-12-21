@@ -150,9 +150,10 @@ def test_capabilities_json_explicit_model_reports_requested_selection(capsys):
     assert payload["capabilities"]["supports_measure_statistics"] is False
 
 
-def test_capabilities_json_unknown_model_fails_closed(capsys):
+@pytest.mark.parametrize("model", ["", "   ", "keysight-dsox9999a"])
+def test_capabilities_json_invalid_model_fails_closed(capsys, model):
     assert (
-        cli.main(["capabilities", "--model", "keysight-dsox9999a", "--json"])
+        cli.main(["capabilities", "--model", model, "--json"])
         == 2
     )
 
