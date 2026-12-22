@@ -117,18 +117,22 @@
           </div>
         </div>
         <div id="device-resource-body" class="device-resource-body">
-          <label class="field">
-            <span data-i18n="device.resource">VISA Resource</span>
-            <input id="resource-input" data-i18n-placeholder="device.resourcePlaceholder" placeholder="Waiting Scan" autocomplete="off">
-          </label>
+          <div class="resource-entry">
+            <label class="field">
+              <span data-i18n="device.resource">VISA Resource</span>
+              <input aria-describedby="resource-help" id="resource-input" data-i18n-placeholder="device.resourcePlaceholder" placeholder="Waiting for scan" autocomplete="off">
+            </label>
+            <small class="resource-help" id="resource-help" data-i18n="device.resourceHelp">Enter a VISA resource and move focus away to identify the instrument.</small>
+          </div>
           <div class="live-resource-field">
             <label class="field">
               <span data-i18n="device.liveResource">Live Resource</span>
-              <select id="resource-list" data-i18n-aria-label="device.liveResource" aria-label="Live Resource">
+              <select aria-describedby="live-resource-help" id="resource-list" data-i18n-aria-label="device.liveResource" aria-label="Live Resource">
                 <option value="" data-i18n="device.liveResourcePlaceholder">Scan to load live resources</option>
               </select>
             </label>
             <button id="scan-button" class="secondary command-pill-button" type="button" data-i18n="device.scan">Scan Device</button>
+            <small class="resource-help" id="live-resource-help" data-i18n="device.liveResourceHelp">Select a discovered resource to identify the instrument.</small>
           </div>
         </div>
       </section>

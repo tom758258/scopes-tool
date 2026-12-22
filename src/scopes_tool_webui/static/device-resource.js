@@ -56,6 +56,7 @@ export class DeviceResource {
     this.onBusyChange = onBusyChange;
     this.onModelChange = onModelChange;
     this.resourceCount = null;
+    this.scanSelection = null;
     this.statusKey = "device.ready";
     this.statusError = null;
     this.identity = null;
@@ -86,6 +87,7 @@ export class DeviceResource {
     });
     elements.visaLibrary?.addEventListener("change", () => this.changed());
     elements.resource.addEventListener("input", () => {
+      this.scanSelection = null;
       elements.resourceList.value = "";
       this.changed();
     });
@@ -94,6 +96,7 @@ export class DeviceResource {
       this.onSelectedResourceChange(this.context());
     });
     elements.resourceList.addEventListener("change", () => {
+      this.scanSelection = elements.resourceList.value ? elements.resourceList.selectedOptions[0] : null;
       elements.resource.value = elements.resourceList.value;
       this.changed(true);
       this.onSelectedResourceChange(this.context());
@@ -118,10 +121,8 @@ export class DeviceResource {
     const contextChanged = !sameContext(this.lastContext, context);
     if (this.lastContext && this.lastContext.visa_library !== contextSnapshot(context).visa_library) {
       this.resourceCount = null;
-      this.elements.resourceList.replaceChildren();
-      const option = new Option(translate("device.liveResourcePlaceholder"), "");
-      option.dataset.i18n = "device.liveResourcePlaceholder";
-      this.elements.resourceList.append(option);
+      this.scanSelection = null;
+      this.showResourcePrompt("device.liveResourcePlaceholder");
       this.scanStatus = "not-scanned";
       this.statusKey = "device.ready";
       this.statusError = null;
@@ -159,7 +160,7 @@ export class DeviceResource {
     this.elements.model.disabled = live || busy;
     if (this.elements.visaLibrary) this.elements.visaLibrary.disabled = !live || busy;
     this.elements.resource.disabled = !live || busy;
-    this.elements.resourceList.disabled = !live || busy;
+    this.elements.resourceList.disabled = !live || busy || !this.resourceCount;
     this.elements.scan.disabled = !live || busy;
   }
 
@@ -287,6 +288,12 @@ export class DeviceResource {
     this.elements.deviceCollapse.textContent = expanded ? "+" : "-";
   }
 
+  showResourcePrompt(key) {
+    const option = new Option(translate(key), "");
+    option.dataset.i18n = key;
+    this.elements.resourceList.replaceChildren(option);
+  }
+
   async scan() {
     const context = this.context();
     if (context.mode !== "live" || this.scanInProgress || this.externalBusy) return;
@@ -295,6 +302,7 @@ export class DeviceResource {
     this.onBusyChange(true);
     this.resourceCount = null;
     this.scanStatus = "scanning";
+    this.showResourcePrompt("device.scanInProgress");
     this.statusKey = "status.waiting";
     this.statusError = null;
     this.renderStatus();
@@ -317,15 +325,16 @@ export class DeviceResource {
       if (job.status !== "completed") throw new Error(job.error || translate("status.scanFailed"));
       const resources = (job.result?.result?.resources || []).filter(resourceName);
       const list = this.elements.resourceList;
-      const selected = list.value;
+      const selected = this.scanSelection?.value;
       const match = resources.find((item) => resourceName(item) === context.resource);
-      const previous = list.selectedOptions[0];
       const keep = selected && match && selected === context.resource
-        && (match.idn?.raw || resourceLabel(match)) === previous?.scanIdentity;
+        && (match.idn?.raw || resourceLabel(match)) === this.scanSelection.scanIdentity;
       this.renderResourceList(resources);
       if (keep) list.value = selected;
-      else if (selected) this.elements.resource.value = "";
-      else if (match?.idn && this.identity && match.idn.model !== this.identity.model) this.clearIdentity();
+      else if (selected) {
+        this.scanSelection = null;
+        this.elements.resource.value = "";
+      } else if (match?.idn && this.identity && match.idn.model !== this.identity.model) this.clearIdentity();
       this.resourceCount = resources.length;
       this.scanStatus = resources.length ? "scanned" : "empty";
       this.statusKey = "device.ready";
@@ -335,6 +344,7 @@ export class DeviceResource {
       this.onCommandStateChange({ status: "failed" });
       this.resourceCount = null;
       this.scanStatus = "failed";
+      this.showResourcePrompt("device.scanFailed");
       this.statusKey = "status.scanFailed";
       this.statusError = error.message;
       this.renderStatus();
