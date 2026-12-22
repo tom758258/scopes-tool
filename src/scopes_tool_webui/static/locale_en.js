@@ -48,6 +48,7 @@ export const en = {
   "device.resourcePlaceholder": "Waiting Scan",
   "device.liveResource": "Live Resource",
   "device.liveResourcePlaceholder": "Scan to load live resources",
+  "device.selectResource": "Select a live resource",
   "device.liveResourceNoResources": "No live resources found",
   "device.scan": "Scan Device",
   "device.resourceCount.one": "1 resource",

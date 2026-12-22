@@ -28,7 +28,6 @@ def test_identity_is_bound_to_the_current_execution_context() -> None:
     changed = extract_function(source, "changed(forceIdentityClear = false)")
     assert "if (forceIdentityClear || contextChanged)" in changed
     assert "this.clearIdentity();" in changed
-    assert "this.clearIdentity();" in extract_function(source, "async scan()")
 
 def test_live_context_and_controls_use_detected_identity() -> None:
     execution_context = read_static("execution-context.js")
@@ -316,7 +315,6 @@ def test_scan_requests_live_only_and_preserves_structured_resource_identity() ->
     scan = extract_function(source, "async scan()")
     assert '"list-resources",' in scan
     assert "{ live_only: true }," in scan
-    assert "resourceName(resources[0])" in scan
     assert '"device.liveResourceNoResources": "No live resources found"' in english
     assert '"device.liveResourceNoResources": "未找到即時資源"' in chinese
 
@@ -335,7 +333,6 @@ def test_scan_uses_the_common_job_history_flow_before_resource_updates() -> None
     assert "if (!backendJobReceived) this.onScanError(error.message || String(error));" in scan
     assert "submitJob(" not in scan
     assert "getJob(" not in scan
-    assert "const resources = job.result?.result?.resources || [];" in scan
 
     assert "onUpdate({" in jobs_source
     assert "job_id: submitted.job_id" in jobs_source
@@ -633,7 +630,7 @@ def test_stale_snapshot_submission_failure_is_kept_before_requested_snapshot_run
     assert completed.returncode == 0, completed.stderr or completed.stdout
 
 @pytest.mark.frontend_node
-def test_scan_busy_change_refreshes_live_data_once_identity_ready() -> None:
+def test_scan_completion_does_not_start_a_snapshot_for_existing_identity() -> None:
     app_source = read_static("app.js")
     declarations = "\n".join(
         extract_function_declaration(app_source, signature)
@@ -694,6 +691,9 @@ def test_scan_busy_change_refreshes_live_data_once_identity_ready() -> None:
         deviceResource.scanInProgress = false;
         identityReady = true;
         handleScanBusyChange(false);
+        await settle();
+        assert.deepEqual(calls, []);
+        requestAutoSnapshot();
         await settle();
         assert.deepEqual(
           calls.map(({ command }) => command),
@@ -871,7 +871,7 @@ def test_scan_submit_failure_reports_raw_error_and_preserves_scan_failure_state(
     assert completed.returncode == 0, completed.stderr or completed.stdout
 
 @pytest.mark.frontend_node
-def test_scan_selection_notifies_identify_refresh_for_scan_and_manual_selection() -> None:
+def test_only_manual_selection_notifies_identify_refresh() -> None:
     device_path = STATIC_ROOT / "device-resource.js"
     script = textwrap.dedent(
         r'''
@@ -938,7 +938,7 @@ def test_scan_selection_notifies_identify_refresh_for_scan_and_manual_selection(
         globalThis.testTranslate = translate;
         globalThis.document = { addEventListener() {} };
         globalThis.Option = function Option(text, value) {
-          return { textContent: text, value: String(value) };
+          return { textContent: text, value: String(value), dataset: {} };
         };
 
         const source = [
@@ -979,11 +979,15 @@ def test_scan_selection_notifies_identify_refresh_for_scan_and_manual_selection(
         );
 
         await device.scan();
-        assert.equal(elements.resource.value, "ASRL7::INSTR");
-        assert.deepEqual(selectedResources, ["ASRL7::INSTR"]);
+        assert.equal(elements.resource.value, "");
+        assert.deepEqual(selectedResources, []);
         assert.deepEqual(
           elements.resourceList.children.map(({ value, textContent }) => ({ value, textContent })),
           [
+            {
+              value: "",
+              textContent: "device.selectResource",
+            },
             {
               value: "ASRL7::INSTR",
               textContent: "ASRL7::INSTR - Agilent Technologies - E3646A",
@@ -1002,7 +1006,12 @@ def test_scan_selection_notifies_identify_refresh_for_scan_and_manual_selection(
         elements.resourceList.value = "USB0::A::INSTR";
         elements.resourceList.dispatch("change");
         assert.equal(elements.resource.value, "USB0::A::INSTR");
-        assert.deepEqual(selectedResources, ["ASRL7::INSTR", "USB0::A::INSTR"]);
+        elements.resourceList.selectedOptions = [elements.resourceList.children[2]];
+        device.setIdentity({ model: "DSO-X 4034A" });
+        await device.scan();
+        assert.equal(device.hasCurrentIdentity(), true);
+        assert.equal(elements.resource.value, "USB0::A::INSTR");
+        assert.deepEqual(selectedResources, ["USB0::A::INSTR"]);
         assert.equal(selectedResources.includes("USB0::B::INSTR"), false);
         '''
     )

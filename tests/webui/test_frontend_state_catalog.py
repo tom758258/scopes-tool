@@ -529,7 +529,8 @@ def test_product_py_reuses_detected_capabilities_and_live_snapshots():
         await new Promise(setImmediate);
         assert.equal(snapshotJobs, 2); // No duplicate job on repeated notifications.
 
-        // Scan may finish Identify before its Busy flag is released.
+        // A fresh explicit Identify can finish while the UI is busy.
+        resetAutoSnapshot();
         foregroundBusy = true;
         handleScanBusyChange(true);
         pendingResourceLiveSupport = {jobId: "scan-busy", context: {...context}, requestedContext: null};
@@ -604,7 +605,7 @@ def test_product_py_reuses_detected_capabilities_and_live_snapshots():
         assert.equal(snapshotJobs, 5);
         identityReady = true;
 
-        // A genuinely new Identify/Scan may read again even at the same Resource.
+        // A genuinely new Identify may read again even at the same Resource.
         pendingResourceLiveSupport = {jobId: "fresh-identify", context: {...context}, requestedContext: null};
         await finishResourceLiveSupportEvaluation("fresh-identify");
         await new Promise(setImmediate);

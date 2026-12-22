@@ -26,6 +26,7 @@ export const zhTW = {
   "supported_devices.loading": "正在載入支援裝置…",
   "supported_devices.error": "無法載入支援裝置，請關閉後重新開啟以重試。",
   "supported_devices.empty": "沒有可顯示的支援裝置。",
+  "device.selectResource": "請選擇即時資源",
   "device.liveResourceNoResources": "未找到即時資源",
   "field.live_only": "僅顯示即時資源",
   "device.detection.noResources": "偵測狀態：未找到資源",
