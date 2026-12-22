@@ -177,6 +177,20 @@ def test_capabilities_text_mode_unknown_model_fails_closed_to_stderr(capsys):
     assert "error:" in captured.err
 
 
+@pytest.mark.parametrize("option, expected_exit", [("--json", 0), ("--bogus", 2)])
+def test_capabilities_without_stderr_preserves_stdout_and_exit(option, expected_exit):
+    script = "import sys; sys.stderr = None; from scopes_tool_cli.cli import main; sys.exit(main())"
+    result = subprocess.run(
+        [sys.executable, "-c", script, "capabilities", option],
+        capture_output=True, timeout=10,
+    )
+    assert result.returncode == expected_exit
+    if expected_exit == 0:
+        assert json.loads(result.stdout)["event"] == "capabilities"
+    else:
+        assert result.stdout == b""
+
+
 @pytest.mark.parametrize("arguments", [["--model", "bogus-model"], ["--bogus"]])
 @pytest.mark.parametrize("close_stdout", [False, True])
 def test_capabilities_text_error_retains_exit_code_with_closed_stderr(arguments, close_stdout):
