@@ -2,7 +2,10 @@
 
 import json
 from importlib import metadata
+import os
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 
@@ -150,9 +153,10 @@ def test_capabilities_json_explicit_model_reports_requested_selection(capsys):
     assert payload["capabilities"]["supports_measure_statistics"] is False
 
 
-def test_capabilities_json_unknown_model_fails_closed(capsys):
+@pytest.mark.parametrize("model", ["", "   ", "keysight-dsox9999a"])
+def test_capabilities_json_invalid_model_fails_closed(capsys, model):
     assert (
-        cli.main(["capabilities", "--model", "keysight-dsox9999a", "--json"])
+        cli.main(["capabilities", "--model", model, "--json"])
         == 2
     )
 
@@ -171,6 +175,37 @@ def test_capabilities_text_mode_unknown_model_fails_closed_to_stderr(capsys):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "error:" in captured.err
+
+
+@pytest.mark.parametrize("option, expected_exit", [("--json", 0), ("--bogus", 2)])
+def test_capabilities_without_stderr_preserves_stdout_and_exit(option, expected_exit):
+    script = "import sys; sys.stderr = None; from scopes_tool_cli.cli import main; sys.exit(main())"
+    result = subprocess.run(
+        [sys.executable, "-c", script, "capabilities", option],
+        capture_output=True, timeout=10,
+    )
+    assert result.returncode == expected_exit
+    if expected_exit == 0:
+        assert json.loads(result.stdout)["event"] == "capabilities"
+    else:
+        assert result.stdout == b""
+
+
+@pytest.mark.parametrize("arguments", [["--model", "bogus-model"], ["--bogus"]])
+@pytest.mark.parametrize("close_stdout", [False, True])
+def test_capabilities_text_error_retains_exit_code_with_closed_stderr(arguments, close_stdout):
+    read_end, write_end = os.pipe()
+    os.close(read_end)
+    with os.fdopen(write_end, "wb") as disconnected:
+        result = subprocess.run(
+            [sys.executable, "-m", "scopes_tool_cli", "capabilities", *arguments],
+            stdout=disconnected if close_stdout else subprocess.PIPE,
+            stderr=disconnected,
+            timeout=10,
+        )
+    assert result.returncode == 2
+    if not close_stdout:
+        assert result.stdout == b""
 
 
 @pytest.mark.parametrize("command", [["manifest"], ["capabilities"]])

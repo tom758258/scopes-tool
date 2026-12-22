@@ -412,20 +412,25 @@ def _validate_request_fields(request: CaptureMonitorRequest) -> None:
         raise ParameterValidationError("capture monitor log_scpi must be a boolean")
 
 
+def validate_capture_monitor_retention(retention_points: int, points: int) -> None:
+    """Validate that the retention window holds a whole number of captures."""
+    if retention_points < points:
+        raise ParameterValidationError(
+            "capture monitor retention points must be at least points per capture"
+        )
+    if retention_points % points != 0:
+        raise ParameterValidationError(
+            "capture monitor retention points must be a multiple of points per capture"
+        )
+
+
 def _normalize_request(
     request: CaptureMonitorRequest, capabilities: ScopeCapabilities
 ) -> dict[str, object]:
     _validate_request_fields(request)
     channels = resolve_capture_channels(request.channels, capabilities)
     points = validate_waveform_points(request.points, capabilities)
-    if request.retention_points < points:
-        raise ParameterValidationError(
-            "capture monitor retention points must be at least points per capture"
-        )
-    if request.retention_points % points != 0:
-        raise ParameterValidationError(
-            "capture monitor retention points must be a multiple of points per capture"
-        )
+    validate_capture_monitor_retention(request.retention_points, points)
     waveform_format = request.waveform_format.lower()
     if waveform_format == "word":
         validate_word_format_supported(capabilities)

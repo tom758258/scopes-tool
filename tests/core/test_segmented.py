@@ -178,6 +178,21 @@ def test_segmented_disable_only_writes_realtime_mode():
     assert backend.history == [segmented_mode_command("realtime")]
 
 
+@pytest.mark.parametrize(("model", "maximum"), [("DSOX2004A", 250), ("DSOX4024A", 1000)])
+def test_segmented_select_enforces_profile_capacity_before_writing(model, maximum):
+    backend = FakeBackend()
+    scope = Oscilloscope(backend)
+    scope.capabilities = capabilities_for_model(model)
+
+    with pytest.raises(ParameterValidationError):
+        scope.select_segmented_memory(maximum + 1)
+    assert backend.history == []
+
+    scope.select_segmented_memory(1)
+    scope.select_segmented_memory(maximum)
+    assert backend.history == [":ACQuire:SEGMented:INDex 1", f":ACQuire:SEGMented:INDex {maximum}"]
+
+
 @pytest.mark.parametrize(
     ("enabled", "token"), [(True, "ON"), (False, "OFF")]
 )

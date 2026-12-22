@@ -389,6 +389,10 @@ bind failure after runtime creation) emits `summary` with `ok`,
 accepted/succeeded/failed/cancelled counts. Startup validation that fails
 before runtime creation emits no `ready` or `summary` event; it reports only
 on stderr and exits `2`.
+If a stdout write or flush fails, the Worker stops accepting work and uses
+the same cooperative Stop and cleanup paths. The Worker reports a fatal
+runtime failure (exit code `3`) and terminates. A disconnected stdout reader
+cannot rely on receiving a final event or Summary.
 An ordinary job failure does not itself fail the multi-job Worker summary.
 Observe subsequent error/cleanup evidence, stdout EOF, and actual exit;
 summary alone does not prove cleanup. Fatal Worker errors use category `worker`;

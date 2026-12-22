@@ -385,7 +385,7 @@ Save image, Save waveform, and Save Setup use instrument-side storage.
 ### Retrieve a screenshot or waveform
 
 Choose a screenshot shortcut in Basic Controls or the Screenshot command in
-Capture and use the supported background/format. For Waveform Capture, first
+Capture and use the supported background/format. Select at least one channel for Waveform Capture. First
 enable the intended channels and complete a valid acquisition on the
 instrument. Select the channels, requested points and supported transfer
 format, then Run. Standalone waveform capture reads existing acquired data;
@@ -473,8 +473,8 @@ arbitrary SCPI or automatically roll back all settings.
 
 ## Jobs, results, and stopping
 
-Result History shows job progress and the states `queued`, `running`, `completed`, `failed`, and
-`cancelled`.
+Result History shows job progress and the states Queued, Running, Completed,
+Failed, and Cancelled. Successful Dry-run jobs show **Planned**.
 
 - Workspace Result shows the most recent successful result for the exact command and execution context. A
   later failure does not erase it.

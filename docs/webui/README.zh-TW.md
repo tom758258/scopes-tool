@@ -456,7 +456,9 @@ Adapter 契約；命令語義、能力限制與驗證仍由 Core 與 WebUI Backe
 | `GET /api/jobs/{job_id}/artifacts/{name}` | 下載該工作精確註冊的一個產物檔案；未知工作或產物回傳 `404`。 |
 | `GET /static/...` | 以 `Cache-Control: no-store` 提供靜態資產，包括 `/static/help/` 的離線 Help 頁（`webui.html`、`webui.zh-TW.html` 與支援型號頁）。 |
 
-`POST /api/jobs` 接受 JSON 物件 Payload：
+`POST /api/jobs` 接受下列 JSON 物件欄位。未知的頂層欄位會在建立工作前回傳
+`400`。Live 請求中，與儀器無關且可事先判定的參數會在連線前檢查。
+通道、能力與選配的適用限制由偵測到的型號決定。
 
 | 欄位 | 意義 |
 | --- | --- |

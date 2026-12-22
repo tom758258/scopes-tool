@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Mapping
 
 from scopes_tool_core import capabilities_for_model_id
+from scopes_tool_core.capture_monitor import (
+    DEFAULT_RETENTION_POINTS, validate_capture_monitor_retention,
+)
 from scopes_tool_core.channel import validate_analog_channel
+from scopes_tool_core.errors import ParameterValidationError
+from scopes_tool_core.identity import PHYSICAL_MODEL_REGISTRY
 from scopes_tool_core.measurements import (
     measurement_query,
     normalize_measurement_item,
@@ -33,6 +39,7 @@ from scopes_tool_core.search import (
     validate_uart_data,
     validate_uart_search_mode,
 )
+from scopes_tool_core.segmented import validate_segmented_index
 from scopes_tool_core.segmented_capture import (
     SegmentedCaptureRequest,
     validate_segmented_capture_request,
@@ -173,22 +180,84 @@ def _segmented_capture_request(parameters: Mapping[str, Any], artifact_dir: Path
     )
 
 
+def _validate_measure_log_selection(parameters: dict[str, Any], capabilities: Any) -> None:
+    if "count" not in parameters and "duration_seconds" not in parameters:
+        raise WebUIRequestError("measure-log requires count or duration_seconds")
+    parameters["channels"] = _workflow_channels(
+        parameters.get("channels"), capabilities, required=False
+    )
+    parameters["pairs"] = _workflow_pairs(parameters.get("pairs"), capabilities)
+    parameters["pair_items"] = str(parameters.get("pair_items", "phase,delay"))
+    try:
+        parameters["items"] = _validated_direct_measurement_items(
+            parameters.get("items", "vpp,frequency")
+        )
+        parse_measurement_item_list(parameters["pair_items"], allow_pair=True)
+    except Exception as exc:
+        raise WebUIRequestError(str(exc)) from exc
+
+
+def _validate_monitor_retention(parameters: Mapping[str, Any]) -> None:
+    try:
+        validate_capture_monitor_retention(
+            parameters.get("retention_points", DEFAULT_RETENTION_POINTS),
+            parameters.get("points", 1000),
+        )
+    except ParameterValidationError as exc:
+        raise WebUIRequestError(str(exc)) from exc
+
+
+def _validate_live_workflow_parameters(command: str, parameters: Mapping[str, Any]) -> None:
+    if command in {"measure-log", "capture-monitor"}:
+        # Validate against the channel limit across supported models. A copy
+        # keeps "all" unresolved until the actual channel count is detected.
+        widest = max(
+            (capabilities_for_model_id(model.model_id) for model in PHYSICAL_MODEL_REGISTRY),
+            key=lambda capabilities: capabilities.analog_channels,
+        )
+        if command == "measure-log":
+            _validate_measure_log_selection(dict(parameters), replace(widest, measurement_items=None))
+        else:
+            if not _csv_values(parameters["channels"]):
+                raise WebUIRequestError("channels are required")
+            _workflow_channels(parameters["channels"], widest, required=True)
+            _validate_monitor_retention(parameters)
+    elif command in {"segmented-capture", "segmented-memory"}:
+        if command == "segmented-memory":
+            _validate_segmented_memory_parameters(dict(parameters))
+        maximum = max(
+            capabilities_for_model_id(model.model_id).segmented_max_segments
+            for model in PHYSICAL_MODEL_REGISTRY
+        )
+        if "segments" in parameters and parameters["segments"] > maximum:
+            raise WebUIRequestError(f"segments must be at most {maximum}")
+        if "index" in parameters:
+            try:
+                validate_segmented_index(parameters["index"], maximum=maximum)
+            except ParameterValidationError as exc:
+                raise WebUIRequestError(str(exc)) from exc
+
+
+def _validate_segmented_memory_parameters(parameters: dict[str, Any]) -> None:
+    action = parameters.setdefault("action", "query")
+    if action not in {"query", "enable", "disable", "select"}:
+        raise WebUIRequestError(
+            "segmented-memory action must be query, enable, disable, or select"
+        )
+    if action == "enable":
+        parameters["segments"] = _integer(parameters.get("segments"), "segments")
+        _reject_query_parameters(parameters, ("index",), "segmented-memory")
+    elif action == "select":
+        parameters["index"] = _integer(parameters.get("index"), "index")
+        _reject_query_parameters(parameters, ("segments",), "segmented-memory")
+    else:
+        _reject_query_parameters(parameters, ("segments", "index"), "segmented-memory")
+
+
 def _validate_trigger_search_serial_segmented_workflow_parameters(command: str, parameters: dict[str, Any], mode: str, model_id: str) -> None:
     capabilities = capabilities_for_model_id(model_id)
     if command == "segmented-memory":
-        action = parameters.setdefault("action", "query")
-        if action not in {"query", "enable", "disable", "select"}:
-            raise WebUIRequestError(
-                "segmented-memory action must be query, enable, disable, or select"
-            )
-        if action == "enable":
-            parameters["segments"] = _integer(parameters.get("segments"), "segments")
-            _reject_query_parameters(parameters, ("index",), command)
-        elif action == "select":
-            parameters["index"] = _integer(parameters.get("index"), "index")
-            _reject_query_parameters(parameters, ("segments",), command)
-        else:
-            _reject_query_parameters(parameters, ("segments", "index"), command)
+        _validate_segmented_memory_parameters(parameters)
         return
     if command == "segmented-capture":
         parameters["channel"] = validate_analog_channel(_integer(parameters.get("channel", 1), "channel"), capabilities)
@@ -276,29 +345,12 @@ def _validate_trigger_search_serial_segmented_workflow_parameters(command: str, 
             if parameters["interval_seconds"] < 0:
                 raise WebUIRequestError("interval_seconds must be non-negative")
             parameters["retention_points"] = _integer(
-                parameters.get("retention_points", 250000), "retention_points"
+                parameters.get("retention_points", DEFAULT_RETENTION_POINTS), "retention_points"
             )
-            if parameters["retention_points"] < parameters["points"]:
-                raise WebUIRequestError(
-                    "retention_points must be at least points per capture"
-                )
-            if parameters["retention_points"] % parameters["points"] != 0:
-                raise WebUIRequestError(
-                    "retention_points must be a multiple of points per capture"
-                )
+            _validate_monitor_retention(parameters)
             _require_boolean(parameters.setdefault("save_results", True), "save_results")
         elif command == "measure-log":
-            parameters["channels"] = _workflow_channels(parameters.get("channels"), capabilities, required=False)
-            parameters["items"] = parameters.get("items", "vpp,frequency")
-            parameters["pairs"] = _workflow_pairs(parameters.get("pairs"), capabilities)
-            parameters["pair_items"] = str(parameters.get("pair_items", "phase,delay"))
-            try:
-                parameters["items"] = _validated_direct_measurement_items(parameters["items"])
-                parse_measurement_item_list(parameters["pair_items"], allow_pair=True)
-            except Exception as exc:
-                raise WebUIRequestError(str(exc)) from exc
-            if "count" not in parameters and "duration_seconds" not in parameters:
-                raise WebUIRequestError("measure-log requires count or duration_seconds")
+            _validate_measure_log_selection(parameters, capabilities)
             if "count" in parameters:
                 parameters["count"] = _integer(parameters["count"], "count")
             if "duration_seconds" in parameters:

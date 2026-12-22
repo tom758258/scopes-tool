@@ -72,7 +72,7 @@ def cmd_manifest(args: argparse.Namespace) -> int:
 
 def cmd_capabilities(args: argparse.Namespace) -> int:
     requested_model = getattr(args, "model", None)
-    model_id = requested_model if requested_model else DEFAULT_MODEL_ID
+    model_id = DEFAULT_MODEL_ID if requested_model is None else requested_model
     try:
         physical_model = physical_model_for_id(model_id)
         capabilities = capabilities_for_model_id(physical_model.model_id)
@@ -85,7 +85,7 @@ def cmd_capabilities(args: argparse.Namespace) -> int:
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "selection": {
             "requested_model": requested_model,
-            "source": "requested_model" if requested_model else "default_policy",
+            "source": "default_policy" if requested_model is None else "requested_model",
         },
         "runtime_identity": {
             "detection_performed": False,

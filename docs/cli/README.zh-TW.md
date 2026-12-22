@@ -311,8 +311,8 @@ Live 前先做 Dry-run/Simulate，並使用操作人員明確選定的 Resource�
 | 代碼 | 意義 |
 | --- | --- |
 | `0` | 成功。`send-command` 回 `0` 只代表 Worker 已受理（排入佇列），不代表工作完成。 |
-| `1` | 單次命令失敗：儀器、驗證、檔案或工作流程錯誤。一般儀器命令給未知或未註冊 `--model` 也回 `1`；`user-guide` 缺檔／瀏覽器失敗回 `1`。 |
-| `2` | Parser 使用錯誤（未知選項、缺少必要參數、無效選項值）。`capabilities` 給未知或未註冊 `--model` 回 `2`，與一般命令不同；Worker Client 驗證失敗（例如 `--arguments-json` 無效）也回 `2`。 |
+| `1` | 單次命令失敗：儀器、驗證、檔案、工作流程或 stdout 輸出錯誤。一般儀器命令給未知或未註冊 `--model` 也回 `1`；`user-guide` 缺檔／瀏覽器失敗回 `1`。 |
+| `2` | Parser 使用錯誤（未知選項、缺少必要參數、無效選項值）。`capabilities` 給空白、未知或未註冊 `--model` 回 `2`，與一般命令不同；Worker Client 驗證失敗（例如 `--arguments-json` 無效）也回 `2`。 |
 | `3` | Worker Client 執行、連線、逾時或受理失敗，包含 `--host`/`--port` 沒有 Worker 在監聽。單次 JSON 身分不符也回 `3`。 |
 | `130` | 有限工作流程或 Worker 被中斷／取消（例如 `measure-log`、`capture-monitor` 執行中按 `Ctrl+C`）。 |
 

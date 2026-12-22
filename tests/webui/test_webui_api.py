@@ -731,3 +731,44 @@ def test_slow_event_stream_does_not_block_owned_server_shutdown(monkeypatch, ent
                     await asyncio.wait_for(task, 6)
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(("command", "parameters", "extra"), [
+    ("identify", {}, {"mod": "simulate"}),
+    ("identify", {}, {"model": "keysight-dsox4024a"}),
+    ("identify", {}, {"mode": "simulate", "extra": 1}),
+    ("identify", {"extra": 1}, {}),
+    ("capture-monitor", {"channels": "9", "count": 1, "retention_points": 1000}, {}),
+    ("capture-monitor", {"channels": [9], "count": 1, "retention_points": 1000}, {}),
+    ("capture-monitor", {"channels": [1, "x"], "count": 1, "retention_points": 1000}, {}),
+    ("capture-monitor", {"channels": [1], "count": 1, "retention_points": 1001}, {}),
+    ("capture-monitor", {"channels": [1], "count": 1, "retention_points": 1e15}, {}),
+    ("measure-log", {}, {}),
+    ("measure-log", {"count": 1, "channels": [1, "x"]}, {}),
+    ("measure-log", {"count": 1, "channels": [9]}, {}),
+    ("measure-log", {"count": 1, "items": ["bad"]}, {}),
+    ("measure-log", {"count": 1, "pairs": ["bad"]}, {}),
+    ("measure-log", {"count": 1, "pairs": ["1:1"]}, {}),
+    ("measure-log", {"count": 1, "pairs": ["1:9"]}, {}),
+    ("measure-log", {"count": 1, "pair_items": "vpp"}, {}),
+    ("segmented-memory", {"action": "enable"}, {}),
+    ("segmented-memory", {"action": "select"}, {}),
+    ("segmented-memory", {"action": "query", "segments": 2}, {}),
+    ("segmented-memory", {"action": "select", "index": 10**9}, {}),
+    ("segmented-capture", {"segments": 10**9}, {}),
+])
+def test_invalid_job_is_rejected_before_submission(monkeypatch, command, parameters, extra):
+    manager = JobManager()
+
+    def unexpected_submit(_request):
+        pytest.fail("invalid request reached job submission")
+
+    monkeypatch.setattr(manager, "submit", unexpected_submit)
+    monkeypatch.setattr("scopes_tool_webui.app.job_manager", manager)
+    response = TestClient(app).post("/api/jobs", json={
+        "command": command,
+        "resource": "TCPIP0::scope.invalid::INSTR",
+        "parameters": parameters,
+        **extra,
+    })
+    assert response.status_code == 400, response.text
