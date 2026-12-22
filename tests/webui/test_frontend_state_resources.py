@@ -211,7 +211,7 @@ def test_resource_controls_follow_execution_mode_and_scan_guard() -> None:
         );
         const assertControls = (disabled) => {
           assert.equal(elements.resource.disabled, disabled);
-          assert.equal(elements.resourceList.disabled, disabled);
+          assert.equal(elements.resourceList.disabled, true);
           assert.equal(elements.scan.disabled, disabled);
         };
 
@@ -264,6 +264,8 @@ def test_resource_controls_follow_execution_mode_and_scan_guard() -> None:
         assertControls(false);
 
         const scanPromise = device.scan();
+        assert.equal(elements.resourceList.disabled, true);
+        assert.equal(elements.resourceList.children[0].dataset.i18n, "device.scanInProgress");
         assert.equal(elements.scan.disabled, true);
         mode = "simulate";
         device.refresh();
@@ -315,8 +317,8 @@ def test_scan_requests_live_only_and_preserves_structured_resource_identity() ->
     scan = extract_function(source, "async scan()")
     assert '"list-resources",' in scan
     assert "{ live_only: true }," in scan
-    assert '"device.liveResourceNoResources": "No live resources found"' in english
-    assert '"device.liveResourceNoResources": "未找到即時資源"' in chinese
+    assert '"device.liveResourceNoResources": "No resources found"' in english
+    assert '"device.liveResourceNoResources": "找不到資源"' in chinese
 
 def test_scan_uses_the_common_job_history_flow_before_resource_updates() -> None:
     device_source = read_static("device-resource.js")
@@ -808,6 +810,7 @@ def test_scan_submit_failure_reports_raw_error_and_preserves_scan_failure_state(
           setAttribute() {}
         }
 
+        globalThis.Option = function(text, value) { return { textContent: text, value, dataset: {} }; };
         const rawError = "HTTP 503 raw submit failure";
         const runJob = async () => { throw new Error(rawError); };
         const getExecutionContext = () => ({ mode: "live", resource: null, model_id: "keysight-dsox4024a" });
@@ -856,6 +859,8 @@ def test_scan_submit_failure_reports_raw_error_and_preserves_scan_failure_state(
         await device.scan();
 
         assert.deepEqual(errors, [rawError]);
+        assert.equal(elements.resourceList.disabled, true);
+        assert.equal(elements.resourceList.children[0].dataset.i18n, "device.scanFailed");
         assert.equal(device.scanStatus, "failed");
         assert.equal(device.statusError, rawError);
         assert.equal(elements.scan.disabled, false);
@@ -1004,9 +1009,10 @@ def test_only_manual_selection_notifies_identify_refresh() -> None:
         );
 
         elements.resourceList.value = "USB0::A::INSTR";
+        assert.equal(elements.resourceList.disabled, false);
+        elements.resourceList.selectedOptions = [elements.resourceList.children[2]];
         elements.resourceList.dispatch("change");
         assert.equal(elements.resource.value, "USB0::A::INSTR");
-        elements.resourceList.selectedOptions = [elements.resourceList.children[2]];
         device.setIdentity({ model: "DSO-X 4034A" });
         await device.scan();
         assert.equal(device.hasCurrentIdentity(), true);
