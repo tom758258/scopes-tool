@@ -1,5 +1,6 @@
 """Focused tests for offline tool introspection: manifest and capabilities."""
 
+import errno
 import json
 from importlib import metadata
 import os
@@ -206,6 +207,25 @@ def test_capabilities_text_error_retains_exit_code_with_closed_stderr(arguments,
     assert result.returncode == 2
     if not close_stdout:
         assert result.stdout == b""
+
+
+@pytest.mark.parametrize("channel, expected", [("stderr", 2), ("stdout", 1)])
+@pytest.mark.parametrize("failure_at", ["write", "flush"])
+def test_capabilities_windows_disconnected_pipe(monkeypatch, channel, expected, failure_at):
+    class Disconnected:
+        def write(self, text):
+            if failure_at == "write":
+                raise OSError(errno.EINVAL, "Invalid argument")
+            return len(text)
+
+        def flush(self):
+            raise OSError(errno.EINVAL, "Invalid argument")
+
+    args = ["--model", "bogus-model"] if channel == "stderr" else ["--json"]
+    with monkeypatch.context() as patch:
+        patch.setattr(sys, "platform", "win32")
+        patch.setattr(sys, channel, Disconnected())
+        assert cli.main(["capabilities", *args]) == expected
 
 
 @pytest.mark.parametrize("command", [["manifest"], ["capabilities"]])
