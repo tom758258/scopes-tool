@@ -620,7 +620,7 @@ def test_live_data_auto_refresh_wiring() -> None:
         app_source, "function drainPendingAutoSnapshot()"
     )
     assert "requestAutoSnapshot();" in finished_identify
-    assert "requestAutoSnapshot();" in finished_scan
+    assert "requestAutoSnapshot();" not in finished_scan
     assert "void refreshLiveDataSnapshot();" in auto_read
     assert "drainPendingAutoSnapshot();" in app_source.split(
         "onSupportChanged: () => {", 1

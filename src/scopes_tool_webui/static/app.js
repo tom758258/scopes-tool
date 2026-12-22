@@ -659,9 +659,7 @@ function drainPendingAutoSnapshot() {
 }
 
 function handleScanBusyChange(busy) {
-  if (busy) resetAutoSnapshot();
   updateAvailability();
-  if (!busy && deviceResource?.hasCurrentIdentity?.(context)) requestAutoSnapshot();
   if (!busy) drainPendingAutoSnapshot();
 }
 

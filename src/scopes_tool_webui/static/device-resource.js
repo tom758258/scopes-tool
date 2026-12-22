@@ -85,7 +85,10 @@ export class DeviceResource {
       this.onModelChange(this.context());
     });
     elements.visaLibrary?.addEventListener("change", () => this.changed());
-    elements.resource.addEventListener("input", () => this.changed());
+    elements.resource.addEventListener("input", () => {
+      elements.resourceList.value = "";
+      this.changed();
+    });
     elements.resource.addEventListener("change", () => {
       this.changed(true);
       this.onSelectedResourceChange(this.context());
@@ -290,7 +293,6 @@ export class DeviceResource {
     this.scanInProgress = true;
     this.syncControlAvailability(context);
     this.onBusyChange(true);
-    this.clearIdentity();
     this.resourceCount = null;
     this.scanStatus = "scanning";
     this.statusKey = "status.waiting";
@@ -313,14 +315,21 @@ export class DeviceResource {
       );
       if (!sameContext(this.context(), context)) return;
       if (job.status !== "completed") throw new Error(job.error || translate("status.scanFailed"));
-      const resources = job.result?.result?.resources || [];
+      const resources = (job.result?.result?.resources || []).filter(resourceName);
+      const list = this.elements.resourceList;
+      const selected = list.value;
+      const match = resources.find((item) => resourceName(item) === context.resource);
+      const previous = list.selectedOptions[0];
+      const keep = selected && match && selected === context.resource
+        && (match.idn?.raw || resourceLabel(match)) === previous?.scanIdentity;
       this.renderResourceList(resources);
-      if (resources.length) this.elements.resource.value = resourceName(resources[0]);
+      if (keep) list.value = selected;
+      else if (selected) this.elements.resource.value = "";
+      else if (match?.idn && this.identity && match.idn.model !== this.identity.model) this.clearIdentity();
       this.resourceCount = resources.length;
       this.scanStatus = resources.length ? "scanned" : "empty";
       this.statusKey = "device.ready";
       this.changed();
-      if (resources.length) await this.onSelectedResourceChange(this.context());
     } catch (error) {
       if (!sameContext(this.context(), context)) return;
       this.onCommandStateChange({ status: "failed" });
@@ -345,10 +354,15 @@ export class DeviceResource {
       this.elements.resourceList.append(option);
       return;
     }
+    const prompt = new Option(translate("device.selectResource"), "");
+    prompt.dataset.i18n = "device.selectResource";
+    this.elements.resourceList.append(prompt);
     resources.forEach((resource) => {
       const name = resourceName(resource);
       if (!name) return;
-      this.elements.resourceList.append(new Option(resourceLabel(resource), name));
+      const option = new Option(resourceLabel(resource), name);
+      option.scanIdentity = resource.idn?.raw || resourceLabel(resource);
+      this.elements.resourceList.append(option);
     });
   }
 }
